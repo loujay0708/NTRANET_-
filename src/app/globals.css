@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f7f8fb;
+  --foreground: #15171d;
+  --panel: #ffffff;
+  --muted: #69707d;
+  --line: #e1e5ec;
+  --ink: #090a0f;
+  --cyan: #61d8f2;
+  --violet: #b79ce7;
+  --magenta: #df66ad;
+  --signal: #65d39b;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), "Pretendard", "Apple SD Gothic Neo",
+    "Noto Sans KR", Arial, Helvetica, sans-serif;
+}
+
+::selection {
+  background: #15171d;
+  color: #ffffff;
+}
+
+.grid-field {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.28) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.28) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.thin-scrollbar {
+  scrollbar-color: #b8bec9 transparent;
+  scrollbar-width: thin;
+}
