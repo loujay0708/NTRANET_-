@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Bold,
+  Bot,
   ChevronDown,
   Download,
   FileText,
@@ -13,11 +14,14 @@ import {
   Heading1,
   Italic,
   KeyRound,
+  Loader2,
   Plus,
   RotateCcw,
   Save,
   Search,
+  Send,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import {
   hasScope,
@@ -30,6 +34,7 @@ import {
   revertArchiveRevisionAction,
   saveArchiveRevisionAction,
 } from "@/app/archive/actions";
+import { runArchiveAssistantAction } from "@/app/archive/assistant-actions";
 import { ActivityHeartbeat } from "./activity-heartbeat";
 import { BrandMark } from "./brand-mark";
 
@@ -65,6 +70,12 @@ type ArchiveDoc = {
   updatedAt: string;
   archiveLevel: ArchiveAccessLevel;
   approvalRequired: boolean;
+};
+
+type AssistantMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
 };
 
 const folders = [
@@ -375,6 +386,17 @@ export function ArchiveWorkspace({
   const [saving, setSaving] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [revisionItems, setRevisionItems] = useState(revisions);
+  const [assistantInput, setAssistantInput] = useState("");
+  const [assistantMessages, setAssistantMessages] = useState<AssistantMessage[]>([
+    {
+      id: "assistant-intro",
+      role: "assistant",
+      content:
+        "아카이브 전체를 하나의 번들로 보고 있습니다. 현재 문서를 중심으로 수정하고, 전체 작업이 필요할 때만 전체 번들을 사용합니다.",
+    },
+  ]);
+  const [assistantBusy, setAssistantBusy] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(true);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
   const activeDoc = docs.find((doc) => doc.id === activeDocId) ?? docs[0];
   const activeDocRevisions = revisionsForDocument(revisionItems, activeDoc?.id);
@@ -391,6 +413,25 @@ export function ArchiveWorkspace({
     [canEdit, docs, policies],
   );
   const openTabs = docs.slice(0, 8);
+  const archiveBundle = useMemo(() => {
+    const totalCharacters = docs.reduce((sum, doc) => sum + doc.content.length, 0);
+
+    return {
+      id: "ntranet-confidential-archive",
+      version: 1,
+      activeDocumentId: activeDoc?.id ?? "",
+      documentCount: docs.length,
+      totalCharacters,
+      documents: docs.map((doc) => ({
+        id: doc.id,
+        folderId: doc.folderId,
+        title: doc.title,
+        characters: doc.content.length,
+        archiveLevel: doc.archiveLevel,
+        updatedAt: doc.updatedAt,
+      })),
+    };
+  }, [activeDoc?.id, docs]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -568,8 +609,89 @@ export function ArchiveWorkspace({
     URL.revokeObjectURL(url);
   }
 
+  async function submitAssistantPrompt() {
+    const prompt = assistantInput.trim();
+
+    if (!prompt || assistantBusy || !canEdit || !activeDoc) {
+      return;
+    }
+
+    const userMessage = {
+      id: `user-${Date.now()}`,
+      role: "user",
+      content: prompt,
+    } satisfies AssistantMessage;
+    const nextMessages = [...assistantMessages, userMessage];
+
+    setAssistantMessages(nextMessages);
+    setAssistantInput("");
+    setAssistantBusy(true);
+
+    try {
+      const result = await runArchiveAssistantAction({
+        prompt,
+        activeDocumentId: activeDoc.id,
+        documents: docs.map((doc) => ({
+          id: doc.id,
+          folderId: doc.folderId,
+          title: doc.title,
+          content: doc.content,
+        })),
+        messages: assistantMessages.slice(-6).map((message) => ({
+          role: message.role,
+          content: message.content,
+        })),
+      });
+
+      if (result.revisions.length) {
+        setRevisionItems((items) => [...result.revisions, ...items]);
+        setDocs((items) =>
+          items.map((doc) => {
+            const revision = result.revisions.find(
+              (item) => item.documentId === doc.id,
+            );
+
+            return revision
+              ? {
+                  ...doc,
+                  title: revision.title,
+                  content: revision.content,
+                  updatedAt: revision.createdAt,
+                }
+              : doc;
+          }),
+        );
+        setLastSavedAt(result.revisions[0]?.createdAt ?? null);
+        setDirty(false);
+      }
+
+      setAssistantMessages((items) => [
+        ...items,
+        {
+          id: `assistant-${Date.now()}`,
+          role: "assistant",
+          content: result.reply,
+        },
+      ]);
+    } catch (error) {
+      setAssistantMessages((items) => [
+        ...items,
+        {
+          id: `assistant-error-${Date.now()}`,
+          role: "assistant",
+          content:
+            error instanceof Error
+              ? error.message
+              : "Claude 연결 중 알 수 없는 오류가 발생했습니다.",
+        },
+      ]);
+    } finally {
+      setAssistantBusy(false);
+    }
+  }
+
   return (
-    <main className="grid-field-light min-h-screen bg-[#f3f5f8] text-zinc-950">
+    <main className="grid-field-light min-h-screen bg-[#f3f5f8] pb-40 text-zinc-950">
       <ActivityHeartbeat page="/archive" />
       <ArchiveHeader
         levelLabel={archiveLevelLabel}
@@ -799,6 +921,55 @@ export function ArchiveWorkspace({
           <div className="px-4 py-6 md:px-8">
             {activeDoc ? (
               <div className="mx-auto max-w-7xl">
+                <div className="mb-5 border border-white/60 bg-white/72 p-4 shadow-[0_20px_60px_rgba(18,22,33,0.08)] backdrop-blur-xl">
+                  <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="brand-gradient flex h-10 w-10 shrink-0 items-center justify-center text-zinc-950">
+                        <Sparkles size={19} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="brand-display text-[11px] font-black uppercase tracking-[0.22em] text-zinc-500">
+                          Unified Archive Bundle
+                        </div>
+                        <h2 className="mt-1 truncate text-lg font-black">
+                          {archiveBundle.id}
+                        </h2>
+                        <p className="mt-1 text-sm leading-6 text-zinc-600">
+                          전체 아카이브를 하나의 번들 객체로 묶고, Claude에는
+                          활성 문서 중심으로 전송합니다. 전체 수정 요청일 때만
+                          하드 예산 안에서 전체 번들을 사용합니다.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-center md:min-w-[360px]">
+                      <div className="border border-zinc-200 bg-white/76 p-3">
+                        <div className="text-[11px] font-black text-zinc-500">
+                          문서
+                        </div>
+                        <div className="mt-1 text-xl font-black">
+                          {archiveBundle.documentCount}
+                        </div>
+                      </div>
+                      <div className="border border-zinc-200 bg-white/76 p-3">
+                        <div className="text-[11px] font-black text-zinc-500">
+                          전체 글자
+                        </div>
+                        <div className="mt-1 text-xl font-black">
+                          {archiveBundle.totalCharacters.toLocaleString("ko-KR")}
+                        </div>
+                      </div>
+                      <div className="border border-zinc-200 bg-white/76 p-3">
+                        <div className="text-[11px] font-black text-zinc-500">
+                          활성
+                        </div>
+                        <div className="mt-1 truncate text-sm font-black">
+                          {activeDoc.id}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                   <label className="block min-w-0 flex-1">
                     <span className="brand-display mb-2 block text-[11px] font-black uppercase tracking-[0.2em] text-zinc-500">
@@ -900,6 +1071,17 @@ export function ArchiveWorkspace({
         </section>
       </div>
 
+      <ArchiveAssistantDock
+        busy={assistantBusy}
+        canEdit={canEdit}
+        input={assistantInput}
+        messages={assistantMessages}
+        open={assistantOpen}
+        onInputChange={setAssistantInput}
+        onOpenChange={setAssistantOpen}
+        onSubmit={submitAssistantPrompt}
+      />
+
       <style jsx global>{`
         .tool-button {
           display: inline-flex;
@@ -928,6 +1110,120 @@ export function ArchiveWorkspace({
         }
       `}</style>
     </main>
+  );
+}
+
+function ArchiveAssistantDock({
+  busy,
+  canEdit,
+  input,
+  messages,
+  open,
+  onInputChange,
+  onOpenChange,
+  onSubmit,
+}: {
+  busy: boolean;
+  canEdit: boolean;
+  input: string;
+  messages: AssistantMessage[];
+  open: boolean;
+  onInputChange: (value: string) => void;
+  onOpenChange: (value: boolean) => void;
+  onSubmit: () => void;
+}) {
+  const visibleMessages = messages.slice(-4);
+
+  return (
+    <section className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-3 md:px-8 md:pb-5">
+      <div className="pointer-events-auto mx-auto max-w-4xl">
+        {open ? (
+          <div className="mb-3 max-h-64 overflow-auto rounded-[22px] border border-white/50 bg-white/68 p-3 shadow-[0_24px_80px_rgba(12,18,30,0.2)] backdrop-blur-2xl thin-scrollbar">
+            <div className="mb-2 flex items-center justify-between gap-3 px-1">
+              <div className="flex items-center gap-2">
+                <div className="brand-gradient flex h-8 w-8 items-center justify-center text-zinc-950">
+                  <Bot size={17} />
+                </div>
+                <div>
+                  <div className="text-sm font-black">Claude Archive Editor</div>
+                  <div className="text-xs text-zinc-500">
+                    단일 호출 · 활성 문서 우선 · 수정은 버전 기록으로 저장
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                className="h-8 border border-zinc-200 bg-white/70 px-3 text-xs font-black text-zinc-600 transition hover:border-zinc-950 hover:text-zinc-950"
+              >
+                접기
+              </button>
+            </div>
+            <div className="space-y-2">
+              {visibleMessages.map((message) => (
+                <div
+                  key={message.id}
+                  className={`max-w-[86%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 shadow-sm ${
+                    message.role === "user"
+                      ? "ml-auto bg-zinc-950 text-white"
+                      : "bg-white/82 text-zinc-700"
+                  }`}
+                >
+                  {message.content}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit();
+          }}
+          className="flex items-end gap-2 rounded-[28px] border border-white/55 bg-white/58 p-2 shadow-[0_22px_80px_rgba(12,18,30,0.26)] backdrop-blur-2xl"
+        >
+          <button
+            type="button"
+            onClick={() => onOpenChange(!open)}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/70 bg-white/72 text-zinc-800 shadow-sm transition hover:bg-white"
+            aria-label="Claude 아카이브 챗봇 열기"
+          >
+            <Bot size={20} />
+          </button>
+          <textarea
+            value={input}
+            onChange={(event) => onInputChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                onSubmit();
+              }
+            }}
+            disabled={!canEdit || busy}
+            placeholder={
+              canEdit
+                ? "Claude에게 문서 수정 지시하기..."
+                : "아카이브 편집 권한이 있어야 Claude 수정 기능을 사용할 수 있습니다."
+            }
+            rows={1}
+            className="max-h-32 min-h-12 flex-1 resize-none rounded-[22px] border border-white/70 bg-white/64 px-4 py-3 text-sm leading-6 text-zinc-950 outline-none backdrop-blur-xl placeholder:text-zinc-500 disabled:cursor-not-allowed disabled:opacity-60"
+          />
+          <button
+            type="submit"
+            disabled={!canEdit || busy || !input.trim()}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-white shadow-sm transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-400"
+            aria-label="Claude에게 보내기"
+          >
+            {busy ? (
+              <Loader2 size={18} className="animate-spin" />
+            ) : (
+              <Send size={18} />
+            )}
+          </button>
+        </form>
+      </div>
+    </section>
   );
 }
 
