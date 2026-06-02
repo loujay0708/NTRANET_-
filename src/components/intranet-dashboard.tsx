@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { ChangeEvent, Dispatch, SetStateAction } from "react";
+import type { ChangeEvent, Dispatch, FormEvent, SetStateAction } from "react";
 import Image from "next/image";
 import {
   Bell,
@@ -26,6 +26,7 @@ import {
   Heart,
   LayoutDashboard,
   LockKeyhole,
+  Megaphone,
   MessageSquarePlus,
   Paperclip,
   Plus,
@@ -33,6 +34,7 @@ import {
   Send,
   Share2,
   Star,
+  UserCheck,
   Upload,
   Users,
 } from "lucide-react";
@@ -47,7 +49,13 @@ type IntranetDashboardProps = {
   user: SessionUser;
 };
 
-type DashboardViewId = "today" | "calendar" | "assignments" | "resources" | "people";
+type DashboardViewId =
+  | "today"
+  | "calendar"
+  | "assignments"
+  | "resources"
+  | "people"
+  | "manage";
 type BoardType = "과제" | "학사일정" | "공지사항" | "실습";
 type FilterType = "전체" | BoardType;
 
@@ -87,6 +95,25 @@ type CalendarEvent = {
   title: string;
   source: string;
   type: "마감" | "일정" | "공지";
+};
+
+type TeacherPostDraft = {
+  type: BoardType;
+  title: string;
+  summary: string;
+  details: string;
+  targetDate: string;
+  targetTime: string;
+  mandatory: boolean;
+  attachmentName: string;
+};
+
+type TeacherEventDraft = {
+  title: string;
+  date: string;
+  time: string;
+  source: string;
+  type: CalendarEvent["type"];
 };
 
 type ResourceKind =
@@ -135,6 +162,7 @@ const navItems = [
   { id: "assignments", label: "과제", icon: ClipboardList },
   { id: "resources", label: "자료실", icon: FileText },
   { id: "people", label: "구성원", icon: Users },
+  { id: "manage", label: "운영", icon: Megaphone },
 ] as const;
 
 const filterTabs: FilterType[] = [
@@ -729,6 +757,18 @@ function formatDateTimeLabel(value?: string, fallback?: string) {
   }).format(date);
 }
 
+function formatPostedAt(date = new Date()) {
+  return new Intl.DateTimeFormat("ko-KR", {
+    month: "long",
+    day: "numeric",
+    weekday: "long",
+  }).format(date);
+}
+
+function normalizeTeacherName(name: string) {
+  return /선생님$|교사$/.test(name) ? name : `${name} 선생님`;
+}
+
 function calendarDateFromItem(item: BoardItem) {
   if (item.dueAt) {
     return item.dueAt.slice(0, 10);
@@ -795,11 +835,46 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
   >([]);
   const [resourceUploadMemo, setResourceUploadMemo] = useState("");
   const [resourceStatus, setResourceStatus] = useState("");
+  const [teacherBoardItems, setTeacherBoardItems] = useState<BoardItem[]>([]);
+  const [teacherEvents, setTeacherEvents] = useState<CalendarEvent[]>([]);
+  const [teacherStatus, setTeacherStatus] = useState("");
+  const [teacherPostDraft, setTeacherPostDraft] = useState<TeacherPostDraft>(() => {
+    const today = dateKey(new Date());
+
+    return {
+      type: "공지사항",
+      title: "",
+      summary: "",
+      details: "",
+      targetDate: today,
+      targetTime: "23:59",
+      mandatory: false,
+      attachmentName: "",
+    };
+  });
+  const [teacherEventDraft, setTeacherEventDraft] = useState<TeacherEventDraft>(() => {
+    const today = dateKey(new Date());
+
+    return {
+      title: "",
+      date: today,
+      time: "16:00",
+      source: normalizeTeacherName(user.name),
+      type: "일정",
+    };
+  });
   const [feedback, setFeedback] = useState("");
   const [feedbackItems, setFeedbackItems] = useState<
     { text: string; createdAt: string }[]
   >([]);
   const isRepresentative = user.role === "Representative root admin";
+  const isTeacherAccount =
+    isRepresentative ||
+    user.level >= 2 ||
+    /teacher|faculty|admin|ops|교사|선생/i.test(user.role);
+  const visibleNavItems = navItems.filter(
+    (item) => item.id !== "manage" || isTeacherAccount,
+  );
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -816,6 +891,8 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
       setComments(readStored("ntranet-post-comments", {}));
       setSubmissions(readStored("ntranet-submissions", defaultSubmissions));
       setUploadedResources(readStored("ntranet-uploaded-resources", []));
+      setTeacherBoardItems(readStored("ntranet-teacher-posts", []));
+      setTeacherEvents(readStored("ntranet-teacher-events", []));
       setFeedbackItems(readStored("ntranet-feedback", []));
     });
 
@@ -846,11 +923,30 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
   }, [uploadedResources]);
 
   useEffect(() => {
+    window.localStorage.setItem(
+      "ntranet-teacher-posts",
+      JSON.stringify(teacherBoardItems),
+    );
+  }, [teacherBoardItems]);
+
+  useEffect(() => {
+    window.localStorage.setItem(
+      "ntranet-teacher-events",
+      JSON.stringify(teacherEvents),
+    );
+  }, [teacherEvents]);
+
+  useEffect(() => {
     window.localStorage.setItem("ntranet-feedback", JSON.stringify(feedbackItems));
   }, [feedbackItems]);
 
+  const allBoardItems = useMemo(
+    () => [...teacherBoardItems, ...boardItems],
+    [teacherBoardItems],
+  );
+
   const filteredBoardItems = useMemo(() => {
-    return boardItems.filter((item) => {
+    return allBoardItems.filter((item) => {
       const matchesFilter = activeFilter === "전체" || item.type === activeFilter;
       const normalizedQuery = query.trim().toLowerCase();
       const matchesQuery = normalizedQuery
@@ -861,11 +957,11 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
 
       return matchesFilter && matchesQuery;
     });
-  }, [activeFilter, query]);
+  }, [activeFilter, allBoardItems, query]);
 
   const assignmentItems = useMemo(
-    () => boardItems.filter((item) => item.type === "과제"),
-    [],
+    () => allBoardItems.filter((item) => item.type === "과제"),
+    [allBoardItems],
   );
 
   const dueSoonItems = useMemo(
@@ -910,7 +1006,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
   const uploadedResourceCount = uploadedResources.length;
 
   const calendarEvents = useMemo<CalendarEvent[]>(() => {
-    const boardEvents = boardItems
+    const boardEvents = allBoardItems
       .map((item) => {
         const date = calendarDateFromItem(item);
         if (!date) {
@@ -928,10 +1024,10 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
       })
       .filter(Boolean) as CalendarEvent[];
 
-    return [...boardEvents, ...schoolEvents].sort((a, b) =>
+    return [...boardEvents, ...schoolEvents, ...teacherEvents].sort((a, b) =>
       `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`),
     );
-  }, []);
+  }, [allBoardItems, teacherEvents]);
 
   const monthCells = useMemo(() => buildMonthCells(monthCursor), [monthCursor]);
   const selectedEvents = calendarEvents.filter(
@@ -1125,6 +1221,102 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
     if (resolved.temporary) {
       window.setTimeout(() => URL.revokeObjectURL(resolved.href), 30_000);
     }
+  }
+
+  function resetTeacherPostDraft(type: BoardType = teacherPostDraft.type) {
+    const today = dateKey(new Date());
+
+    setTeacherPostDraft({
+      type,
+      title: "",
+      summary: "",
+      details: "",
+      targetDate: today,
+      targetTime: type === "과제" ? "23:59" : "09:00",
+      mandatory: false,
+      attachmentName: "",
+    });
+  }
+
+  function publishTeacherPost(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!isTeacherAccount) {
+      return;
+    }
+
+    const title = teacherPostDraft.title.trim();
+    const summary = teacherPostDraft.summary.trim();
+
+    if (!title || !summary) {
+      setTeacherStatus("제목과 본문 요약을 입력해주세요.");
+      return;
+    }
+
+    const now = new Date();
+    const isAssignment = teacherPostDraft.type === "과제";
+    const detailLines = teacherPostDraft.details
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const newItem = {
+      id: `teacher-post-${Date.now()}`,
+      type: teacherPostDraft.type,
+      title,
+      author: normalizeTeacherName(user.name),
+      postedAt: formatPostedAt(now),
+      postedDate: dateKey(now),
+      dueAt: isAssignment
+        ? `${teacherPostDraft.targetDate}T${teacherPostDraft.targetTime || "23:59"}:00`
+        : undefined,
+      calendarDate: isAssignment ? undefined : teacherPostDraft.targetDate,
+      mandatory: teacherPostDraft.mandatory,
+      summary,
+      details: detailLines.length ? detailLines : undefined,
+      attachments: teacherPostDraft.attachmentName.trim()
+        ? [teacherPostDraft.attachmentName.trim()]
+        : undefined,
+    } satisfies BoardItem;
+
+    setTeacherBoardItems((items) => [newItem, ...items]);
+    setTeacherStatus(`${newItem.type} "${newItem.title}"을 등록했습니다.`);
+    setActiveFilter(newItem.type);
+    resetTeacherPostDraft(newItem.type);
+  }
+
+  function publishTeacherEvent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!isTeacherAccount) {
+      return;
+    }
+
+    const title = teacherEventDraft.title.trim();
+
+    if (!title) {
+      setTeacherStatus("일정 제목을 입력해주세요.");
+      return;
+    }
+
+    const newEvent = {
+      id: `teacher-event-${Date.now()}`,
+      date: teacherEventDraft.date,
+      time: teacherEventDraft.time || "종일",
+      title,
+      source: teacherEventDraft.source.trim() || normalizeTeacherName(user.name),
+      type: teacherEventDraft.type,
+    } satisfies CalendarEvent;
+
+    setTeacherEvents((items) => [newEvent, ...items]);
+    setTeacherStatus(`달력에 "${newEvent.title}" 일정을 추가했습니다.`);
+    setSelectedDateKey(newEvent.date);
+    setMonthCursor(new Date(`${newEvent.date}T00:00:00`));
+    setTeacherEventDraft((draft) => ({
+      ...draft,
+      title: "",
+      date: newEvent.date,
+      source: normalizeTeacherName(user.name),
+    }));
   }
 
   function renderBoardCard(item: BoardItem, compact = false) {
@@ -1370,7 +1562,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
             </p>
           </div>
           <nav className="flex-1 space-y-1 p-4">
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               return (
                 <button
@@ -1417,7 +1609,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
             <div className="flex items-center gap-3">
               <div className="hidden items-center gap-2 border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-600 md:flex">
                 <Bell size={15} />
-                새 소식 {boardItems.length}건
+                새 소식 {allBoardItems.length}건
               </div>
               <form action={logoutAction}>
                 <button
@@ -1431,7 +1623,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
             </div>
           </div>
           <nav className="flex gap-2 overflow-x-auto border-t border-zinc-100 px-4 py-2 md:px-8 xl:hidden">
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               return (
                 <button
@@ -1493,7 +1685,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                     </div>
                     <div className="grid grid-cols-3 gap-2 2xl:gap-3">
                       {[
-                        ["새 소식", `${boardItems.length}건`],
+                        ["새 소식", `${allBoardItems.length}건`],
                         ["미제출 과제", `${assignmentItems.length - submittedCount}건`],
                         ["이번 주 마감", `${dueSoonItems.length}건`],
                       ].map(([label, value]) => (
@@ -1622,7 +1814,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                   <h3 className="text-xl font-black">스크랩</h3>
                   <div className="mt-4 space-y-2">
                     {scrapIds.length ? (
-                      boardItems
+                      allBoardItems
                         .filter((item) => scrapIds.includes(item.id))
                         .map((item) => (
                           <div key={item.id} className="bg-zinc-50 p-3 text-sm">
@@ -1683,6 +1875,16 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                   <div className="hidden border border-zinc-200 bg-zinc-50 px-3 py-2 text-right text-xs font-semibold text-zinc-600 md:block">
                     {liveTimeLabel}
                   </div>
+                  {isTeacherAccount ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveView("manage")}
+                      className="hidden h-10 items-center gap-2 bg-zinc-950 px-3 text-xs font-black text-white transition hover:bg-zinc-800 lg:flex"
+                    >
+                      <Plus size={15} />
+                      일정 추가
+                    </button>
+                  ) : null}
                 </div>
               </div>
               <div className="mt-6 grid grid-cols-7 border-l border-t border-zinc-200">
@@ -1841,6 +2043,339 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                       </div>
                     );
                   })}
+                </div>
+              </div>
+            </aside>
+          </section>
+        ) : null}
+
+        {activeView === "manage" && isTeacherAccount ? (
+          <section className="mx-auto grid w-full max-w-[1920px] gap-5 px-4 py-4 md:px-8 md:py-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(380px,0.85fr)] 2xl:px-10">
+            <div className="space-y-5">
+              <div className="border border-zinc-200 bg-white p-5">
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Megaphone size={22} />
+                      <h2 className="text-2xl font-black">교사용 운영</h2>
+                    </div>
+                    <p className="mt-2 text-sm leading-6 text-zinc-500">
+                      공지, 과제, 실습 안내를 작성하면 학생 화면의 내 소식과
+                      달력에 바로 반영됩니다.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm font-bold text-zinc-600">
+                    <UserCheck size={17} />
+                    {normalizeTeacherName(user.name)}
+                  </div>
+                </div>
+                {teacherStatus ? (
+                  <div className="mt-4 border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
+                    {teacherStatus}
+                  </div>
+                ) : null}
+              </div>
+
+              <form
+                onSubmit={publishTeacherPost}
+                className="border border-zinc-200 bg-white p-5"
+              >
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                  <div>
+                    <h3 className="text-xl font-black">게시글 작성</h3>
+                    <p className="mt-1 text-sm text-zinc-500">
+                      하이클래스처럼 유형을 고르고 제목, 요약, 세부 안내를
+                      순서대로 입력합니다.
+                    </p>
+                  </div>
+                  <select
+                    value={teacherPostDraft.type}
+                    onChange={(event) => {
+                      const type = event.target.value as BoardType;
+                      setTeacherPostDraft((draft) => ({
+                        ...draft,
+                        type,
+                        targetTime: type === "과제" ? "23:59" : draft.targetTime,
+                      }));
+                    }}
+                    className="h-11 border border-zinc-300 bg-white px-3 text-sm font-bold outline-none focus:border-zinc-950"
+                  >
+                    {filterTabs
+                      .filter((type): type is BoardType => type !== "전체")
+                      .map((type) => (
+                        <option key={type} value={type}>
+                          {type}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div className="mt-5 grid gap-3 md:grid-cols-2">
+                  <label className="block md:col-span-2">
+                    <span className="mb-2 block text-xs font-black text-zinc-500">
+                      제목
+                    </span>
+                    <input
+                      value={teacherPostDraft.title}
+                      onChange={(event) =>
+                        setTeacherPostDraft((draft) => ({
+                          ...draft,
+                          title: event.target.value,
+                        }))
+                      }
+                      placeholder="예: 6월 프로젝트 발표 준비 안내"
+                      className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-2 block text-xs font-black text-zinc-500">
+                      날짜
+                    </span>
+                    <input
+                      type="date"
+                      value={teacherPostDraft.targetDate}
+                      onChange={(event) =>
+                        setTeacherPostDraft((draft) => ({
+                          ...draft,
+                          targetDate: event.target.value,
+                        }))
+                      }
+                      className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-2 block text-xs font-black text-zinc-500">
+                      {teacherPostDraft.type === "과제" ? "마감 시간" : "표시 시간"}
+                    </span>
+                    <input
+                      type="time"
+                      value={teacherPostDraft.targetTime}
+                      onChange={(event) =>
+                        setTeacherPostDraft((draft) => ({
+                          ...draft,
+                          targetTime: event.target.value,
+                        }))
+                      }
+                      className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950"
+                    />
+                  </label>
+                  <label className="block md:col-span-2">
+                    <span className="mb-2 block text-xs font-black text-zinc-500">
+                      요약
+                    </span>
+                    <textarea
+                      value={teacherPostDraft.summary}
+                      onChange={(event) =>
+                        setTeacherPostDraft((draft) => ({
+                          ...draft,
+                          summary: event.target.value,
+                        }))
+                      }
+                      placeholder="학생들이 목록에서 바로 이해할 수 있게 핵심 내용을 입력하세요."
+                      className="min-h-24 w-full resize-none border border-zinc-300 p-3 text-sm leading-6 outline-none focus:border-zinc-950"
+                    />
+                  </label>
+                  <label className="block md:col-span-2">
+                    <span className="mb-2 block text-xs font-black text-zinc-500">
+                      세부 안내
+                    </span>
+                    <textarea
+                      value={teacherPostDraft.details}
+                      onChange={(event) =>
+                        setTeacherPostDraft((draft) => ({
+                          ...draft,
+                          details: event.target.value,
+                        }))
+                      }
+                      placeholder="줄마다 안내 항목을 입력하면 게시글 안에 리스트로 표시됩니다."
+                      className="min-h-24 w-full resize-none border border-zinc-300 p-3 text-sm leading-6 outline-none focus:border-zinc-950"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-2 block text-xs font-black text-zinc-500">
+                      첨부파일명
+                    </span>
+                    <input
+                      value={teacherPostDraft.attachmentName}
+                      onChange={(event) =>
+                        setTeacherPostDraft((draft) => ({
+                          ...draft,
+                          attachmentName: event.target.value,
+                        }))
+                      }
+                      placeholder="예: 발표_체크리스트.pdf"
+                      className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950"
+                    />
+                  </label>
+                  <label className="flex h-11 items-center gap-3 border border-zinc-200 bg-zinc-50 px-3 text-sm font-bold">
+                    <input
+                      type="checkbox"
+                      checked={teacherPostDraft.mandatory}
+                      onChange={(event) =>
+                        setTeacherPostDraft((draft) => ({
+                          ...draft,
+                          mandatory: event.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 accent-zinc-950"
+                    />
+                    필독 표시
+                  </label>
+                </div>
+
+                <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() => resetTeacherPostDraft()}
+                    className="h-11 border border-zinc-300 px-4 text-sm font-black transition hover:border-zinc-950"
+                  >
+                    초기화
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex h-11 items-center justify-center gap-2 bg-zinc-950 px-5 text-sm font-black text-white transition hover:bg-zinc-800"
+                  >
+                    <Send size={16} />
+                    게시
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <aside className="space-y-5">
+              <form
+                onSubmit={publishTeacherEvent}
+                className="border border-zinc-200 bg-white p-5"
+              >
+                <div className="flex items-center gap-2">
+                  <CalendarDays size={22} />
+                  <h3 className="text-xl font-black">달력 일정 추가</h3>
+                </div>
+                <div className="mt-5 space-y-3">
+                  <label className="block">
+                    <span className="mb-2 block text-xs font-black text-zinc-500">
+                      일정 제목
+                    </span>
+                    <input
+                      value={teacherEventDraft.title}
+                      onChange={(event) =>
+                        setTeacherEventDraft((draft) => ({
+                          ...draft,
+                          title: event.target.value,
+                        }))
+                      }
+                      placeholder="예: 포트폴리오 중간 점검"
+                      className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950"
+                    />
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block">
+                      <span className="mb-2 block text-xs font-black text-zinc-500">
+                        날짜
+                      </span>
+                      <input
+                        type="date"
+                        value={teacherEventDraft.date}
+                        onChange={(event) =>
+                          setTeacherEventDraft((draft) => ({
+                            ...draft,
+                            date: event.target.value,
+                          }))
+                        }
+                        className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-2 block text-xs font-black text-zinc-500">
+                        시간
+                      </span>
+                      <input
+                        type="time"
+                        value={teacherEventDraft.time}
+                        onChange={(event) =>
+                          setTeacherEventDraft((draft) => ({
+                            ...draft,
+                            time: event.target.value,
+                          }))
+                        }
+                        className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={teacherEventDraft.type}
+                      onChange={(event) =>
+                        setTeacherEventDraft((draft) => ({
+                          ...draft,
+                          type: event.target.value as CalendarEvent["type"],
+                        }))
+                      }
+                      className="h-11 border border-zinc-300 bg-white px-3 text-sm font-bold outline-none focus:border-zinc-950"
+                    >
+                      {(["일정", "공지", "마감"] as const).map((type) => (
+                        <option key={type} value={type}>
+                          {type}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      value={teacherEventDraft.source}
+                      onChange={(event) =>
+                        setTeacherEventDraft((draft) => ({
+                          ...draft,
+                          source: event.target.value,
+                        }))
+                      }
+                      placeholder="담당자"
+                      className="h-11 border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="flex h-11 w-full items-center justify-center gap-2 bg-zinc-950 px-4 text-sm font-black text-white transition hover:bg-zinc-800"
+                  >
+                    <Plus size={17} />
+                    일정 추가
+                  </button>
+                </div>
+              </form>
+
+              <div className="border border-zinc-200 bg-white p-5">
+                <h3 className="text-xl font-black">최근 교사 등록</h3>
+                <div className="mt-4 space-y-3">
+                  {[...teacherBoardItems.slice(0, 4), ...teacherEvents.slice(0, 4)]
+                    .slice(0, 6)
+                    .map((item) => {
+                      const isPost = "summary" in item;
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="border border-zinc-100 bg-zinc-50 p-3"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="bg-zinc-950 px-2 py-1 text-[10px] font-black text-white">
+                              {isPost ? item.type : item.type}
+                            </span>
+                            <span className="text-xs font-semibold text-zinc-500">
+                              {isPost ? item.postedAt : `${item.date} ${item.time}`}
+                            </span>
+                          </div>
+                          <div className="mt-2 text-sm font-black">
+                            {item.title}
+                          </div>
+                          <div className="mt-1 text-xs text-zinc-500">
+                            {isPost ? item.author : item.source}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  {!teacherBoardItems.length && !teacherEvents.length ? (
+                    <div className="border border-dashed border-zinc-200 p-4 text-sm leading-6 text-zinc-500">
+                      아직 교사가 직접 등록한 공지나 일정이 없습니다.
+                    </div>
+                  ) : null}
                 </div>
               </div>
             </aside>
