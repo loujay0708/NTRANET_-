@@ -15,9 +15,9 @@ export default async function LoginPage() {
   const userCount = configuredUsersCount();
 
   return (
-    <main className="min-h-screen bg-[#f4f6fa] text-zinc-950">
-      <section className="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
-        <div className="relative order-2 flex min-h-[520px] flex-col justify-between overflow-hidden bg-zinc-950 p-7 text-white md:p-12 lg:order-1">
+    <main className="h-dvh overflow-hidden bg-[#f4f6fa] text-zinc-950">
+      <section className="grid h-dvh lg:grid-cols-[1.05fr_0.95fr]">
+        <div className="relative hidden min-h-0 flex-col justify-between overflow-hidden bg-zinc-950 p-8 text-white lg:flex xl:p-12">
           <div className="absolute inset-0 grid-field opacity-70" />
           <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-zinc-950 via-zinc-950/70 to-transparent" />
           <div className="brand-gradient absolute left-0 top-0 h-1 w-full" />
@@ -27,26 +27,25 @@ export default async function LoginPage() {
               Intranet
             </div>
           </header>
-          <div className="relative z-10">
-            <div className="mb-10 max-w-[620px] border border-white/12 bg-white/[0.035] p-5 backdrop-blur">
+          <div className="relative z-10 min-h-0">
+            <div className="relative mb-8 h-[min(32vh,320px)] max-w-[620px] border border-white/12 bg-white/[0.035] p-5 backdrop-blur">
               <Image
                 src="/brand/ncs-logo-basic.png"
                 alt="Next Challenge School CI"
-                width={826}
-                height={481}
+                fill
                 priority
-                className="h-auto w-full"
+                className="object-contain p-5"
               />
             </div>
             <p className="brand-display mb-5 text-xs font-black uppercase tracking-[0.28em] text-cyan-200">
               Secure school workspace
             </p>
-            <h1 className="max-w-2xl text-4xl font-black leading-[1.08] tracking-normal md:text-6xl">
+            <h1 className="max-w-2xl text-[clamp(2rem,4.4vw,4.5rem)] font-black leading-[1.08] tracking-normal">
               AI와 인간이 공존하는
               <br />
               유일한 학교 운영 허브
             </h1>
-            <p className="mt-6 max-w-xl text-[15px] leading-7 text-white/68">
+            <p className="mt-5 max-w-xl text-[15px] leading-7 text-white/68">
               수업, 프로젝트, 글로벌 일정, 내부 운영 신호를 한 화면에서
               확인하는 넥스트챌린지스쿨 전용 워크스페이스입니다.
             </p>
@@ -65,7 +64,7 @@ export default async function LoginPage() {
             ))}
           </div>
         </div>
-        <div className="grid-field-light order-1 flex min-h-screen items-center justify-center px-5 py-10 md:px-10 lg:order-2">
+        <div className="grid-field-light flex h-dvh min-h-0 items-center justify-center overflow-y-auto px-5 py-6 md:px-10">
           <div className="w-full max-w-md">
             <div className="mb-7 flex items-center justify-between gap-4">
               <BrandMark compact />
