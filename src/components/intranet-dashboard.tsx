@@ -1,22 +1,34 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { Dispatch, SetStateAction } from "react";
+import type { ChangeEvent, Dispatch, SetStateAction } from "react";
 import Image from "next/image";
 import {
   Bell,
+  BookOpen,
   CalendarDays,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Download,
+  Eye,
+  FileArchive,
+  FileAudio,
+  FileCode,
+  FileImage,
+  FileSpreadsheet,
   FileText,
+  FileVideo,
+  FolderOpen,
   Globe2,
+  HardDrive,
   Heart,
   LayoutDashboard,
   LockKeyhole,
   MessageSquarePlus,
   Paperclip,
+  Plus,
   Search,
   Send,
   Share2,
@@ -75,6 +87,45 @@ type CalendarEvent = {
   title: string;
   source: string;
   type: "마감" | "일정" | "공지";
+};
+
+type ResourceKind =
+  | "문서"
+  | "PDF"
+  | "발표자료"
+  | "스프레드시트"
+  | "이미지"
+  | "영상"
+  | "오디오"
+  | "압축"
+  | "코드"
+  | "기타";
+
+type ResourceTypeFilter = "전체 파일" | ResourceKind;
+
+type ResourceFolder = {
+  id: string;
+  subject: string;
+  teacher: string;
+  room: string;
+  description: string;
+  accent: string;
+};
+
+type LearningResource = {
+  id: string;
+  folderId: string;
+  title: string;
+  fileName: string;
+  kind: ResourceKind;
+  extension: string;
+  mimeType: string;
+  sizeLabel: string;
+  uploadedAt: string;
+  uploader: string;
+  description: string;
+  source: "하이클래스 동기화" | "교사 업로드" | "직접 업로드";
+  downloadUrl?: string;
 };
 
 const navItems = [
@@ -274,31 +325,158 @@ const schoolEvents: CalendarEvent[] = [
   },
 ];
 
-const resources = [
+const resourceFolders: ResourceFolder[] = [
   {
-    title: "중국어 기초_10차시.pdf",
-    category: "강의자료",
-    owner: "남지수 선생님",
+    id: "chinese-basic",
+    subject: "중국어 기초",
+    teacher: "남지수 선생님",
+    room: "언어 Lab",
+    description: "단어시험, 워크시트, 차시별 강의안 자료",
+    accent: "bg-cyan-300",
   },
   {
-    title: "Lecture-9.pptx",
-    category: "강의자료",
-    owner: "Jannat 선생님",
+    id: "english-global",
+    subject: "영어·Global",
+    teacher: "Jannat 선생님",
+    room: "Global Desk",
+    description: "영어 과제, 퀴즈, 토론 자료, 발표 슬라이드",
+    accent: "bg-violet-300",
   },
   {
-    title: "6월 수업시간표 및 주요일정",
-    category: "학사일정",
-    owner: "김민지 선생님",
+    id: "ncs-common",
+    subject: "NCS 공통반",
+    teacher: "임소연 선생님",
+    room: "Common Studio",
+    description: "공통 독서, 리포트 가이드, 반별 공지 자료",
+    accent: "bg-amber-300",
   },
   {
-    title: "팀별 검증계획 제출 안내",
-    category: "프로젝트",
-    owner: "이성우 선생님",
+    id: "ai-humanities",
+    subject: "AI·인문사회",
+    teacher: "최정인 선생님",
+    room: "Seminar Room",
+    description: "AI 윤리, 의사결정권, 토론·레포트 자료",
+    accent: "bg-emerald-300",
   },
   {
+    id: "project-lab",
+    subject: "프로젝트 랩",
+    teacher: "이성우 선생님",
+    room: "Project Lab",
+    description: "팀별 검증계획, 프로젝트 산출물, 실습 파일",
+    accent: "bg-rose-300",
+  },
+  {
+    id: "academic-ops",
+    subject: "학사운영",
+    teacher: "김민지 선생님",
+    room: "Academic Ops",
+    description: "수업시간표, 월간 일정, 운영 공지 자료",
+    accent: "bg-zinc-300",
+  },
+];
+
+const resourceTypeFilters: ResourceTypeFilter[] = [
+  "전체 파일",
+  "문서",
+  "PDF",
+  "발표자료",
+  "스프레드시트",
+  "이미지",
+  "영상",
+  "오디오",
+  "압축",
+  "코드",
+  "기타",
+];
+
+const defaultResources: LearningResource[] = [
+  {
+    id: "cn-lecture-10-pdf",
+    folderId: "chinese-basic",
+    title: "중국어 기초 10차시 강의안",
+    fileName: "중국어 기초_10차시.pdf",
+    kind: "PDF",
+    extension: "PDF",
+    mimeType: "application/pdf",
+    sizeLabel: "1.8 MB",
+    uploadedAt: "2026. 6. 1.",
+    uploader: "남지수 선생님",
+    description: "10차시 단어시험 범위와 워크시트 풀이 기준이 포함된 강의안입니다.",
+    source: "하이클래스 동기화",
+  },
+  {
+    id: "global-week13-pptx",
+    folderId: "english-global",
+    title: "Lecture 9 Money Laundering",
+    fileName: "Lecture-9.pptx",
+    kind: "발표자료",
+    extension: "PPTX",
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    sizeLabel: "4.2 MB",
+    uploadedAt: "2026. 5. 28.",
+    uploader: "Jannat 선생님",
+    description: "Week 13 과제와 Quiz 6 준비에 필요한 강의 슬라이드입니다.",
+    source: "하이클래스 동기화",
+  },
+  {
+    id: "ncs-common-outliers-doc",
+    folderId: "ncs-common",
+    title: "Outliers Chapter 5 질문지",
+    fileName: "NCS 공통반_Outliers_Chapter5.docx",
+    kind: "문서",
+    extension: "DOCX",
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    sizeLabel: "620 KB",
+    uploadedAt: "2026. 5. 30.",
+    uploader: "임소연 선생님",
+    description: "공통반 읽기 과제의 질문지와 영어 답변 작성 기준입니다.",
+    source: "교사 업로드",
+  },
+  {
+    id: "ai-report-guide",
+    folderId: "ai-humanities",
     title: "AI 의사결정권 레포트 가이드",
-    category: "과제",
-    owner: "최정인 선생님",
+    fileName: "AI_의사결정권_레포트_가이드.pdf",
+    kind: "PDF",
+    extension: "PDF",
+    mimeType: "application/pdf",
+    sizeLabel: "980 KB",
+    uploadedAt: "2026. 5. 29.",
+    uploader: "최정인 선생님",
+    description: "1학기 12주차 레포트 작성 방향과 평가 기준입니다.",
+    source: "하이클래스 동기화",
+  },
+  {
+    id: "project-validation-xlsx",
+    folderId: "project-lab",
+    title: "팀별 검증계획 제출 양식",
+    fileName: "20260527_팀별_검증계획_양식.xlsx",
+    kind: "스프레드시트",
+    extension: "XLSX",
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    sizeLabel: "420 KB",
+    uploadedAt: "2026. 5. 27.",
+    uploader: "이성우 선생님",
+    description: "팀별 가설, 검증 방식, 제출 상태를 정리하는 표 양식입니다.",
+    source: "교사 업로드",
+  },
+  {
+    id: "june-timetable",
+    folderId: "academic-ops",
+    title: "6월 수업시간표 및 주요일정",
+    fileName: "2026년_6월_수업시간표.pdf",
+    kind: "PDF",
+    extension: "PDF",
+    mimeType: "application/pdf",
+    sizeLabel: "1.1 MB",
+    uploadedAt: "2026. 5. 29.",
+    uploader: "김민지 선생님",
+    description: "6월 전체 시간표와 주간 운영 일정을 확인할 수 있습니다.",
+    source: "하이클래스 동기화",
   },
 ];
 
@@ -333,6 +511,8 @@ const defaultSubmissions: Record<string, Submission> = {
   },
 };
 
+const maxInlineResourceBytes = 1_800_000;
+
 function readStored<T>(key: string, fallback: T) {
   if (typeof window === "undefined") {
     return fallback;
@@ -344,6 +524,109 @@ function readStored<T>(key: string, fallback: T) {
   } catch {
     return fallback;
   }
+}
+
+function getFileExtension(fileName: string) {
+  const extension = fileName.split(".").pop();
+
+  if (!extension || extension === fileName) {
+    return "FILE";
+  }
+
+  return extension.toUpperCase();
+}
+
+function classifyResource(fileName: string, mimeType: string): ResourceKind {
+  const extension = getFileExtension(fileName).toLowerCase();
+
+  if (mimeType.includes("pdf") || extension === "pdf") {
+    return "PDF";
+  }
+
+  if (
+    mimeType.includes("presentation") ||
+    ["ppt", "pptx", "key"].includes(extension)
+  ) {
+    return "발표자료";
+  }
+
+  if (
+    mimeType.includes("spreadsheet") ||
+    ["xls", "xlsx", "csv", "numbers"].includes(extension)
+  ) {
+    return "스프레드시트";
+  }
+
+  if (mimeType.startsWith("image/")) {
+    return "이미지";
+  }
+
+  if (mimeType.startsWith("video/")) {
+    return "영상";
+  }
+
+  if (mimeType.startsWith("audio/")) {
+    return "오디오";
+  }
+
+  if (["zip", "rar", "7z", "tar", "gz"].includes(extension)) {
+    return "압축";
+  }
+
+  if (
+    [
+      "js",
+      "jsx",
+      "ts",
+      "tsx",
+      "py",
+      "java",
+      "cpp",
+      "c",
+      "html",
+      "css",
+      "json",
+      "md",
+    ].includes(extension)
+  ) {
+    return "코드";
+  }
+
+  if (
+    mimeType.includes("text") ||
+    ["doc", "docx", "hwp", "hwpx", "txt"].includes(extension)
+  ) {
+    return "문서";
+  }
+
+  return "기타";
+}
+
+function formatFileSize(bytes: number) {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function readFileAsDataUrl(file: File) {
+  return new Promise<string | undefined>((resolve) => {
+    if (file.size > maxInlineResourceBytes) {
+      resolve(undefined);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () =>
+      resolve(typeof reader.result === "string" ? reader.result : undefined);
+    reader.onerror = () => resolve(undefined);
+    reader.readAsDataURL(file);
+  });
 }
 
 function dateKey(date: Date) {
@@ -396,6 +679,34 @@ function calendarDateFromItem(item: BoardItem) {
   return item.calendarDate;
 }
 
+function resourceIcon(kind: ResourceKind) {
+  if (kind === "이미지") {
+    return <FileImage size={18} />;
+  }
+
+  if (kind === "영상") {
+    return <FileVideo size={18} />;
+  }
+
+  if (kind === "오디오") {
+    return <FileAudio size={18} />;
+  }
+
+  if (kind === "압축") {
+    return <FileArchive size={18} />;
+  }
+
+  if (kind === "스프레드시트") {
+    return <FileSpreadsheet size={18} />;
+  }
+
+  if (kind === "코드") {
+    return <FileCode size={18} />;
+  }
+
+  return <FileText size={18} />;
+}
+
 export function IntranetDashboard({ user }: IntranetDashboardProps) {
   const [activeView, setActiveView] = useState<DashboardViewId>("today");
   const [activeFilter, setActiveFilter] = useState<FilterType>("전체");
@@ -416,6 +727,16 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
   );
   const [fileNames, setFileNames] = useState<Record<string, string>>({});
   const [openSubmitId, setOpenSubmitId] = useState<string | null>(null);
+  const [selectedResourceFolderId, setSelectedResourceFolderId] = useState(
+    resourceFolders[0].id,
+  );
+  const [resourceTypeFilter, setResourceTypeFilter] =
+    useState<ResourceTypeFilter>("전체 파일");
+  const [uploadedResources, setUploadedResources] = useState<
+    LearningResource[]
+  >([]);
+  const [resourceUploadMemo, setResourceUploadMemo] = useState("");
+  const [resourceStatus, setResourceStatus] = useState("");
   const [feedback, setFeedback] = useState("");
   const [feedbackItems, setFeedbackItems] = useState<
     { text: string; createdAt: string }[]
@@ -436,6 +757,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
       setScrapIds(readStored("ntranet-scrapped-posts", []));
       setComments(readStored("ntranet-post-comments", {}));
       setSubmissions(readStored("ntranet-submissions", defaultSubmissions));
+      setUploadedResources(readStored("ntranet-uploaded-resources", []));
       setFeedbackItems(readStored("ntranet-feedback", []));
     });
 
@@ -457,6 +779,13 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
   useEffect(() => {
     window.localStorage.setItem("ntranet-submissions", JSON.stringify(submissions));
   }, [submissions]);
+
+  useEffect(() => {
+    window.localStorage.setItem(
+      "ntranet-uploaded-resources",
+      JSON.stringify(uploadedResources),
+    );
+  }, [uploadedResources]);
 
   useEffect(() => {
     window.localStorage.setItem("ntranet-feedback", JSON.stringify(feedbackItems));
@@ -486,19 +815,41 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
     [assignmentItems],
   );
 
+  const allResources = useMemo(
+    () => [...uploadedResources, ...defaultResources],
+    [uploadedResources],
+  );
+
+  const selectedResourceFolder =
+    resourceFolders.find((folder) => folder.id === selectedResourceFolderId) ??
+    resourceFolders[0];
+
+  const selectedFolderResources = useMemo(
+    () =>
+      allResources.filter(
+        (resource) => resource.folderId === selectedResourceFolderId,
+      ),
+    [allResources, selectedResourceFolderId],
+  );
+
   const filteredResources = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
 
-    if (!normalizedQuery) {
-      return resources;
-    }
+    return selectedFolderResources.filter((resource) => {
+      const matchesType =
+        resourceTypeFilter === "전체 파일" || resource.kind === resourceTypeFilter;
+      const matchesQuery = normalizedQuery
+        ? `${resource.title} ${resource.fileName} ${resource.kind} ${resource.uploader} ${resource.description}`
+            .toLowerCase()
+            .includes(normalizedQuery)
+        : true;
 
-    return resources.filter((resource) =>
-      `${resource.title} ${resource.category} ${resource.owner}`
-        .toLowerCase()
-        .includes(normalizedQuery),
-    );
-  }, [query]);
+      return matchesType && matchesQuery;
+    });
+  }, [query, resourceTypeFilter, selectedFolderResources]);
+
+  const totalResourceCount = allResources.length;
+  const uploadedResourceCount = uploadedResources.length;
 
   const calendarEvents = useMemo<CalendarEvent[]>(() => {
     const boardEvents = boardItems
@@ -602,6 +953,83 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
   function shareItem(item: BoardItem) {
     const text = `[NTRANET] ${item.title}`;
     void navigator.clipboard?.writeText(text);
+  }
+
+  async function handleResourceFilesChange(
+    event: ChangeEvent<HTMLInputElement>,
+  ) {
+    const files = Array.from(event.target.files ?? []);
+
+    if (!files.length) {
+      return;
+    }
+
+    const folder = selectedResourceFolder;
+    const uploadedAt = new Date().toLocaleString("ko-KR");
+    const memo = resourceUploadMemo.trim();
+    const nextResources = await Promise.all(
+      files.map(async (file, index) => {
+        const downloadUrl = await readFileAsDataUrl(file);
+
+        return {
+          id: `local-${Date.now()}-${index}-${file.name}`,
+          folderId: folder.id,
+          title: file.name.replace(/\.[^/.]+$/, ""),
+          fileName: file.name,
+          kind: classifyResource(file.name, file.type),
+          extension: getFileExtension(file.name),
+          mimeType: file.type || "application/octet-stream",
+          sizeLabel: formatFileSize(file.size),
+          uploadedAt,
+          uploader: user.name,
+          description:
+            memo ||
+            `${folder.subject} 폴더에 등록된 ${getFileExtension(file.name)} 자료입니다.`,
+          source: "직접 업로드",
+          downloadUrl,
+        } satisfies LearningResource;
+      }),
+    );
+
+    setUploadedResources((items) => [...nextResources, ...items]);
+    setResourceStatus(
+      `${folder.subject} 폴더에 ${nextResources.length}개 파일을 등록했습니다.`,
+    );
+    setResourceUploadMemo("");
+    event.target.value = "";
+  }
+
+  function downloadResource(resource: LearningResource) {
+    const href =
+      resource.downloadUrl ??
+      `data:text/plain;charset=utf-8,${encodeURIComponent(
+        [
+          `[NTRANET 자료] ${resource.title}`,
+          `파일명: ${resource.fileName}`,
+          `담당자: ${resource.uploader}`,
+          `폴더: ${selectedResourceFolder.subject}`,
+          `설명: ${resource.description}`,
+          "",
+          "원본 파일은 운영 저장소 연결 후 내려받을 수 있습니다.",
+        ].join("\n"),
+      )}`;
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = resource.fileName;
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
+
+  function previewResource(resource: LearningResource) {
+    if (!resource.downloadUrl) {
+      setResourceStatus(
+        "이 자료는 원본 파일이 연결되지 않은 동기화 항목이라 미리보기 대신 다운로드 메타데이터를 제공합니다.",
+      );
+      return;
+    }
+
+    window.open(resource.downloadUrl, "_blank", "noopener,noreferrer");
   }
 
   function renderBoardCard(item: BoardItem, compact = false) {
@@ -1325,35 +1753,281 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
         ) : null}
 
         {activeView === "resources" ? (
-          <section className="mx-auto grid w-full max-w-[1920px] gap-5 px-4 py-4 md:px-8 md:py-6 lg:grid-cols-[minmax(340px,0.75fr)_minmax(0,1.25fr)] 2xl:px-10">
-            <div className="border border-zinc-200 bg-white p-5">
-              <div className="flex items-center gap-3">
-                <FileText size={22} />
-                <h2 className="text-2xl font-black">자료 검색</h2>
-              </div>
-              <label className="mt-5 flex h-12 items-center gap-3 border border-zinc-300 bg-white px-4">
-                <Search size={18} className="text-zinc-500" />
-                <input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="자료명, 유형, 담당자 검색"
-                  className="w-full bg-transparent text-sm outline-none"
-                />
-              </label>
-            </div>
-            <div className="border border-zinc-200 bg-white">
-              {filteredResources.map((resource) => (
-                <div
-                  key={resource.title}
-                  className="grid gap-2 border-b border-zinc-100 p-5 last:border-0 md:grid-cols-[1fr_150px_160px]"
-                >
-                  <div className="font-bold">{resource.title}</div>
-                  <div className="text-xs font-black text-zinc-500">
-                    {resource.category}
+          <section className="mx-auto grid w-full max-w-[1920px] gap-5 px-4 py-4 md:px-8 md:py-6 xl:grid-cols-[minmax(320px,0.62fr)_minmax(0,1.38fr)] 2xl:px-10">
+            <aside className="space-y-4">
+              <div className="border border-zinc-200 bg-white p-5">
+                <div className="flex items-center gap-3">
+                  <HardDrive size={22} />
+                  <div>
+                    <h2 className="text-2xl font-black">자료실</h2>
+                    <p className="mt-1 text-sm text-zinc-500">
+                      과목별 담당 선생님 폴더에 모든 형식의 파일을 보관합니다.
+                    </p>
                   </div>
-                  <div className="text-sm text-zinc-500">{resource.owner}</div>
                 </div>
-              ))}
+                <label className="mt-5 flex h-12 items-center gap-3 border border-zinc-300 bg-white px-4">
+                  <Search size={18} className="text-zinc-500" />
+                  <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="자료명, 파일명, 선생님 검색"
+                    className="w-full bg-transparent text-sm outline-none"
+                  />
+                </label>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <div className="border border-zinc-200 bg-zinc-50 p-3">
+                    <div className="text-[11px] font-black text-zinc-500">
+                      전체 자료
+                    </div>
+                    <div className="mt-1 text-xl font-black">
+                      {totalResourceCount}개
+                    </div>
+                  </div>
+                  <div className="border border-zinc-200 bg-zinc-50 p-3">
+                    <div className="text-[11px] font-black text-zinc-500">
+                      직접 업로드
+                    </div>
+                    <div className="mt-1 text-xl font-black">
+                      {uploadedResourceCount}개
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border border-zinc-200 bg-white">
+                <div className="border-b border-zinc-200 p-4">
+                  <div className="flex items-center gap-2 text-sm font-black">
+                    <FolderOpen size={18} />
+                    과목 폴더
+                  </div>
+                </div>
+                <div className="divide-y divide-zinc-100">
+                  {resourceFolders.map((folder) => {
+                    const count = allResources.filter(
+                      (resource) => resource.folderId === folder.id,
+                    ).length;
+                    const selected = selectedResourceFolderId === folder.id;
+
+                    return (
+                      <button
+                        key={folder.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedResourceFolderId(folder.id);
+                          setResourceTypeFilter("전체 파일");
+                        }}
+                        className={`w-full p-4 text-left transition ${
+                          selected
+                            ? "bg-zinc-950 text-white"
+                            : "bg-white hover:bg-zinc-50"
+                        }`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <span
+                            className={`mt-1 h-3 w-3 shrink-0 ${folder.accent}`}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <div className="truncate text-sm font-black">
+                                {folder.subject}
+                              </div>
+                              <span
+                                className={`ml-auto shrink-0 px-2 py-0.5 text-[11px] font-black ${
+                                  selected
+                                    ? "bg-white text-zinc-950"
+                                    : "bg-zinc-100 text-zinc-600"
+                                }`}
+                              >
+                                {count}
+                              </span>
+                            </div>
+                            <div
+                              className={`mt-1 truncate text-xs font-semibold ${
+                                selected ? "text-white/70" : "text-zinc-500"
+                              }`}
+                            >
+                              {folder.teacher} · {folder.room}
+                            </div>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </aside>
+
+            <div className="space-y-4">
+              <div className="border border-zinc-200 bg-white p-5">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`h-3 w-3 ${selectedResourceFolder.accent}`} />
+                      <span className="brand-display text-[11px] font-black uppercase tracking-[0.2em] text-zinc-500">
+                        Teacher Folder
+                      </span>
+                    </div>
+                    <h2 className="mt-2 text-2xl font-black">
+                      {selectedResourceFolder.subject}
+                    </h2>
+                    <p className="mt-2 text-sm leading-6 text-zinc-600">
+                      {selectedResourceFolder.description}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold text-zinc-600">
+                      <span className="border border-zinc-200 bg-zinc-50 px-2.5 py-1">
+                        담당 {selectedResourceFolder.teacher}
+                      </span>
+                      <span className="border border-zinc-200 bg-zinc-50 px-2.5 py-1">
+                        위치 {selectedResourceFolder.room}
+                      </span>
+                      <span className="border border-zinc-200 bg-zinc-50 px-2.5 py-1">
+                        자료 {selectedFolderResources.length}개
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="w-full border border-zinc-200 bg-[#fbfcfe] p-4 lg:max-w-md">
+                    <div className="flex items-center gap-2 text-sm font-black">
+                      <Upload size={17} />
+                      이 폴더에 자료 올리기
+                    </div>
+                    <input
+                      value={resourceUploadMemo}
+                      onChange={(event) => setResourceUploadMemo(event.target.value)}
+                      placeholder="업로드 메모 또는 수업 차시를 입력하세요."
+                      className="mt-3 h-10 w-full border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-zinc-950"
+                    />
+                    <label className="mt-3 flex h-11 cursor-pointer items-center justify-center gap-2 bg-zinc-950 px-4 text-sm font-black text-white transition hover:bg-zinc-800">
+                      <Plus size={17} />
+                      파일 선택
+                      <input
+                        type="file"
+                        multiple
+                        className="hidden"
+                        onChange={handleResourceFilesChange}
+                      />
+                    </label>
+                    <p className="mt-3 text-xs leading-5 text-zinc-500">
+                      PDF, 문서, 이미지, 영상, 오디오, 압축, 코드 파일 등 모든
+                      파일 형식을 받을 수 있습니다.
+                    </p>
+                  </div>
+                </div>
+
+                {resourceStatus ? (
+                  <div className="mt-4 border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
+                    {resourceStatus}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="border border-zinc-200 bg-white p-4">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="flex items-center gap-2 text-sm font-black">
+                    <BookOpen size={17} />
+                    {selectedResourceFolder.subject} 자료 목록
+                  </div>
+                  <div className="flex gap-2 overflow-x-auto">
+                    {resourceTypeFilters.map((filter) => (
+                      <button
+                        key={filter}
+                        type="button"
+                        onClick={() => setResourceTypeFilter(filter)}
+                        className={`h-9 shrink-0 border px-3 text-xs font-black transition ${
+                          resourceTypeFilter === filter
+                            ? "border-zinc-950 bg-zinc-950 text-white"
+                            : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-950"
+                        }`}
+                      >
+                        {filter}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="border border-zinc-200 bg-white">
+                {filteredResources.length ? (
+                  filteredResources.map((resource) => (
+                    <article
+                      key={resource.id}
+                      className="grid gap-4 border-b border-zinc-100 p-5 last:border-0 xl:grid-cols-[1fr_210px]"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="flex h-9 w-9 items-center justify-center border border-zinc-200 bg-zinc-50 text-zinc-700">
+                            {resourceIcon(resource.kind)}
+                          </span>
+                          <span className="bg-zinc-950 px-2.5 py-1 text-[11px] font-black text-white">
+                            {resource.kind}
+                          </span>
+                          <span className="border border-zinc-200 px-2.5 py-1 text-[11px] font-black text-zinc-500">
+                            {resource.extension}
+                          </span>
+                          <span className="text-xs font-semibold text-zinc-500">
+                            {resource.sizeLabel}
+                          </span>
+                        </div>
+                        <h3 className="mt-3 truncate text-lg font-black">
+                          {resource.title}
+                        </h3>
+                        <p className="mt-2 text-sm leading-6 text-zinc-600">
+                          {resource.description}
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-2 text-xs text-zinc-500">
+                          <span className="font-bold">{resource.uploader}</span>
+                          <span>·</span>
+                          <span>{resource.uploadedAt}</span>
+                          <span>·</span>
+                          <span>{resource.source}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col justify-between gap-3 border border-zinc-200 bg-zinc-50 p-3">
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-black text-zinc-500">
+                            파일명
+                          </div>
+                          <div className="mt-1 truncate text-sm font-bold">
+                            {resource.fileName}
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => previewResource(resource)}
+                            className="flex h-10 items-center justify-center gap-2 border border-zinc-300 bg-white text-xs font-black transition hover:border-zinc-950"
+                          >
+                            <Eye size={15} />
+                            보기
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => downloadResource(resource)}
+                            className="flex h-10 items-center justify-center gap-2 bg-zinc-950 text-xs font-black text-white transition hover:bg-zinc-800"
+                          >
+                            <Download size={15} />
+                            받기
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  ))
+                ) : (
+                  <div className="p-10 text-center">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center border border-zinc-200 bg-zinc-50 text-zinc-500">
+                      <FolderOpen size={22} />
+                    </div>
+                    <h3 className="mt-4 text-lg font-black">
+                      표시할 자료가 없습니다
+                    </h3>
+                    <p className="mt-2 text-sm text-zinc-500">
+                      검색어나 파일 형식 필터를 바꾸거나, 이 폴더에 새 자료를
+                      올려보세요.
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
           </section>
         ) : null}
