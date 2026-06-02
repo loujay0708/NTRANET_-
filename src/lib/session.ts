@@ -3,9 +3,10 @@ import "server-only";
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import type { SessionUser } from "./access-policy";
+import { withRepresentativeOverride } from "./admin-policy";
 
-const cookieName = "ntranet_session";
-const sessionTtlSeconds = 60 * 60 * 4;
+export const sessionCookieName = "ntranet_session";
+export const sessionTtlSeconds = 60 * 60 * 4;
 
 type SessionPayload = SessionUser & {
   iat: number;
@@ -77,19 +78,19 @@ export function verifyToken(token: string) {
 
 export async function getSession() {
   const cookieStore = await cookies();
-  const token = cookieStore.get(cookieName)?.value;
+  const token = cookieStore.get(sessionCookieName)?.value;
 
   if (!token) {
     return null;
   }
 
-  return verifyToken(token);
+  return withRepresentativeOverride(verifyToken(token));
 }
 
 export async function setSession(user: SessionUser) {
   const cookieStore = await cookies();
 
-  cookieStore.set(cookieName, createToken(user), {
+  cookieStore.set(sessionCookieName, createToken(user), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
@@ -100,5 +101,5 @@ export async function setSession(user: SessionUser) {
 
 export async function clearSession() {
   const cookieStore = await cookies();
-  cookieStore.delete(cookieName);
+  cookieStore.delete(sessionCookieName);
 }

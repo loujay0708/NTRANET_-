@@ -13,15 +13,24 @@ import {
   Heading1,
   Italic,
   KeyRound,
-  Lock,
   Plus,
   RotateCcw,
   Save,
   Search,
   ShieldCheck,
 } from "lucide-react";
-import type { ArchivePolicyItem, SessionUser } from "@/lib/access-policy";
-import { accessLevels } from "@/lib/access-policy";
+import {
+  hasScope,
+  type ArchiveAccessLevel,
+  type ArchivePolicyItem,
+  type SessionUser,
+} from "@/lib/access-policy";
+import type { ArchiveRevisionRecord } from "@/lib/archive-store";
+import {
+  revertArchiveRevisionAction,
+  saveArchiveRevisionAction,
+} from "@/app/archive/actions";
+import { ActivityHeartbeat } from "./activity-heartbeat";
 import { BrandMark } from "./brand-mark";
 
 type PolicyWithGrant = ArchivePolicyItem & {
@@ -32,6 +41,7 @@ type ArchiveWorkspaceProps = {
   user: SessionUser;
   policies: PolicyWithGrant[];
   documentText: string | null;
+  revisions: ArchiveRevisionRecord[];
 };
 
 type ArchiveFolderId =
@@ -53,9 +63,9 @@ type ArchiveDoc = {
   title: string;
   content: string;
   updatedAt: string;
+  archiveLevel: ArchiveAccessLevel;
+  approvalRequired: boolean;
 };
-
-const storageKey = "ntranet-archive-docs-v2";
 
 const folders = [
   {
@@ -84,6 +94,84 @@ const folders = [
     description: "원문 전체와 추가 메모",
   },
 ] satisfies ArchiveFolder[];
+
+const folderPolicyIds = {
+  governance: ["governance-structure"],
+  people: ["personnel-boundary"],
+  election: ["student-election"],
+  operations: ["incident-abstracts", "evidence-chain"],
+  source: ["source-document"],
+} satisfies Record<ArchiveFolderId, string[]>;
+
+function grantedPolicyIds(policies: PolicyWithGrant[]) {
+  return new Set(policies.filter((policy) => policy.granted).map((policy) => policy.id));
+}
+
+function policyIdsForDoc(doc: ArchiveDoc) {
+  if (doc.id === "source-full") {
+    return ["source-document"];
+  }
+
+  return folderPolicyIds[doc.folderId];
+}
+
+function archiveLevelForFolder(folderId: ArchiveFolderId): ArchiveAccessLevel {
+  if (folderId === "source") {
+    return 6;
+  }
+
+  if (folderId === "operations") {
+    return 5;
+  }
+
+  if (folderId === "people") {
+    return 4;
+  }
+
+  return 3;
+}
+
+function archiveLevelForDoc(
+  documentId: string,
+  folderId: ArchiveFolderId,
+): ArchiveAccessLevel {
+  if (documentId === "source-full") {
+    return 6;
+  }
+
+  return archiveLevelForFolder(folderId);
+}
+
+function approvalRequiredForLevel(level: ArchiveAccessLevel) {
+  return level >= 6;
+}
+
+function filterDocsByPolicies(
+  docs: ArchiveDoc[],
+  policies: PolicyWithGrant[],
+) {
+  const grantedIds = grantedPolicyIds(policies);
+
+  return docs.filter((doc) =>
+    policyIdsForDoc(doc).some((policyId) => grantedIds.has(policyId)),
+  );
+}
+
+function visibleFoldersFor(
+  docs: ArchiveDoc[],
+  policies: PolicyWithGrant[],
+  canEdit: boolean,
+) {
+  const grantedIds = grantedPolicyIds(policies);
+  const folderIdsWithDocs = new Set(docs.map((doc) => doc.folderId));
+
+  return folders.filter(
+    (folder) =>
+      folderIdsWithDocs.has(folder.id) ||
+      (canEdit &&
+        folderPolicyIds[folder.id].some((policyId) => grantedIds.has(policyId))),
+  );
+}
 
 function folderFor(content: string): ArchiveFolderId {
   if (content.includes("선거") || content.includes("투표")) {
@@ -153,6 +241,8 @@ function splitSourceDocument(documentText: string): ArchiveDoc[] {
     title: titleFor(content, index),
     content,
     updatedAt: now,
+    archiveLevel: archiveLevelForFolder(folderFor(content)),
+    approvalRequired: approvalRequiredForLevel(archiveLevelForFolder(folderFor(content))),
   }));
 
   return [
@@ -163,23 +253,84 @@ function splitSourceDocument(documentText: string): ArchiveDoc[] {
       title: "원문 전체",
       content: normalized,
       updatedAt: now,
+      archiveLevel: 6,
+      approvalRequired: true,
     },
   ];
 }
 
-function readStoredDocs(fallback: ArchiveDoc[]) {
-  const stored = window.localStorage.getItem(storageKey);
+function mergeDocsWithRevisions(
+  baseDocs: ArchiveDoc[],
+  revisions: ArchiveRevisionRecord[],
+) {
+  const latestByDocument = new Map<string, ArchiveRevisionRecord>();
 
-  if (!stored) {
-    return fallback;
+  for (const revision of revisions) {
+    const current = latestByDocument.get(revision.documentId);
+
+    if (!current || revision.version > current.version) {
+      latestByDocument.set(revision.documentId, revision);
+    }
   }
 
-  try {
-    const parsed = JSON.parse(stored) as ArchiveDoc[];
-    return parsed.length ? parsed : fallback;
-  } catch {
-    return fallback;
+  const seenIds = new Set(baseDocs.map((doc) => doc.id));
+  const merged = baseDocs.map((doc) => {
+    const revision = latestByDocument.get(doc.id);
+
+    return revision
+      ? {
+          id: revision.documentId,
+          folderId: revision.folderId as ArchiveFolderId,
+          title: revision.title,
+          content: revision.content,
+          updatedAt: revision.createdAt,
+          archiveLevel: archiveLevelForDoc(
+            revision.documentId,
+            revision.folderId as ArchiveFolderId,
+          ),
+          approvalRequired: approvalRequiredForLevel(
+            archiveLevelForDoc(
+              revision.documentId,
+              revision.folderId as ArchiveFolderId,
+            ),
+          ),
+        }
+      : doc;
+  });
+  const revisionOnlyDocs = [...latestByDocument.values()]
+    .filter((revision) => !seenIds.has(revision.documentId))
+    .map((revision) => ({
+      id: revision.documentId,
+      folderId: revision.folderId as ArchiveFolderId,
+      title: revision.title,
+      content: revision.content,
+      updatedAt: revision.createdAt,
+      archiveLevel: archiveLevelForDoc(
+        revision.documentId,
+        revision.folderId as ArchiveFolderId,
+      ),
+      approvalRequired: approvalRequiredForLevel(
+        archiveLevelForDoc(
+          revision.documentId,
+          revision.folderId as ArchiveFolderId,
+        ),
+      ),
+    }));
+
+  return [...revisionOnlyDocs, ...merged];
+}
+
+function revisionsForDocument(
+  revisions: ArchiveRevisionRecord[],
+  documentId: string | undefined,
+) {
+  if (!documentId) {
+    return [];
   }
+
+  return revisions
+    .filter((revision) => revision.documentId === documentId)
+    .sort((a, b) => b.version - a.version);
 }
 
 function formatSavedAt(value: string) {
@@ -190,17 +341,28 @@ function formatSavedAt(value: string) {
   }).format(new Date(value));
 }
 
+function highestGrantedArchiveLevel(policies: PolicyWithGrant[]) {
+  return policies
+    .filter((policy) => policy.granted)
+    .reduce((highest, policy) => Math.max(highest, policy.archiveLevel), 0);
+}
+
 export function ArchiveWorkspace({
   user,
   policies,
   documentText,
+  revisions,
 }: ArchiveWorkspaceProps) {
   const baseDocs = useMemo(
     () => (documentText ? splitSourceDocument(documentText) : []),
     [documentText],
   );
-  const [docs, setDocs] = useState<ArchiveDoc[]>(baseDocs);
-  const [activeDocId, setActiveDocId] = useState(baseDocs[0]?.id ?? "");
+  const initialDocs = useMemo(
+    () => filterDocsByPolicies(mergeDocsWithRevisions(baseDocs, revisions), policies),
+    [baseDocs, policies, revisions],
+  );
+  const [docs, setDocs] = useState<ArchiveDoc[]>(initialDocs);
+  const [activeDocId, setActiveDocId] = useState(initialDocs[0]?.id ?? "");
   const [openFolderIds, setOpenFolderIds] = useState<ArchiveFolderId[]>([
     "governance",
     "people",
@@ -210,27 +372,41 @@ export function ArchiveWorkspace({
   ]);
   const [query, setQuery] = useState("");
   const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [revisionItems, setRevisionItems] = useState(revisions);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
   const activeDoc = docs.find((doc) => doc.id === activeDocId) ?? docs[0];
-  const level = accessLevels.find((item) => item.level === user.level);
-  const canEdit = Boolean(documentText && user.level >= 5);
+  const activeDocRevisions = revisionsForDocument(revisionItems, activeDoc?.id);
+  const hasVisibleArchiveMaterial = policies.length > 0 || initialDocs.length > 0;
+  const archiveClearance = highestGrantedArchiveLevel(policies);
+  const archiveLevelLabel = archiveClearance
+    ? `Archive A${archiveClearance}`
+    : "Workspace";
+  const canEdit = Boolean(
+    documentText && hasScope(user, "archive:source") && hasScope(user, "archive:edit"),
+  );
+  const visibleFolders = useMemo(
+    () => visibleFoldersFor(docs, policies, canEdit),
+    [canEdit, docs, policies],
+  );
   const openTabs = docs.slice(0, 8);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
-      if (!baseDocs.length) {
+      if (!initialDocs.length) {
         return;
       }
 
-      const storedDocs = readStoredDocs(baseDocs);
-      setDocs(storedDocs);
-      setActiveDocId(storedDocs[0]?.id ?? "");
-      setLastSavedAt(window.localStorage.getItem(`${storageKey}:saved-at`));
+      setDocs(initialDocs);
+      setActiveDocId(initialDocs[0]?.id ?? "");
+      setRevisionItems(revisions);
+      setLastSavedAt(revisions[0]?.createdAt ?? null);
+      setDirty(false);
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [baseDocs]);
+  }, [initialDocs, revisions]);
 
   const filteredDocs = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -259,12 +435,26 @@ export function ArchiveWorkspace({
     setDirty(true);
   }
 
-  function saveDocs(nextDocs = docs) {
-    const savedAt = new Date().toISOString();
-    window.localStorage.setItem(storageKey, JSON.stringify(nextDocs));
-    window.localStorage.setItem(`${storageKey}:saved-at`, savedAt);
-    setLastSavedAt(savedAt);
-    setDirty(false);
+  async function saveActiveDoc() {
+    if (!activeDoc || !canEdit || saving) {
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const revision = await saveArchiveRevisionAction({
+        documentId: activeDoc.id,
+        folderId: activeDoc.folderId,
+        title: activeDoc.title,
+        content: activeDoc.content,
+      });
+      setRevisionItems((items) => [revision, ...items]);
+      setLastSavedAt(revision.createdAt);
+      setDirty(false);
+    } finally {
+      setSaving(false);
+    }
   }
 
   function resetDocs() {
@@ -272,12 +462,53 @@ export function ArchiveWorkspace({
       return;
     }
 
-    window.localStorage.removeItem(storageKey);
-    window.localStorage.removeItem(`${storageKey}:saved-at`);
-    setDocs(baseDocs);
-    setActiveDocId(baseDocs[0]?.id ?? "");
-    setLastSavedAt(null);
+    setDocs(initialDocs);
+    setActiveDocId(initialDocs[0]?.id ?? "");
+    setLastSavedAt(revisionItems[0]?.createdAt ?? null);
     setDirty(false);
+  }
+
+  async function restoreRevision(revision: ArchiveRevisionRecord) {
+    if (!activeDoc || !canEdit || saving) {
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const restored = await revertArchiveRevisionAction(
+        activeDoc.id,
+        revision.id,
+      );
+      setRevisionItems((items) => [restored, ...items]);
+      setDocs((items) =>
+        items.map((doc) =>
+          doc.id === activeDoc.id
+            ? {
+                ...doc,
+                folderId: restored.folderId as ArchiveFolderId,
+                title: restored.title,
+                content: restored.content,
+                updatedAt: restored.createdAt,
+                archiveLevel: archiveLevelForDoc(
+                  restored.documentId,
+                  restored.folderId as ArchiveFolderId,
+                ),
+                approvalRequired: approvalRequiredForLevel(
+                  archiveLevelForDoc(
+                    restored.documentId,
+                    restored.folderId as ArchiveFolderId,
+                  ),
+                ),
+              }
+            : doc,
+        ),
+      );
+      setLastSavedAt(restored.createdAt);
+      setDirty(false);
+    } finally {
+      setSaving(false);
+    }
   }
 
   function createDoc(folderId: ArchiveFolderId) {
@@ -293,6 +524,8 @@ export function ArchiveWorkspace({
       title: "새 기록",
       content: "새 기록\n\n- 작성일:\n- 관련 인물:\n- 확인 상태:\n\n본문을 입력하세요.",
       updatedAt: now,
+      archiveLevel: archiveLevelForFolder(folderId),
+      approvalRequired: approvalRequiredForLevel(archiveLevelForFolder(folderId)),
     } satisfies ArchiveDoc;
     const nextDocs = [newDoc, ...docs];
     setDocs(nextDocs);
@@ -335,37 +568,20 @@ export function ArchiveWorkspace({
     URL.revokeObjectURL(url);
   }
 
-  if (!documentText) {
-    return (
-      <main className="min-h-screen bg-zinc-950 text-white">
-        <ArchiveHeader levelLabel={level?.label ?? `L${user.level}`} />
-        <section className="px-4 py-8 md:px-8">
-          <div className="max-w-3xl border border-white/10 bg-white/[0.04] p-8">
-            <div className="flex h-12 w-12 items-center justify-center bg-white/10">
-              <Lock size={22} />
-            </div>
-            <h1 className="mt-5 text-3xl font-black">원문 편집 권한 없음</h1>
-            <p className="mt-4 text-sm leading-7 text-white/65">
-              현재 계정은 아카이브 구조 일부만 확인할 수 있습니다. 문서 편집
-              워크스페이스는 L5 Root Archivist와 `archive:source` 스코프가
-              동시에 있어야 열립니다.
-            </p>
-          </div>
-        </section>
-      </main>
-    );
-  }
-
   return (
     <main className="grid-field-light min-h-screen bg-[#f3f5f8] text-zinc-950">
-      <ArchiveHeader levelLabel={level?.label ?? `L${user.level}`} />
+      <ActivityHeartbeat page="/archive" />
+      <ArchiveHeader
+        levelLabel={archiveLevelLabel}
+        subtle={!hasVisibleArchiveMaterial}
+      />
 
-      <div className="grid min-h-[calc(100vh-64px)] lg:grid-cols-[310px_1fr]">
+      <div className="grid min-h-[calc(100vh-64px)] md:grid-cols-[280px_1fr] xl:grid-cols-[330px_1fr]">
         <aside className="border-r border-zinc-200 bg-white/96 backdrop-blur">
-          <div className="border-b border-zinc-200 p-4">
+          <div className="border-b border-zinc-200 p-3 xl:p-4">
             <div className="brand-display flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.22em] text-zinc-500">
               <KeyRound size={15} />
-              Confidential tree
+              {hasVisibleArchiveMaterial ? "Confidential tree" : "Document tree"}
             </div>
             <label className="mt-4 flex h-10 items-center gap-2 border border-zinc-300 px-3">
               <Search size={16} className="text-zinc-500" />
@@ -378,8 +594,8 @@ export function ArchiveWorkspace({
             </label>
           </div>
 
-          <div className="max-h-[calc(100vh-165px)] overflow-auto p-3 thin-scrollbar">
-            {folders.map((folder) => {
+          <div className="max-h-[42vh] overflow-auto p-3 thin-scrollbar md:max-h-[calc(100vh-165px)]">
+            {visibleFolders.map((folder) => {
               const isOpen = openFolderIds.includes(folder.id);
               const folderDocs = filteredDocs.filter(
                 (doc) => doc.folderId === folder.id,
@@ -456,20 +672,24 @@ export function ArchiveWorkspace({
           <div className="border-t border-zinc-200 p-4">
             <div className="space-y-2">
               {policies.map((policy) => (
-                <div
-                  key={policy.id}
-                  className="flex items-center justify-between text-xs"
-                >
-                  <span className="truncate text-zinc-600">{policy.label}</span>
-                  <span
-                    className={`ml-2 shrink-0 px-1.5 py-0.5 font-black ${
-                      policy.granted
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-zinc-100 text-zinc-400"
-                    }`}
-                  >
-                    L{policy.minLevel}
-                  </span>
+                <div key={policy.id} className="border border-zinc-100 p-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-semibold text-zinc-700">
+                      {policy.label}
+                    </span>
+                    <span
+                      className={`shrink-0 px-1.5 py-0.5 font-black ${
+                        policy.granted
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-zinc-100 text-zinc-400"
+                      }`}
+                    >
+                      A{policy.archiveLevel}
+                    </span>
+                  </div>
+                  <div className="mt-1 truncate text-[11px] text-zinc-500">
+                    {policy.compartment} · {policy.handling}
+                  </div>
                 </div>
               ))}
             </div>
@@ -536,10 +756,10 @@ export function ArchiveWorkspace({
                 <div className="mx-1 h-6 w-px bg-zinc-200" />
                 <button
                   type="button"
-                  onClick={() => saveDocs()}
-                  disabled={!canEdit}
+                  onClick={saveActiveDoc}
+                  disabled={!canEdit || saving}
                   className="tool-button"
-                  title="로컬 저장"
+                  title="서버 버전 기록으로 저장"
                 >
                   <Save size={16} />
                 </button>
@@ -564,7 +784,13 @@ export function ArchiveWorkspace({
 
               <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
                 <span>{canEdit ? "편집 가능" : "읽기 전용"}</span>
-                <span>{dirty ? "저장되지 않은 변경 있음" : "변경 없음"}</span>
+                <span>
+                  {saving
+                    ? "기록 저장 중"
+                    : dirty
+                      ? "저장되지 않은 변경 있음"
+                      : "변경 없음"}
+                </span>
                 {lastSavedAt ? <span>저장 {formatSavedAt(lastSavedAt)}</span> : null}
               </div>
             </div>
@@ -572,7 +798,7 @@ export function ArchiveWorkspace({
 
           <div className="px-4 py-6 md:px-8">
             {activeDoc ? (
-              <div className="mx-auto max-w-5xl">
+              <div className="mx-auto max-w-7xl">
                 <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                   <label className="block min-w-0 flex-1">
                     <span className="brand-display mb-2 block text-[11px] font-black uppercase tracking-[0.2em] text-zinc-500">
@@ -587,32 +813,89 @@ export function ArchiveWorkspace({
                       className="w-full bg-transparent text-3xl font-black outline-none md:text-4xl"
                     />
                   </label>
-                  <div className="text-sm text-zinc-500">
-                    {activeDoc.content.length.toLocaleString("ko-KR")}자
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-zinc-500">
+                    <span className="brand-display bg-zinc-950 px-2 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-white">
+                      A{activeDoc.archiveLevel}
+                    </span>
+                    {activeDoc.approvalRequired ? (
+                      <span className="bg-amber-50 px-2 py-1 text-xs font-bold text-amber-700">
+                        대표 승인 문서
+                      </span>
+                    ) : null}
+                    <span>{activeDoc.content.length.toLocaleString("ko-KR")}자</span>
                   </div>
                 </div>
 
-                <div className="min-h-[820px] border border-zinc-200 bg-white shadow-[0_24px_70px_rgba(18,22,33,0.08)]">
-                  <textarea
-                    ref={editorRef}
-                    value={activeDoc.content}
-                    onChange={(event) =>
-                      updateActiveDoc({ content: event.target.value })
-                    }
-                    readOnly={!canEdit}
-                    spellCheck={false}
-                    className="min-h-[820px] w-full resize-none bg-white px-8 py-10 font-mono text-[15px] leading-8 text-zinc-900 outline-none md:px-14"
-                  />
+                <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+                  <div className="min-h-[820px] border border-zinc-200 bg-white shadow-[0_24px_70px_rgba(18,22,33,0.08)]">
+                    <textarea
+                      ref={editorRef}
+                      value={activeDoc.content}
+                      onChange={(event) =>
+                        updateActiveDoc({ content: event.target.value })
+                      }
+                      readOnly={!canEdit}
+                      spellCheck={false}
+                      className="min-h-[820px] w-full resize-none bg-white px-8 py-10 font-mono text-[15px] leading-8 text-zinc-900 outline-none md:px-14"
+                    />
+                  </div>
+
+                  <aside className="border border-zinc-200 bg-white p-4 shadow-sm">
+                    <div className="brand-display text-[11px] font-black uppercase tracking-[0.22em] text-zinc-500">
+                      Version History
+                    </div>
+                    <h2 className="mt-2 text-xl font-black">문서 기록</h2>
+                    <p className="mt-2 text-xs leading-5 text-zinc-500">
+                      저장과 복원은 새 버전으로 남습니다. 기록은 삭제되지 않습니다.
+                    </p>
+                    <div className="mt-4 max-h-[700px] space-y-2 overflow-auto thin-scrollbar">
+                      {activeDocRevisions.length ? (
+                        activeDocRevisions.map((revision) => (
+                          <div
+                            key={revision.id}
+                            className="border border-zinc-100 bg-zinc-50 p-3"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="font-mono text-sm font-black">
+                                v{revision.version}
+                              </div>
+                              <span className="bg-white px-2 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-zinc-500">
+                                {revision.action}
+                              </span>
+                            </div>
+                            <div className="mt-2 text-sm font-semibold">
+                              {revision.actorName ?? "Unknown user"}
+                            </div>
+                            <div className="mt-1 text-xs leading-5 text-zinc-500">
+                              {new Date(revision.createdAt).toLocaleString("ko-KR")}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => restoreRevision(revision)}
+                              disabled={!canEdit || saving}
+                              className="mt-3 h-9 w-full border border-zinc-300 bg-white text-xs font-black uppercase tracking-[0.14em] transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              Restore
+                            </button>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="border border-dashed border-zinc-200 p-4 text-sm leading-6 text-zinc-500">
+                          아직 저장된 서버 버전이 없습니다.
+                        </div>
+                      )}
+                    </div>
+                  </aside>
                 </div>
               </div>
-            ) : (
-              <div className="mx-auto max-w-3xl border border-zinc-200 bg-white p-8">
-                <h2 className="text-2xl font-black">문서 없음</h2>
-                <p className="mt-3 text-sm text-zinc-500">
-                  선택 가능한 문서가 없습니다.
-                </p>
-              </div>
-            )}
+              ) : (
+                <div className="mx-auto max-w-3xl border border-zinc-200 bg-white p-8">
+                  <h2 className="text-2xl font-black">문서 없음</h2>
+                  <p className="mt-3 text-sm text-zinc-500">
+                  현재 표시할 문서가 없습니다.
+                  </p>
+                </div>
+              )}
           </div>
         </section>
       </div>
@@ -648,7 +931,13 @@ export function ArchiveWorkspace({
   );
 }
 
-function ArchiveHeader({ levelLabel }: { levelLabel: string }) {
+function ArchiveHeader({
+  levelLabel,
+  subtle = false,
+}: {
+  levelLabel: string;
+  subtle?: boolean;
+}) {
   return (
     <header className="sticky top-0 z-20 border-b border-white/10 bg-zinc-950 text-white">
       <div className="brand-gradient h-1 w-full" />
@@ -664,10 +953,12 @@ function ArchiveHeader({ levelLabel }: { levelLabel: string }) {
           <BrandMark compact dark className="hidden sm:flex" />
           <div>
             <div className="brand-display text-[11px] font-black uppercase tracking-[0.24em] text-cyan-200">
-              Archive Workspace
+              {subtle ? "Document Workspace" : "Archive Workspace"}
             </div>
             <div className="text-sm font-semibold text-white/65">
-              Docs-like confidential editor
+              {subtle
+                ? "Docs-like school file browser"
+                : "Docs-like confidential editor"}
             </div>
           </div>
         </div>

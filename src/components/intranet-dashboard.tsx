@@ -11,20 +11,22 @@ import {
   ClipboardList,
   FileText,
   Globe2,
+  History,
   LayoutDashboard,
   Lightbulb,
   LockKeyhole,
   MessageSquarePlus,
   Search,
-  ShieldCheck,
+  Settings2,
   Sparkles,
   Users,
 } from "lucide-react";
 import type { SessionUser } from "@/lib/access-policy";
-import { accessLevels } from "@/lib/access-policy";
 import { logoutAction } from "@/app/login/actions";
+import { ActivityHeartbeat } from "./activity-heartbeat";
 import { BrandMark } from "./brand-mark";
 import { EasterEggTrigger } from "./easter-egg-trigger";
+import { RepresentativeConsoleTrigger } from "./representative-console-trigger";
 
 type IntranetDashboardProps = {
   user: SessionUser;
@@ -36,7 +38,9 @@ const navItems = [
   { id: "projects", label: "Projects", icon: Lightbulb },
   { id: "resources", label: "Resources", icon: FileText },
   { id: "people", label: "People", icon: Users },
-];
+] as const;
+
+type DashboardViewId = (typeof navItems)[number]["id"];
 
 const notices = [
   {
@@ -181,7 +185,7 @@ const people = [
 const tracks = [
   { label: "TECH", color: "#85E4FF", value: "AI, Robotics, Bio, Fintech" },
   {
-    label: "ENTREPRENEURSHIP",
+    label: "STARTUP",
     color: "#D6589F",
     value: "Build-up, Market, Branding",
   },
@@ -198,6 +202,7 @@ function readStored<T>(key: string, fallback: T) {
 }
 
 export function IntranetDashboard({ user }: IntranetDashboardProps) {
+  const [activeView, setActiveView] = useState<DashboardViewId>("today");
   const [selectedDay, setSelectedDay] = useState("MON");
   const [query, setQuery] = useState("");
   const [projects, setProjects] = useState(initialProjects);
@@ -205,6 +210,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
   const [feedbackItems, setFeedbackItems] = useState<
     { text: string; createdAt: string }[]
   >([]);
+  const isRepresentative = user.role === "Representative root admin";
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -240,10 +246,9 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
         .includes(normalizedQuery),
     );
   }, [query]);
-  const level = accessLevels.find((item) => item.level === user.level);
-
   return (
     <main className="grid-field-light min-h-screen bg-[#f4f6fa] text-zinc-950">
+      <ActivityHeartbeat page="/" />
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 border-r border-zinc-200 bg-white xl:block">
         <div className="flex h-full flex-col">
           <div className="grid-field-dark border-b border-zinc-800 p-6 text-white">
@@ -258,14 +263,19 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
             {navItems.map((item) => {
               const Icon = item.icon;
               return (
-                <a
+                <button
                   key={item.id}
-                  href={`#${item.id}`}
-                  className="flex h-11 items-center gap-3 border border-transparent px-3 text-sm font-bold text-zinc-700 transition hover:border-zinc-200 hover:bg-zinc-50 hover:text-zinc-950"
+                  type="button"
+                  onClick={() => setActiveView(item.id)}
+                  className={`flex h-11 w-full items-center gap-3 border px-3 text-left text-sm font-bold transition ${
+                    activeView === item.id
+                      ? "border-zinc-950 bg-zinc-950 text-white"
+                      : "border-transparent text-zinc-700 hover:border-zinc-200 hover:bg-zinc-50 hover:text-zinc-950"
+                  }`}
                 >
                   <Icon size={18} />
                   {item.label}
-                </a>
+                </button>
               );
             })}
           </nav>
@@ -277,7 +287,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
               <div className="min-w-0">
                 <div className="truncate text-sm font-bold">{user.name}</div>
                 <div className="truncate text-xs text-zinc-500">
-                  {level?.label ?? "Access user"}
+                  Verified NTRANET user
                 </div>
               </div>
             </div>
@@ -287,15 +297,32 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
 
       <div className="xl:pl-72">
         <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/92 backdrop-blur">
-          <div className="flex h-16 items-center justify-between px-4 md:px-8">
+          <div className="mx-auto flex h-16 w-full max-w-[1920px] items-center justify-between px-4 md:px-8 2xl:px-10">
             <div className="flex items-center gap-4">
               <BrandMark compact className="xl:hidden" />
-              <div className="hidden items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500 md:flex">
-                <ShieldCheck size={16} />
-                Signed session
+              <div className="hidden text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500 md:block">
+                Official school workspace
               </div>
             </div>
             <div className="flex items-center gap-3">
+              {user.scopes.includes("admin:manage") ? (
+                <>
+                  <a
+                    href="/admin/archive-audit"
+                    className="brand-display hidden h-9 items-center gap-2 border border-zinc-300 px-3 text-[11px] font-black uppercase tracking-[0.14em] transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white md:flex"
+                  >
+                    <History size={15} />
+                    Audit
+                  </a>
+                  <a
+                    href="/admin/access"
+                    className="brand-display hidden h-9 items-center gap-2 border border-zinc-300 px-3 text-[11px] font-black uppercase tracking-[0.14em] transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white md:flex"
+                  >
+                    <Settings2 size={15} />
+                    Access
+                  </a>
+                </>
+              ) : null}
               <div className="hidden items-center gap-2 border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-600 md:flex">
                 <Bell size={15} />
                 3 notices
@@ -311,11 +338,33 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
               </form>
             </div>
           </div>
+          <nav className="flex gap-2 overflow-x-auto border-t border-zinc-100 px-4 py-2 md:px-8 xl:hidden">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveView(item.id)}
+                  className={`flex h-9 shrink-0 items-center gap-2 border px-3 text-xs font-black transition ${
+                    activeView === item.id
+                      ? "border-zinc-950 bg-zinc-950 text-white"
+                      : "border-zinc-200 bg-white text-zinc-600"
+                  }`}
+                >
+                  <Icon size={15} />
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
         </header>
 
-        <section id="today" className="px-4 py-6 md:px-8 md:py-8">
-          <div className="grid gap-5 lg:grid-cols-[1.35fr_0.65fr]">
-            <div className="relative min-h-[360px] overflow-hidden bg-zinc-950 p-6 text-white shadow-[0_24px_60px_rgba(8,9,13,0.18)] md:p-8">
+        {activeView === "today" ? (
+          <>
+        <section id="today" className="mx-auto w-full max-w-[1920px] px-4 py-4 md:px-8 md:py-6 2xl:px-10">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.65fr)] 2xl:grid-cols-[minmax(0,1.45fr)_minmax(430px,0.55fr)]">
+            <div className="relative min-h-[300px] overflow-hidden bg-zinc-950 p-5 text-white shadow-[0_24px_60px_rgba(8,9,13,0.18)] md:min-h-[340px] md:p-7 2xl:min-h-[380px] 2xl:p-8">
               <div className="absolute inset-0 grid-field opacity-75" />
               <div className="brand-gradient absolute left-0 top-0 h-1 w-full" />
               <Image
@@ -323,46 +372,47 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                 alt="Next Challenge School CI"
                 fill
                 priority
+                sizes="(min-width: 1536px) 900px, (min-width: 1024px) 65vw, 100vw"
                 className="object-contain object-right opacity-[0.16] mix-blend-screen"
               />
-              <div className="relative z-10 flex h-full min-h-[320px] flex-col justify-between">
+              <div className="relative z-10 flex h-full min-h-[260px] flex-col justify-between gap-6 md:min-h-[290px]">
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="brand-display text-[11px] font-black uppercase tracking-[0.28em] text-cyan-200">
                       Official Operations Center
                     </p>
-                    <h1 className="mt-5 max-w-3xl text-3xl font-black leading-[1.08] tracking-normal md:text-5xl">
+                    <h1 className="mt-4 max-w-3xl text-2xl font-black leading-[1.12] tracking-normal md:text-4xl 2xl:text-5xl">
                       AI와 인간이 공존하는
                       <br className="hidden sm:block" />
                       {" "}
                       유일한 학교 운영 허브
                     </h1>
-                    <p className="mt-5 max-w-xl text-sm leading-7 text-white/66">
+                    <p className="mt-4 max-w-xl text-sm leading-6 text-white/66">
                       학사 공지, 프로젝트 진행, 글로벌 일정, 구성원 커뮤니케이션을
                       한 곳에서 확인합니다.
                     </p>
                   </div>
-                  <div className="shrink-0 border border-white/18 bg-white/[0.04] px-4 py-3 text-right backdrop-blur">
+                  <div className="hidden shrink-0 border border-white/18 bg-white/[0.04] px-4 py-3 text-right backdrop-blur md:block">
                     <div className="brand-display text-[10px] uppercase tracking-[0.2em] text-white/55">
-                      Clearance
+                      Session
                     </div>
-                    <div className="mt-1 text-xl font-black">L{user.level}</div>
+                    <RepresentativeConsoleTrigger enabled={isRepresentative} />
                   </div>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-3 gap-2 2xl:gap-3">
                   {tracks.map((track) => (
                     <div
                       key={track.label}
-                      className="border border-white/14 bg-white/[0.035] p-3 backdrop-blur sm:p-4"
+                      className="min-w-0 border border-white/14 bg-white/[0.035] p-3 backdrop-blur"
                     >
                       <div
-                        className="mb-5 h-1.5 w-12"
+                        className="mb-3 h-1.5 w-10"
                         style={{ background: track.color }}
                       />
-                      <div className="brand-display text-[10px] font-black uppercase tracking-[0.12em] sm:text-[11px] sm:tracking-[0.2em]">
+                      <div className="brand-display truncate text-[10px] font-black uppercase tracking-[0.12em] sm:text-[11px]">
                         {track.label}
                       </div>
-                      <div className="mt-2 text-sm text-white/70">
+                      <div className="mt-2 hidden text-sm text-white/70 sm:block">
                         {track.value}
                       </div>
                     </div>
@@ -371,7 +421,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
               </div>
             </div>
 
-            <div className="border border-zinc-200 bg-white p-5 shadow-sm">
+            <div className="border border-zinc-200 bg-white p-5 shadow-sm 2xl:p-6">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="brand-display text-[11px] font-black uppercase tracking-[0.2em] text-zinc-500">
@@ -386,7 +436,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                   ["공지 전달", "정상", "100%"],
                   ["출결 동기화", "정상", "98%"],
                   ["프로젝트 로그", "점검", "84%"],
-                  ["권한 정책", "활성", `L${user.level}`],
+                  ["권한 정책", "활성", "Active"],
                 ].map(([label, status, value]) => (
                   <div
                     key={label}
@@ -413,7 +463,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
           </div>
         </section>
 
-        <section className="grid gap-5 px-4 pb-6 md:grid-cols-3 md:px-8">
+        <section className="mx-auto grid w-full max-w-[1920px] auto-cols-[minmax(260px,1fr)] grid-flow-col gap-4 overflow-x-auto px-4 pb-6 md:grid-flow-row md:grid-cols-3 md:px-8 2xl:px-10">
           {notices.map((notice) => (
             <article key={notice.title} className="border border-zinc-200 bg-white p-5">
               <div className="flex items-center justify-between gap-3">
@@ -431,10 +481,13 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
             </article>
           ))}
         </section>
+          </>
+        ) : null}
 
+        {activeView === "calendar" ? (
         <section
           id="calendar"
-          className="grid gap-5 px-4 pb-6 md:px-8 lg:grid-cols-[0.7fr_1.3fr]"
+          className="mx-auto grid w-full max-w-[1920px] gap-5 px-4 py-4 md:px-8 md:py-6 lg:grid-cols-[minmax(320px,0.7fr)_minmax(0,1.3fr)] 2xl:grid-cols-[minmax(380px,0.6fr)_minmax(0,1.4fr)] 2xl:px-10"
         >
           <div className="border border-zinc-200 bg-white p-5">
             <div className="flex items-center gap-3">
@@ -482,8 +535,10 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
             )}
           </div>
         </section>
+        ) : null}
 
-        <section id="projects" className="px-4 pb-6 md:px-8">
+        {activeView === "projects" ? (
+        <section id="projects" className="mx-auto w-full max-w-[1920px] px-4 py-4 md:px-8 md:py-6 2xl:px-10">
           <div className="border border-zinc-200 bg-white p-5">
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
               <div className="flex items-center gap-3">
@@ -494,7 +549,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                 체크 상태는 이 브라우저에 저장됩니다.
               </div>
             </div>
-            <div className="mt-5 grid gap-4 lg:grid-cols-3">
+            <div className="mt-5 grid gap-4 lg:grid-cols-3 2xl:grid-cols-4">
               {projects.map((project) => (
                 <article
                   key={project.id}
@@ -541,10 +596,12 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
             </div>
           </div>
         </section>
+        ) : null}
 
+        {activeView === "resources" ? (
         <section
           id="resources"
-          className="grid gap-5 px-4 pb-6 md:px-8 lg:grid-cols-[0.95fr_1.05fr]"
+          className="mx-auto grid w-full max-w-[1920px] gap-5 px-4 py-4 md:px-8 md:py-6 lg:grid-cols-[minmax(360px,0.8fr)_minmax(0,1.2fr)] 2xl:grid-cols-[minmax(420px,0.65fr)_minmax(0,1.35fr)] 2xl:px-10"
         >
           <div className="border border-zinc-200 bg-white p-5">
             <div className="flex items-center gap-3">
@@ -576,10 +633,12 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
             ))}
           </div>
         </section>
+        ) : null}
 
+        {activeView === "people" ? (
         <section
           id="people"
-          className="grid gap-5 px-4 pb-10 md:px-8 lg:grid-cols-[1.1fr_0.9fr]"
+          className="mx-auto grid w-full max-w-[1920px] gap-5 px-4 py-4 md:px-8 md:py-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(380px,0.9fr)] 2xl:grid-cols-[minmax(0,1.25fr)_minmax(460px,0.75fr)] 2xl:px-10"
         >
           <div className="border border-zinc-200 bg-white p-5">
             <div className="flex items-center gap-3">
@@ -655,6 +714,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
             </div>
           </div>
         </section>
+        ) : null}
 
         <footer className="border-t border-zinc-200 bg-white px-4 py-6 text-xs text-zinc-500 md:px-8">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">

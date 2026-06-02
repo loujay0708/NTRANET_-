@@ -1,0 +1,93 @@
+"use client";
+
+import { useActionState } from "react";
+import { ArrowRight, MailCheck, UserPlus } from "lucide-react";
+import { signupAction, type SignupState } from "@/app/signup/actions";
+
+const initialState: SignupState = {};
+
+export function SignupForm() {
+  const [state, formAction, pending] = useActionState(
+    signupAction,
+    initialState,
+  );
+
+  return (
+    <form action={formAction} className="space-y-4">
+      <label className="block">
+        <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
+          Student name
+        </span>
+        <input
+          name="name"
+          type="text"
+          autoComplete="name"
+          required
+          className="h-12 w-full border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-950 outline-none transition focus:border-zinc-950"
+          placeholder="김안석"
+        />
+      </label>
+      <label className="block">
+        <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
+          Access email
+        </span>
+        <input
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          className="h-12 w-full border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-950 outline-none transition focus:border-zinc-950"
+          placeholder="name@example.com"
+        />
+      </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block">
+          <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
+            Access key
+          </span>
+          <input
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            className="h-12 w-full border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-950 outline-none transition focus:border-zinc-950"
+            placeholder="10자 이상"
+          />
+        </label>
+        <label className="block">
+          <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
+            Confirm
+          </span>
+          <input
+            name="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            required
+            className="h-12 w-full border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-950 outline-none transition focus:border-zinc-950"
+            placeholder="다시 입력"
+          />
+        </label>
+      </div>
+      {state.error ? (
+        <div className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {state.error}
+        </div>
+      ) : null}
+      {state.message ? (
+        <div className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800">
+          <MailCheck className="mr-2 inline" size={16} />
+          {state.message}
+        </div>
+      ) : null}
+      <button
+        type="submit"
+        disabled={pending}
+        className="brand-display flex h-12 w-full items-center justify-center gap-2 bg-zinc-950 px-5 text-xs font-black uppercase tracking-[0.16em] text-white transition hover:bg-zinc-800 disabled:cursor-wait disabled:bg-zinc-500"
+      >
+        <UserPlus size={17} />
+        {pending ? "Sending mail" : "Create account"}
+        <ArrowRight size={17} />
+      </button>
+    </form>
+  );
+}

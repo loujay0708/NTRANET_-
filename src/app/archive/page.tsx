@@ -1,52 +1,92 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArchiveWorkspace } from "@/components/archive-workspace";
 import { archivePolicy, canAccess } from "@/lib/access-policy";
+import { isRepresentativeRoot } from "@/lib/admin-policy";
+import { recordSessionActivity } from "@/lib/activity-store";
+import {
+  ensureArchiveAccessRequest,
+  hasApprovedArchiveAccess,
+  listArchiveRevisions,
+  recordArchiveAuditEvent,
+} from "@/lib/archive-store";
+import { getRequestAuditContext } from "@/lib/request-context";
 import { getSession } from "@/lib/session";
 import { readConfidentialDocument } from "@/server/vault";
 
 export default async function ArchivePage() {
   const user = await getSession();
+  const requestContext = await getRequestAuditContext();
 
   if (!user) {
+    await recordArchiveAuditEvent({
+      eventType: "archive.access.denied.anonymous",
+      actor: null,
+      context: requestContext,
+      metadata: { reason: "missing-session" },
+    });
     redirect("/login");
   }
 
-  const sourcePolicy = archivePolicy.find((item) => item.id === "source-document");
-  const canReadSource = sourcePolicy ? canAccess(user, sourcePolicy) : false;
-  const visiblePolicies = archivePolicy.map((item) => ({
-    ...item,
-    granted: canAccess(user, item),
-  }));
-  const documentText = canReadSource ? await readConfidentialDocument() : null;
+  await recordSessionActivity(user, requestContext, "/archive");
 
-  if (!visiblePolicies.some((item) => item.granted)) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-zinc-950 px-6 text-white">
-        <section className="max-w-lg border border-white/15 bg-white/5 p-6">
-          <p className="text-xs font-black uppercase tracking-[0.24em] text-cyan-200">
-            Archive Gateway
-          </p>
-          <h1 className="mt-4 text-3xl font-black">접근 권한 없음</h1>
-          <p className="mt-4 text-sm leading-6 text-white/70">
-            현재 세션은 대외비 아카이브 컴파트먼트에 배정되어 있지
-            않습니다. 인트라넷 사용은 계속 가능합니다.
-          </p>
-          <Link
-            href="/"
-            className="mt-6 inline-flex h-11 items-center justify-center bg-white px-4 text-sm font-bold text-zinc-950"
-          >
-            Back to intranet
-          </Link>
-        </section>
-      </main>
+  const sourcePolicy = archivePolicy.find((item) => item.id === "source-document");
+  const isRoot = await isRepresentativeRoot(user);
+  const baseCanReadSource = sourcePolicy ? canAccess(user, sourcePolicy) : false;
+  const hasSourceApproval =
+    isRoot || (await hasApprovedArchiveAccess(user, "source-full"));
+  const canReadSource = baseCanReadSource && hasSourceApproval;
+
+  if (baseCanReadSource && !hasSourceApproval) {
+    await ensureArchiveAccessRequest(
+      {
+        documentId: "source-full",
+        title: "대외비 원문 전체",
+        archiveLevel: 6,
+        reason: "A6 source document gateway reached",
+      },
+      user,
+      requestContext,
     );
   }
+
+  const visiblePolicies = archivePolicy
+    .filter((item) => {
+      if (!canAccess(user, item)) {
+        return false;
+      }
+
+      if (item.archiveLevel >= 7 && !isRoot) {
+        return false;
+      }
+
+      if (item.archiveLevel >= 6 && !hasSourceApproval) {
+        return false;
+      }
+
+      return true;
+    })
+    .map((item) => ({
+      ...item,
+      granted: true,
+    }));
+  const documentText = canReadSource ? await readConfidentialDocument() : null;
+  const revisions = canReadSource ? await listArchiveRevisions() : [];
+
+  await recordArchiveAuditEvent({
+    eventType: canReadSource ? "archive.access.source" : "archive.access.gateway",
+    actor: user,
+    context: requestContext,
+    metadata: {
+      canReadSource,
+      grantedPolicyIds: visiblePolicies.map((item) => item.id),
+    },
+  });
 
   return (
     <ArchiveWorkspace
       documentText={documentText}
       policies={visiblePolicies}
+      revisions={revisions}
       user={user}
     />
   );

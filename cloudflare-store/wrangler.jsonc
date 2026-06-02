@@ -1,0 +1,18 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "ntranet-store",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-02",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ntranet-store",
+      "database_id": "0f8af01f-7215-4043-bf95-96428d32dfc0"
+    }
+  ]
+}
