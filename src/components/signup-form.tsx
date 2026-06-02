@@ -79,6 +79,14 @@ export function SignupForm() {
         <div className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800">
           <MailCheck className="mr-2 inline" size={16} />
           {state.message}
+          {state.verifyUrl ? (
+            <a
+              href={state.verifyUrl}
+              className="mt-3 flex h-10 items-center justify-center bg-zinc-950 px-4 text-xs font-black uppercase tracking-[0.14em] text-white transition hover:bg-zinc-800"
+            >
+              인증 링크 열기
+            </a>
+          ) : null}
         </div>
       ) : null}
       <button

@@ -11,6 +11,7 @@ import {
 export type SignupState = {
   error?: string;
   message?: string;
+  verifyUrl?: string;
 };
 
 function normalizeEmail(value: string) {
@@ -79,7 +80,8 @@ export async function signupAction(
     if (!result.delivered) {
       return {
         message:
-          "메일 설정이 없어 로컬 확인 링크를 vault에 저장했습니다. .ntranet-vault/last-verification-link.txt를 확인하세요.",
+          "메일 발송 설정이 없어 수동 인증 링크를 생성했습니다. 아래 링크로 계정을 활성화하세요.",
+        verifyUrl: result.manualVerifyUrl,
       };
     }
 

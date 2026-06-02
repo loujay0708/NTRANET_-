@@ -10,39 +10,49 @@ type SendVerificationEmailInput = {
   verifyUrl: string;
 };
 
+type SendVerificationEmailResult =
+  | { delivered: true }
+  | {
+      delivered: false;
+      manualVerifyUrl: string;
+      localFallbackPath?: string;
+      reason: "missing-resend-config";
+    };
+
 export async function sendVerificationEmail({
   to,
   name,
   verifyUrl,
-}: SendVerificationEmailInput) {
+}: SendVerificationEmailInput): Promise<SendVerificationEmailResult> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.NTRANET_MAIL_FROM;
 
   if (!apiKey || !from) {
+    let localFallbackPath: string | undefined;
+
     if (
       process.env.NODE_ENV !== "production" ||
       process.env.NTRANET_EPHEMERAL_STORE === "1"
     ) {
-      const output = path.join(
+      localFallbackPath = path.join(
         process.env.NODE_ENV === "production"
           ? path.join(os.tmpdir(), "ntranet-vault")
           : path.join(process.cwd(), ".ntranet-vault"),
         "last-verification-link.txt",
       );
-      await fs.mkdir(path.dirname(output), { recursive: true });
+      await fs.mkdir(path.dirname(localFallbackPath), { recursive: true });
       await fs.writeFile(
-        output,
+        localFallbackPath,
         [`to=${to}`, `name=${name}`, `verifyUrl=${verifyUrl}`].join("\n"),
       );
-      return {
-        delivered: false,
-        localFallbackPath: output,
-      };
     }
 
-    throw new Error(
-      "RESEND_API_KEY and NTRANET_MAIL_FROM are required to send verification email.",
-    );
+    return {
+      delivered: false,
+      manualVerifyUrl: verifyUrl,
+      localFallbackPath,
+      reason: "missing-resend-config",
+    };
   }
 
   const response = await fetch("https://api.resend.com/emails", {
