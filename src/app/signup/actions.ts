@@ -47,8 +47,8 @@ export async function signupAction(
     return { error: "사용 가능한 이메일 형식이 아닙니다." };
   }
 
-  if (password.length < 10) {
-    return { error: "접근 키는 10자 이상으로 설정해 주세요." };
+  if (password.length < 8) {
+    return { error: "접근 키는 8자 이상으로 설정해 주세요." };
   }
 
   if (password !== confirmPassword) {

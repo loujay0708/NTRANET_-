@@ -16,7 +16,7 @@ export function SignupForm() {
     <form action={formAction} className="space-y-4">
       <label className="block">
         <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
-          Student name
+          이름
         </span>
         <input
           name="name"
@@ -24,7 +24,7 @@ export function SignupForm() {
           autoComplete="name"
           required
           className="h-12 w-full border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-950 outline-none transition focus:border-zinc-950"
-          placeholder="김안석"
+          placeholder="이름 입력"
         />
       </label>
       <label className="block">
@@ -49,9 +49,10 @@ export function SignupForm() {
             name="password"
             type="password"
             autoComplete="new-password"
+            minLength={8}
             required
             className="h-12 w-full border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-950 outline-none transition focus:border-zinc-950"
-            placeholder="10자 이상"
+            placeholder="8자 이상"
           />
         </label>
         <label className="block">
@@ -62,6 +63,7 @@ export function SignupForm() {
             name="confirmPassword"
             type="password"
             autoComplete="new-password"
+            minLength={8}
             required
             className="h-12 w-full border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-950 outline-none transition focus:border-zinc-950"
             placeholder="다시 입력"
