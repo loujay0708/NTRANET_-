@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import type { ArchivePolicyItem, SessionUser } from "@/lib/access-policy";
 import { accessLevels } from "@/lib/access-policy";
+import { BrandMark } from "./brand-mark";
 
 type PolicyWithGrant = ArchivePolicyItem & {
   granted: boolean;
@@ -356,13 +357,13 @@ export function ArchiveWorkspace({
   }
 
   return (
-    <main className="min-h-screen bg-[#f3f5f8] text-zinc-950">
+    <main className="grid-field-light min-h-screen bg-[#f3f5f8] text-zinc-950">
       <ArchiveHeader levelLabel={level?.label ?? `L${user.level}`} />
 
       <div className="grid min-h-[calc(100vh-64px)] lg:grid-cols-[310px_1fr]">
-        <aside className="border-r border-zinc-200 bg-white">
+        <aside className="border-r border-zinc-200 bg-white/96 backdrop-blur">
           <div className="border-b border-zinc-200 p-4">
-            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.22em] text-zinc-500">
+            <div className="brand-display flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.22em] text-zinc-500">
               <KeyRound size={15} />
               Confidential tree
             </div>
@@ -476,7 +477,7 @@ export function ArchiveWorkspace({
         </aside>
 
         <section className="min-w-0">
-          <div className="border-b border-zinc-200 bg-white">
+          <div className="border-b border-zinc-200 bg-white/96 backdrop-blur">
             <div className="flex gap-1 overflow-x-auto px-4 pt-3 thin-scrollbar">
               {openTabs.map((doc) => (
                 <button
@@ -485,7 +486,7 @@ export function ArchiveWorkspace({
                   onClick={() => setActiveDocId(doc.id)}
                   className={`h-10 max-w-56 shrink-0 border-x border-t px-4 text-sm font-semibold ${
                     doc.id === activeDoc?.id
-                      ? "border-zinc-300 bg-[#f3f5f8]"
+                      ? "border-zinc-300 bg-[#f3f5f8] text-zinc-950"
                       : "border-transparent bg-white text-zinc-500 hover:bg-zinc-50"
                   }`}
                 >
@@ -574,7 +575,7 @@ export function ArchiveWorkspace({
               <div className="mx-auto max-w-5xl">
                 <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                   <label className="block min-w-0 flex-1">
-                    <span className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-zinc-500">
+                    <span className="brand-display mb-2 block text-[11px] font-black uppercase tracking-[0.2em] text-zinc-500">
                       Document title
                     </span>
                     <input
@@ -591,7 +592,7 @@ export function ArchiveWorkspace({
                   </div>
                 </div>
 
-                <div className="min-h-[820px] border border-zinc-200 bg-white shadow-sm">
+                <div className="min-h-[820px] border border-zinc-200 bg-white shadow-[0_24px_70px_rgba(18,22,33,0.08)]">
                   <textarea
                     ref={editorRef}
                     value={activeDoc.content}
@@ -650,6 +651,7 @@ export function ArchiveWorkspace({
 function ArchiveHeader({ levelLabel }: { levelLabel: string }) {
   return (
     <header className="sticky top-0 z-20 border-b border-white/10 bg-zinc-950 text-white">
+      <div className="brand-gradient h-1 w-full" />
       <div className="flex h-16 items-center justify-between px-4 md:px-8">
         <div className="flex items-center gap-4">
           <Link
@@ -659,8 +661,9 @@ function ArchiveHeader({ levelLabel }: { levelLabel: string }) {
           >
             <ArrowLeft size={18} />
           </Link>
+          <BrandMark compact dark className="hidden sm:flex" />
           <div>
-            <div className="text-xs font-black uppercase tracking-[0.24em] text-cyan-200">
+            <div className="brand-display text-[11px] font-black uppercase tracking-[0.24em] text-cyan-200">
               Archive Workspace
             </div>
             <div className="text-sm font-semibold text-white/65">
@@ -668,7 +671,7 @@ function ArchiveHeader({ levelLabel }: { levelLabel: string }) {
             </div>
           </div>
         </div>
-        <div className="hidden items-center gap-2 border border-white/15 px-3 py-2 text-xs font-bold uppercase tracking-[0.16em] text-white/70 md:flex">
+        <div className="brand-display hidden items-center gap-2 border border-white/15 px-3 py-2 text-[11px] font-black uppercase tracking-[0.16em] text-white/70 md:flex">
           <ShieldCheck size={15} />
           {levelLabel}
         </div>

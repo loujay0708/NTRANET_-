@@ -1,23 +1,24 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f7f8fb;
-  --foreground: #15171d;
+  --background: #f4f6fa;
+  --foreground: #111217;
   --panel: #ffffff;
-  --muted: #69707d;
-  --line: #e1e5ec;
-  --ink: #090a0f;
-  --cyan: #61d8f2;
-  --violet: #b79ce7;
-  --magenta: #df66ad;
-  --signal: #65d39b;
+  --muted: #667085;
+  --line: #dfe5ef;
+  --ink: #08090d;
+  --ncs-cyan: #85e4ff;
+  --ncs-blue: #a7c8f4;
+  --ncs-lavender: #c6b3f4;
+  --ncs-magenta: #d6589f;
+  --signal: #2dd59f;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-ncs-sans);
+  --font-mono: var(--font-ncs-mono);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -30,7 +31,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), "Pretendard", "Apple SD Gothic Neo",
+  font-family: var(--font-ncs-sans), "Pretendard", "Apple SD Gothic Neo",
     "Noto Sans KR", Arial, Helvetica, sans-serif;
 }
 
@@ -41,9 +42,39 @@ body {
 
 .grid-field {
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.28) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.28) 1px, transparent 1px);
+    linear-gradient(rgba(255, 255, 255, 0.2) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.2) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.grid-field-dark {
+  background-color: #090a0f;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.16) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.grid-field-light {
+  background-image:
+    linear-gradient(rgba(8, 9, 13, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(8, 9, 13, 0.055) 1px, transparent 1px);
   background-size: 18px 18px;
+}
+
+.brand-display {
+  font-family: var(--font-ncs-display), var(--font-ncs-sans), sans-serif;
+}
+
+.brand-gradient {
+  background: linear-gradient(90deg, var(--ncs-cyan), var(--ncs-magenta));
+}
+
+.brand-text-gradient {
+  background: linear-gradient(90deg, var(--ncs-cyan), var(--ncs-lavender), var(--ncs-magenta));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .thin-scrollbar {

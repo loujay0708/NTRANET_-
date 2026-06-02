@@ -23,6 +23,7 @@ import {
 import type { SessionUser } from "@/lib/access-policy";
 import { accessLevels } from "@/lib/access-policy";
 import { logoutAction } from "@/app/login/actions";
+import { BrandMark } from "./brand-mark";
 import { EasterEggTrigger } from "./easter-egg-trigger";
 
 type IntranetDashboardProps = {
@@ -178,13 +179,13 @@ const people = [
 ];
 
 const tracks = [
-  { label: "TECH", color: "bg-cyan-300", value: "AI, Robotics, Bio, Fintech" },
+  { label: "TECH", color: "#85E4FF", value: "AI, Robotics, Bio, Fintech" },
   {
     label: "ENTREPRENEURSHIP",
-    color: "bg-fuchsia-300",
+    color: "#D6589F",
     value: "Build-up, Market, Branding",
   },
-  { label: "GLOBAL", color: "bg-violet-300", value: "Korea, US, ASEAN, Europe" },
+  { label: "GLOBAL", color: "#B9B6F6", value: "Korea, US, ASEAN, Europe" },
 ];
 
 function readStored<T>(key: string, fallback: T) {
@@ -242,18 +243,16 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
   const level = accessLevels.find((item) => item.level === user.level);
 
   return (
-    <main className="min-h-screen bg-[#f7f8fb] text-zinc-950">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-zinc-200 bg-white xl:block">
+    <main className="grid-field-light min-h-screen bg-[#f4f6fa] text-zinc-950">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 border-r border-zinc-200 bg-white xl:block">
         <div className="flex h-full flex-col">
-          <div className="border-b border-zinc-200 p-6">
-            <div className="text-xs font-black uppercase tracking-[0.28em] text-zinc-500">
-              NTRANET
-            </div>
-            <div className="mt-2 text-xl font-black uppercase leading-none">
-              Next Challenge
-              <br />
-              School
-            </div>
+          <div className="grid-field-dark border-b border-zinc-800 p-6 text-white">
+            <BrandMark dark />
+            <div className="brand-gradient mt-6 h-1 w-24" />
+            <p className="mt-5 text-xs leading-6 text-white/58">
+              공식 학사 운영, 프로젝트, 글로벌 일정을 통합 관리하는 내부
+              워크스페이스
+            </p>
           </div>
           <nav className="flex-1 space-y-1 p-4">
             {navItems.map((item) => {
@@ -262,7 +261,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                 <a
                   key={item.id}
                   href={`#${item.id}`}
-                  className="flex h-11 items-center gap-3 px-3 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100 hover:text-zinc-950"
+                  className="flex h-11 items-center gap-3 border border-transparent px-3 text-sm font-bold text-zinc-700 transition hover:border-zinc-200 hover:bg-zinc-50 hover:text-zinc-950"
                 >
                   <Icon size={18} />
                   {item.label}
@@ -272,7 +271,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
           </nav>
           <div className="border-t border-zinc-200 p-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center bg-zinc-950 text-sm font-black text-white">
+              <div className="brand-gradient flex h-10 w-10 items-center justify-center text-sm font-black text-zinc-950">
                 {user.name.slice(0, 1)}
               </div>
               <div className="min-w-0">
@@ -286,13 +285,11 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
         </div>
       </aside>
 
-      <div className="xl:pl-64">
+      <div className="xl:pl-72">
         <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/92 backdrop-blur">
           <div className="flex h-16 items-center justify-between px-4 md:px-8">
             <div className="flex items-center gap-4">
-              <div className="text-sm font-black uppercase tracking-[0.2em] xl:hidden">
-                NTRANET
-              </div>
+              <BrandMark compact className="xl:hidden" />
               <div className="hidden items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500 md:flex">
                 <ShieldCheck size={16} />
                 Signed session
@@ -306,7 +303,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
               <form action={logoutAction}>
                 <button
                   type="submit"
-                  className="flex h-9 items-center gap-2 border border-zinc-300 px-3 text-xs font-bold uppercase tracking-[0.12em] transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+                  className="brand-display flex h-9 items-center gap-2 border border-zinc-300 px-3 text-[11px] font-black uppercase tracking-[0.14em] transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
                 >
                   <LockKeyhole size={15} />
                   Sign out
@@ -318,37 +315,51 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
 
         <section id="today" className="px-4 py-6 md:px-8 md:py-8">
           <div className="grid gap-5 lg:grid-cols-[1.35fr_0.65fr]">
-            <div className="relative min-h-[380px] overflow-hidden bg-zinc-950 p-6 text-white md:p-8">
-              <div className="absolute inset-0 grid-field opacity-30" />
+            <div className="relative min-h-[360px] overflow-hidden bg-zinc-950 p-6 text-white shadow-[0_24px_60px_rgba(8,9,13,0.18)] md:p-8">
+              <div className="absolute inset-0 grid-field opacity-75" />
+              <div className="brand-gradient absolute left-0 top-0 h-1 w-full" />
               <Image
-                src="https://cdn.imweb.me/thumbnail/20260128/d36310df00c5f.png"
-                alt="Innovative School Summit identity"
+                src="/brand/ncs-logo-basic.png"
+                alt="Next Challenge School CI"
                 fill
                 priority
-                className="object-cover opacity-20"
+                className="object-contain object-right opacity-[0.16] mix-blend-screen"
               />
               <div className="relative z-10 flex h-full min-h-[320px] flex-col justify-between">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-xs font-black uppercase tracking-[0.3em] text-cyan-200">
-                      Entrepreneurial inspiration
+                    <p className="brand-display text-[11px] font-black uppercase tracking-[0.28em] text-cyan-200">
+                      Official Operations Center
                     </p>
-                    <h1 className="mt-5 max-w-3xl text-4xl font-black uppercase leading-[0.96] tracking-normal md:text-6xl">
-                      AI와 인간이 공존하는 유일한 학교 운영 허브
+                    <h1 className="mt-5 max-w-3xl text-3xl font-black leading-[1.08] tracking-normal md:text-5xl">
+                      AI와 인간이 공존하는
+                      <br className="hidden sm:block" />
+                      {" "}
+                      유일한 학교 운영 허브
                     </h1>
+                    <p className="mt-5 max-w-xl text-sm leading-7 text-white/66">
+                      학사 공지, 프로젝트 진행, 글로벌 일정, 구성원 커뮤니케이션을
+                      한 곳에서 확인합니다.
+                    </p>
                   </div>
-                  <div className="shrink-0 border border-white/20 bg-white/5 px-4 py-3 text-right backdrop-blur">
-                    <div className="text-xs uppercase tracking-[0.2em] text-white/60">
+                  <div className="shrink-0 border border-white/18 bg-white/[0.04] px-4 py-3 text-right backdrop-blur">
+                    <div className="brand-display text-[10px] uppercase tracking-[0.2em] text-white/55">
                       Clearance
                     </div>
                     <div className="mt-1 text-xl font-black">L{user.level}</div>
                   </div>
                 </div>
-                <div className="grid gap-3 md:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-3">
                   {tracks.map((track) => (
-                    <div key={track.label} className="border border-white/15 p-4">
-                      <div className={`mb-5 h-2 w-12 ${track.color}`} />
-                      <div className="text-xs font-black uppercase tracking-[0.2em]">
+                    <div
+                      key={track.label}
+                      className="border border-white/14 bg-white/[0.035] p-3 backdrop-blur sm:p-4"
+                    >
+                      <div
+                        className="mb-5 h-1.5 w-12"
+                        style={{ background: track.color }}
+                      />
+                      <div className="brand-display text-[10px] font-black uppercase tracking-[0.12em] sm:text-[11px] sm:tracking-[0.2em]">
                         {track.label}
                       </div>
                       <div className="mt-2 text-sm text-white/70">
@@ -360,10 +371,10 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
               </div>
             </div>
 
-            <div className="border border-zinc-200 bg-white p-5">
+            <div className="border border-zinc-200 bg-white p-5 shadow-sm">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-black uppercase tracking-[0.2em] text-zinc-500">
+                  <p className="brand-display text-[11px] font-black uppercase tracking-[0.2em] text-zinc-500">
                     System
                   </p>
                   <h2 className="mt-2 text-2xl font-black">운영 상태</h2>
@@ -390,7 +401,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                 ))}
               </div>
               <div className="mt-5 bg-zinc-950 p-4 text-white">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-cyan-200">
+                <div className="brand-display flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-cyan-200">
                   <Sparkles size={15} />
                   Next action
                 </div>
