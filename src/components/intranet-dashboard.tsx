@@ -11,13 +11,11 @@ import {
   ClipboardList,
   FileText,
   Globe2,
-  History,
   LayoutDashboard,
   Lightbulb,
   LockKeyhole,
   MessageSquarePlus,
   Search,
-  Settings2,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -41,6 +39,8 @@ const navItems = [
 ] as const;
 
 type DashboardViewId = (typeof navItems)[number]["id"];
+
+const weekdayLabels = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 const notices = [
   {
@@ -68,35 +68,35 @@ const notices = [
 
 const events = [
   {
-    day: "MON",
+    day: 2,
     time: "09:30",
     title: "AI & Data Science",
     place: "Studio A",
     track: "TECH",
   },
   {
-    day: "MON",
+    day: 2,
     time: "13:20",
     title: "Startup Build-Up",
     place: "Project Lab",
     track: "ENTREPRENEURSHIP",
   },
   {
-    day: "TUE",
+    day: 4,
     time: "10:00",
     title: "Global Market Research",
     place: "Global Room",
     track: "GLOBAL",
   },
   {
-    day: "WED",
+    day: 10,
     time: "15:00",
     title: "Portfolio Review",
     place: "Demo Hall",
     track: "OPS",
   },
   {
-    day: "FRI",
+    day: 19,
     time: "16:30",
     title: "Weekly Townhall",
     place: "Main Hall",
@@ -201,9 +201,46 @@ function readStored<T>(key: string, fallback: T) {
   return stored ? (JSON.parse(stored) as T) : fallback;
 }
 
+function dateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function monthDateKey(base: Date, day: number) {
+  const lastDay = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+  return dateKey(
+    new Date(base.getFullYear(), base.getMonth(), Math.min(day, lastDay)),
+  );
+}
+
+function buildMonthCells(base: Date) {
+  const year = base.getFullYear();
+  const month = base.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const leadingDays = firstDay.getDay();
+  const totalCells = Math.ceil((leadingDays + daysInMonth) / 7) * 7;
+
+  return Array.from({ length: totalCells }, (_, index) => {
+    const date = new Date(year, month, index - leadingDays + 1);
+    return {
+      date,
+      key: dateKey(date),
+      day: date.getDate(),
+      inMonth: date.getMonth() === month,
+    };
+  });
+}
+
 export function IntranetDashboard({ user }: IntranetDashboardProps) {
   const [activeView, setActiveView] = useState<DashboardViewId>("today");
-  const [selectedDay, setSelectedDay] = useState("MON");
+  const [now, setNow] = useState(() => new Date());
+  const [selectedDateKey, setSelectedDateKey] = useState(() =>
+    dateKey(new Date()),
+  );
   const [query, setQuery] = useState("");
   const [projects, setProjects] = useState(initialProjects);
   const [feedback, setFeedback] = useState("");
@@ -211,6 +248,14 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
     { text: string; createdAt: string }[]
   >([]);
   const isRepresentative = user.role === "Representative root admin";
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setNow(new Date());
+    }, 60_000);
+
+    return () => window.clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -232,7 +277,28 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
     );
   }, [feedbackItems]);
 
-  const visibleEvents = events.filter((event) => event.day === selectedDay);
+  const todayKey = dateKey(now);
+  const monthCells = useMemo(() => buildMonthCells(now), [now]);
+  const calendarEvents = useMemo(
+    () =>
+      events.map((event) => ({
+        ...event,
+        date: monthDateKey(now, event.day),
+      })),
+    [now],
+  );
+  const visibleEvents = calendarEvents.filter(
+    (event) => event.date === selectedDateKey,
+  );
+  const selectedDate = new Date(`${selectedDateKey}T00:00:00`);
+  const monthLabel = new Intl.DateTimeFormat("ko-KR", {
+    year: "numeric",
+    month: "long",
+  }).format(now);
+  const liveTimeLabel = new Intl.DateTimeFormat("ko-KR", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(now);
   const filteredResources = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
 
@@ -305,24 +371,6 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              {user.scopes.includes("admin:manage") ? (
-                <>
-                  <a
-                    href="/admin/archive-audit"
-                    className="brand-display hidden h-9 items-center gap-2 border border-zinc-300 px-3 text-[11px] font-black uppercase tracking-[0.14em] transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white md:flex"
-                  >
-                    <History size={15} />
-                    Audit
-                  </a>
-                  <a
-                    href="/admin/access"
-                    className="brand-display hidden h-9 items-center gap-2 border border-zinc-300 px-3 text-[11px] font-black uppercase tracking-[0.14em] transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white md:flex"
-                  >
-                    <Settings2 size={15} />
-                    Access
-                  </a>
-                </>
-              ) : null}
               <div className="hidden items-center gap-2 border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-600 md:flex">
                 <Bell size={15} />
                 3 notices
@@ -487,44 +535,111 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
         {activeView === "calendar" ? (
         <section
           id="calendar"
-          className="mx-auto grid w-full max-w-[1920px] gap-5 px-4 py-4 md:px-8 md:py-6 lg:grid-cols-[minmax(320px,0.7fr)_minmax(0,1.3fr)] 2xl:grid-cols-[minmax(380px,0.6fr)_minmax(0,1.4fr)] 2xl:px-10"
+          className="mx-auto grid w-full max-w-[1920px] gap-5 px-4 py-4 md:px-8 md:py-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.65fr)] 2xl:grid-cols-[minmax(0,1.45fr)_minmax(430px,0.55fr)] 2xl:px-10"
         >
           <div className="border border-zinc-200 bg-white p-5">
-            <div className="flex items-center gap-3">
-              <CalendarDays size={22} />
-              <h2 className="text-2xl font-black">Weekly Calendar</h2>
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <div className="flex items-center gap-3">
+                <CalendarDays size={22} />
+                <div>
+                  <h2 className="text-2xl font-black">Monthly Calendar</h2>
+                  <p className="mt-1 text-sm text-zinc-500">{monthLabel}</p>
+                </div>
+              </div>
+              <div className="border border-zinc-200 bg-zinc-50 px-3 py-2 text-right text-xs font-semibold text-zinc-600">
+                {liveTimeLabel}
+              </div>
             </div>
-            <div className="mt-5 grid grid-cols-5 gap-2">
-              {["MON", "TUE", "WED", "THU", "FRI"].map((day) => (
-                <button
+            <div className="mt-6 grid grid-cols-7 border-l border-t border-zinc-200">
+              {weekdayLabels.map((day) => (
+                <div
                   key={day}
-                  type="button"
-                  onClick={() => setSelectedDay(day)}
-                  className={`h-11 border text-xs font-black transition ${
-                    selectedDay === day
-                      ? "border-zinc-950 bg-zinc-950 text-white"
-                      : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-950"
-                  }`}
+                  className="border-b border-r border-zinc-200 bg-zinc-50 px-2 py-2 text-center text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500"
                 >
                   {day}
-                </button>
+                </div>
               ))}
+              {monthCells.map((cell) => {
+                const dayEvents = calendarEvents.filter(
+                  (event) => event.date === cell.key,
+                );
+                const isToday = cell.key === todayKey;
+                const isSelected = cell.key === selectedDateKey;
+
+                return (
+                  <button
+                    key={cell.key}
+                    type="button"
+                    onClick={() => setSelectedDateKey(cell.key)}
+                    className={`group flex min-h-24 flex-col border-b border-r p-2 text-left transition md:min-h-28 ${
+                      isSelected
+                        ? "border-zinc-950 bg-zinc-950 text-white"
+                        : cell.inMonth
+                          ? "border-zinc-200 bg-white text-zinc-950 hover:bg-zinc-50"
+                          : "border-zinc-200 bg-zinc-50 text-zinc-300"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-7 w-7 items-center justify-center text-sm font-black ${
+                        isToday && !isSelected
+                          ? "brand-gradient text-zinc-950"
+                          : ""
+                      }`}
+                    >
+                      {cell.day}
+                    </span>
+                    <div className="mt-auto space-y-1">
+                      {dayEvents.slice(0, 2).map((event) => (
+                        <div
+                          key={`${event.date}-${event.time}-${event.title}`}
+                          className={`truncate text-[11px] font-bold ${
+                            isSelected ? "text-white/80" : "text-zinc-600"
+                          }`}
+                        >
+                          {event.time} {event.title}
+                        </div>
+                      ))}
+                      {dayEvents.length > 2 ? (
+                        <div
+                          className={`text-[11px] font-black ${
+                            isSelected ? "text-cyan-200" : "text-zinc-500"
+                          }`}
+                        >
+                          +{dayEvents.length - 2} more
+                        </div>
+                      ) : null}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
           <div className="border border-zinc-200 bg-white">
+            <div className="border-b border-zinc-200 p-5">
+              <p className="brand-display text-[11px] font-black uppercase tracking-[0.2em] text-zinc-500">
+                Selected day
+              </p>
+              <h3 className="mt-2 text-2xl font-black">
+                {new Intl.DateTimeFormat("ko-KR", {
+                  month: "long",
+                  day: "numeric",
+                  weekday: "long",
+                }).format(selectedDate)}
+              </h3>
+            </div>
             {visibleEvents.length ? (
               visibleEvents.map((event) => (
                 <div
-                  key={`${event.day}-${event.time}-${event.title}`}
-                  className="grid gap-3 border-b border-zinc-100 p-5 last:border-0 md:grid-cols-[90px_1fr_160px]"
+                  key={`${event.date}-${event.time}-${event.title}`}
+                  className="grid gap-3 border-b border-zinc-100 p-5 last:border-0 md:grid-cols-[82px_1fr]"
                 >
                   <div className="font-mono text-sm font-black">{event.time}</div>
                   <div>
                     <div className="font-black">{event.title}</div>
                     <div className="mt-1 text-sm text-zinc-500">{event.place}</div>
-                  </div>
-                  <div className="text-xs font-black uppercase tracking-[0.16em] text-zinc-500">
-                    {event.track}
+                    <div className="mt-3 text-xs font-black uppercase tracking-[0.16em] text-zinc-500">
+                      {event.track}
+                    </div>
                   </div>
                 </div>
               ))

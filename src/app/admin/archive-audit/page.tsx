@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AuditLocationMap } from "@/components/audit-location-map";
 import { BrandMark } from "@/components/brand-mark";
 import { canInspectArchiveAudit } from "@/lib/admin-policy";
 import {
@@ -49,6 +50,17 @@ export default async function ArchiveAuditPage() {
     listArchiveAuditEvents(250),
     listArchiveRevisions(250),
   ]);
+  const locationPoints = events.map((event) => ({
+    id: event.id,
+    name: event.actorName ?? "Unknown",
+    email: event.actorEmail ?? "no session",
+    eventType: event.eventType,
+    ipAddress: event.ipAddress,
+    locationLabel: locationSummary(event),
+    latitude: event.latitude,
+    longitude: event.longitude,
+    createdAt: event.createdAt,
+  }));
 
   return (
     <main className="grid-field-light min-h-screen bg-[#f4f6fa] px-4 py-6 text-zinc-950 md:px-8 2xl:px-10">
@@ -69,6 +81,8 @@ export default async function ArchiveAuditPage() {
           </Link>
         </div>
       </header>
+
+      <AuditLocationMap points={locationPoints} />
 
       <section className="mx-auto w-full max-w-[1920px] border border-zinc-200 bg-white shadow-[0_24px_70px_rgba(18,22,33,0.08)]">
         <div className="border-b border-zinc-200 p-5 md:p-6">
