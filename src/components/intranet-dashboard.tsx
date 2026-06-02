@@ -125,6 +125,7 @@ type LearningResource = {
   uploader: string;
   description: string;
   source: "하이클래스 동기화" | "교사 업로드" | "직접 업로드";
+  blobId?: string;
   downloadUrl?: string;
 };
 
@@ -511,7 +512,8 @@ const defaultSubmissions: Record<string, Submission> = {
   },
 };
 
-const maxInlineResourceBytes = 1_800_000;
+const resourceDbName = "ntranet-resources";
+const resourceBlobStoreName = "resource-blobs";
 
 function readStored<T>(key: string, fallback: T) {
   if (typeof window === "undefined") {
@@ -614,19 +616,75 @@ function formatFileSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function readFileAsDataUrl(file: File) {
-  return new Promise<string | undefined>((resolve) => {
-    if (file.size > maxInlineResourceBytes) {
-      resolve(undefined);
+function openResourceDb() {
+  return new Promise<IDBDatabase | null>((resolve, reject) => {
+    if (typeof window === "undefined" || !window.indexedDB) {
+      resolve(null);
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () =>
-      resolve(typeof reader.result === "string" ? reader.result : undefined);
-    reader.onerror = () => resolve(undefined);
-    reader.readAsDataURL(file);
+    const request = window.indexedDB.open(resourceDbName, 1);
+
+    request.onupgradeneeded = () => {
+      const db = request.result;
+
+      if (!db.objectStoreNames.contains(resourceBlobStoreName)) {
+        db.createObjectStore(resourceBlobStoreName, { keyPath: "blobId" });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
+}
+
+async function saveResourceBlob(blobId: string, file: File) {
+  const db = await openResourceDb();
+
+  if (!db) {
+    return false;
+  }
+
+  return new Promise<boolean>((resolve, reject) => {
+    const transaction = db.transaction(resourceBlobStoreName, "readwrite");
+    transaction.objectStore(resourceBlobStoreName).put({
+      blobId,
+      blob: file,
+      fileName: file.name,
+      mimeType: file.type || "application/octet-stream",
+      updatedAt: new Date().toISOString(),
+    });
+    transaction.oncomplete = () => {
+      db.close();
+      resolve(true);
+    };
+    transaction.onerror = () => {
+      db.close();
+      reject(transaction.error);
+    };
+  });
+}
+
+async function readResourceBlob(blobId: string) {
+  const db = await openResourceDb();
+
+  if (!db) {
+    return null;
+  }
+
+  return new Promise<{ blob: Blob; fileName: string; mimeType: string } | null>(
+    (resolve, reject) => {
+      const transaction = db.transaction(resourceBlobStoreName, "readonly");
+      const request = transaction.objectStore(resourceBlobStoreName).get(blobId);
+      request.onsuccess = () => {
+        db.close();
+        resolve(request.result ?? null);
+      };
+      request.onerror = () => {
+        db.close();
+        reject(request.error);
+      };
+    },
+  );
 }
 
 function dateKey(date: Date) {
@@ -969,7 +1027,10 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
     const memo = resourceUploadMemo.trim();
     const nextResources = await Promise.all(
       files.map(async (file, index) => {
-        const downloadUrl = await readFileAsDataUrl(file);
+        const blobId = `resource-${Date.now()}-${index}-${
+          window.crypto?.randomUUID?.() ?? file.name
+        }`;
+        const stored = await saveResourceBlob(blobId, file);
 
         return {
           id: `local-${Date.now()}-${index}-${file.name}`,
@@ -986,22 +1047,46 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
             memo ||
             `${folder.subject} 폴더에 등록된 ${getFileExtension(file.name)} 자료입니다.`,
           source: "직접 업로드",
-          downloadUrl,
+          blobId: stored ? blobId : undefined,
         } satisfies LearningResource;
       }),
     );
+    const storedCount = nextResources.filter((resource) => resource.blobId).length;
 
     setUploadedResources((items) => [...nextResources, ...items]);
     setResourceStatus(
-      `${folder.subject} 폴더에 ${nextResources.length}개 파일을 등록했습니다.`,
+      `${folder.subject} 폴더에 ${nextResources.length}개 파일을 등록했습니다. 원본 저장 ${storedCount}개`,
     );
     setResourceUploadMemo("");
     event.target.value = "";
   }
 
-  function downloadResource(resource: LearningResource) {
+  async function resolveResourceHref(resource: LearningResource) {
+    if (resource.blobId) {
+      const record = await readResourceBlob(resource.blobId);
+
+      if (record?.blob) {
+        return {
+          href: URL.createObjectURL(record.blob),
+          temporary: true,
+        };
+      }
+    }
+
+    if (resource.downloadUrl) {
+      return {
+        href: resource.downloadUrl,
+        temporary: false,
+      };
+    }
+
+    return null;
+  }
+
+  async function downloadResource(resource: LearningResource) {
+    const resolved = await resolveResourceHref(resource);
     const href =
-      resource.downloadUrl ??
+      resolved?.href ??
       `data:text/plain;charset=utf-8,${encodeURIComponent(
         [
           `[NTRANET 자료] ${resource.title}`,
@@ -1019,17 +1104,27 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
     document.body.append(link);
     link.click();
     link.remove();
+
+    if (resolved?.temporary) {
+      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+    }
   }
 
-  function previewResource(resource: LearningResource) {
-    if (!resource.downloadUrl) {
+  async function previewResource(resource: LearningResource) {
+    const resolved = await resolveResourceHref(resource);
+
+    if (!resolved) {
       setResourceStatus(
         "이 자료는 원본 파일이 연결되지 않은 동기화 항목이라 미리보기 대신 다운로드 메타데이터를 제공합니다.",
       );
       return;
     }
 
-    window.open(resource.downloadUrl, "_blank", "noopener,noreferrer");
+    window.open(resolved.href, "_blank", "noopener,noreferrer");
+
+    if (resolved.temporary) {
+      window.setTimeout(() => URL.revokeObjectURL(resolved.href), 30_000);
+    }
   }
 
   function renderBoardCard(item: BoardItem, compact = false) {
@@ -1995,7 +2090,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                         <div className="grid grid-cols-2 gap-2">
                           <button
                             type="button"
-                            onClick={() => previewResource(resource)}
+                            onClick={() => void previewResource(resource)}
                             className="flex h-10 items-center justify-center gap-2 border border-zinc-300 bg-white text-xs font-black transition hover:border-zinc-950"
                           >
                             <Eye size={15} />
@@ -2003,7 +2098,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                           </button>
                           <button
                             type="button"
-                            onClick={() => downloadResource(resource)}
+                            onClick={() => void downloadResource(resource)}
                             className="flex h-10 items-center justify-center gap-2 bg-zinc-950 text-xs font-black text-white transition hover:bg-zinc-800"
                           >
                             <Download size={15} />
