@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const rateLimit = getArchiveGateRateLimitStatus(user, context);
+  const rateLimit = await getArchiveGateRateLimitStatus(user, context);
 
   if (rateLimit.locked) {
     await recordArchiveAuditEvent({
@@ -100,7 +100,11 @@ export async function POST(request: Request) {
     passphrase?: string;
   };
   if (!isArchivePassphraseValid(body.passphrase ?? "")) {
-    const attempt = recordFailedArchiveGateAttempt(user, context);
+    const attempt = recordFailedArchiveGateAttempt(
+      user,
+      context,
+      rateLimit.attempts,
+    );
 
     await recordArchiveAuditEvent({
       eventType: attempt.locked
