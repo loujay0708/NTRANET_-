@@ -23,6 +23,11 @@ Production is therefore expected to show `archive-source` as `partial` with
 available as a final fallback. To make the archive source `ready`, add the
 service account env values below and redeploy.
 
+The representative-only `/admin/system` screen also runs an archive source
+probe. That probe reads the source once on the server and displays only
+metadata such as `ACTUAL_SOURCE`, byte size, and loaded time. It does not render
+the confidential body on the system status page.
+
 ## Required env
 
 ```env

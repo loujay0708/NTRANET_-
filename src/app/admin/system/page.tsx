@@ -11,6 +11,7 @@ import {
 } from "@/lib/system-status";
 import { getRequestAuditContext } from "@/lib/request-context";
 import { getSession } from "@/lib/session";
+import { probeConfidentialDocumentSource } from "@/server/vault";
 
 const stateCopy = {
   ready: {
@@ -42,15 +43,29 @@ export default async function AdminSystemPage() {
   }
 
   const context = await getRequestAuditContext();
+  const statuses = getSystemStatuses();
+  const runtime = getRuntimeHints();
+  const archiveProbe = await probeConfidentialDocumentSource()
+    .then((metadata) => ({ ok: true as const, metadata }))
+    .catch((error: unknown) => ({
+      ok: false as const,
+      error: error instanceof Error ? error.message : "unknown archive probe error",
+    }));
+
   await recordArchiveAuditEvent({
     eventType: "admin.system.view",
     actor: user,
     context,
-    metadata: { page: "/admin/system" },
+    metadata: {
+      page: "/admin/system",
+      archiveSourceProbe: archiveProbe.ok
+        ? {
+            source: archiveProbe.metadata.source,
+            contentBytes: archiveProbe.metadata.contentBytes,
+          }
+        : { error: archiveProbe.error },
+    },
   });
-
-  const statuses = getSystemStatuses();
-  const runtime = getRuntimeHints();
 
   return (
     <main className="grid-field-light min-h-screen bg-[#f4f6fa] px-4 py-6 text-zinc-950 md:px-8 2xl:px-10">
@@ -86,8 +101,8 @@ export default async function AdminSystemPage() {
           </h1>
           <p className="mt-3 max-w-4xl text-sm leading-6 text-zinc-600">
             Google 로그인, 아카이브 원문 import, Claude 편집, 운영 저장소,
-            이메일, Cron 상태를 대표 관리자만 확인합니다. 값은 표시하지 않고
-            env 이름과 준비 상태만 보여줍니다.
+            이메일, Cron 상태를 대표 관리자만 확인합니다. secret 값은 표시하지 않고
+            env 이름, 준비 상태, 원문 로더의 실제 probe 결과만 보여줍니다.
           </p>
         </div>
 
@@ -177,6 +192,42 @@ export default async function AdminSystemPage() {
               </article>
             );
           })}
+        </section>
+
+        <section className="border-b border-zinc-200 p-5">
+          <h2 className="text-xl font-black">Archive source probe</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-500">
+            이 값은 env 추정이 아니라 서버가 원문을 실제로 한 번 읽은 결과입니다.
+            문서 본문은 표시하지 않고 로드 경로와 크기만 남깁니다.
+          </p>
+          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {(archiveProbe.ok
+              ? [
+                  ["ACTUAL_SOURCE", archiveProbe.metadata.source],
+                  ["CONTENT_BYTES", archiveProbe.metadata.contentBytes.toLocaleString()],
+                  ["LOADED_AT", archiveProbe.metadata.loadedAt],
+                  [
+                    "SOURCE_ID",
+                    archiveProbe.metadata.documentId ??
+                      archiveProbe.metadata.vaultSourceDocumentId ??
+                      "none",
+                  ],
+                ]
+              : [
+                  ["ACTUAL_SOURCE", "unavailable"],
+                  ["PROBE_ERROR", archiveProbe.error],
+                ]
+            ).map(([label, value]) => (
+              <div key={label} className="border border-zinc-200 bg-[#fbfcfe] p-3">
+                <div className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-500">
+                  {label}
+                </div>
+                <div className="mt-2 break-all font-mono text-xs font-bold">
+                  {value}
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
 
         <section className="p-5">

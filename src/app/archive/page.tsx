@@ -15,7 +15,7 @@ import {
 } from "@/lib/archive-store";
 import { getRequestAuditContext } from "@/lib/request-context";
 import { getSession } from "@/lib/session";
-import { readConfidentialDocument } from "@/server/vault";
+import { readConfidentialDocumentWithMetadata } from "@/server/vault";
 
 export default async function ArchivePage() {
   const user = await getSession();
@@ -74,10 +74,11 @@ export default async function ArchivePage() {
       ...item,
       granted: true,
     }));
-  const sourceText =
+  const sourceRead =
     canReadSource || visiblePolicies.length
-      ? await readConfidentialDocument()
+      ? await readConfidentialDocumentWithMetadata()
       : null;
+  const sourceText = sourceRead?.content ?? null;
   const initialDocuments = sourceText
     ? filterArchiveDocsForPoliciesAndUser(
         splitSourceDocument(sourceText),
@@ -95,6 +96,8 @@ export default async function ArchivePage() {
     metadata: {
       canReadSource,
       grantedPolicyIds: visiblePolicies.map((item) => item.id),
+      archiveSource: sourceRead?.metadata.source ?? null,
+      archiveSourceBytes: sourceRead?.metadata.contentBytes ?? null,
       visibleDocumentCount: initialDocuments.length,
     },
   });

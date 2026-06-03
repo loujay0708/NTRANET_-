@@ -19,6 +19,39 @@ type EncryptedVault = {
   ciphertext: string;
 };
 
+export type ConfidentialDocumentSource =
+  | "google-docs-api"
+  | "html-export-fallback"
+  | "encrypted-vault-fallback";
+
+export type ConfidentialDocumentSourceMetadata = {
+  source: ConfidentialDocumentSource;
+  loadedAt: string;
+  contentBytes: number;
+  documentId?: string;
+  vaultCreatedAt?: string;
+  vaultSourceDocumentId?: string;
+};
+
+type ConfidentialDocumentRead = {
+  content: string;
+  metadata: ConfidentialDocumentSourceMetadata;
+};
+
+function confidentialDocumentRead(
+  content: string,
+  metadata: Omit<ConfidentialDocumentSourceMetadata, "contentBytes" | "loadedAt">,
+): ConfidentialDocumentRead {
+  return {
+    content,
+    metadata: {
+      ...metadata,
+      loadedAt: new Date().toISOString(),
+      contentBytes: Buffer.byteLength(content, "utf8"),
+    },
+  };
+}
+
 function getVaultKey() {
   const raw = process.env.NTRANET_VAULT_KEY;
 
@@ -190,8 +223,14 @@ async function readGoogleDocsApiDocument() {
       return null;
     }
 
-    return renderGoogleDocsDocumentToHtml(
-      (await response.json()) as GoogleDocsDocument,
+    return confidentialDocumentRead(
+      renderGoogleDocsDocumentToHtml(
+        (await response.json()) as GoogleDocsDocument,
+      ),
+      {
+        source: "google-docs-api",
+        documentId,
+      },
     );
   } catch {
     return null;
@@ -217,13 +256,16 @@ async function readGoogleDocsHtmlExport() {
       return null;
     }
 
-    return extractSafeBody(await response.text());
+    return confidentialDocumentRead(extractSafeBody(await response.text()), {
+      source: "html-export-fallback",
+      documentId: getGoogleDocsDocumentId(),
+    });
   } catch {
     return null;
   }
 }
 
-export async function readConfidentialDocument() {
+export async function readConfidentialDocumentWithMetadata() {
   const googleDocsApi = await readGoogleDocsApiDocument();
 
   if (googleDocsApi) {
@@ -253,8 +295,23 @@ export async function readConfidentialDocument() {
 
   decipher.setAuthTag(Buffer.from(encrypted.tag, "base64url"));
 
-  return Buffer.concat([
-    decipher.update(Buffer.from(encrypted.ciphertext, "base64url")),
-    decipher.final(),
-  ]).toString("utf8");
+  return confidentialDocumentRead(
+    Buffer.concat([
+      decipher.update(Buffer.from(encrypted.ciphertext, "base64url")),
+      decipher.final(),
+    ]).toString("utf8"),
+    {
+      source: "encrypted-vault-fallback",
+      vaultCreatedAt: encrypted.createdAt,
+      vaultSourceDocumentId: encrypted.sourceDocumentId,
+    },
+  );
+}
+
+export async function probeConfidentialDocumentSource() {
+  return (await readConfidentialDocumentWithMetadata()).metadata;
+}
+
+export async function readConfidentialDocument() {
+  return (await readConfidentialDocumentWithMetadata()).content;
 }
