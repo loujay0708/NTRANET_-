@@ -57,7 +57,7 @@ addCheck("archive direct access is gated", async () => {
 
 addCheck("admin console requires login", async () => {
   const response = await request("/admin/representative");
-  assertRedirect(response, "/login");
+  assertRedirect(response, "/login?error=admin-required");
 });
 
 addCheck("google oauth starts", async () => {

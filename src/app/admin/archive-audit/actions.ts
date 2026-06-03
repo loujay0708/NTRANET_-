@@ -11,7 +11,7 @@ export async function revertRevisionFromAuditAction(formData: FormData) {
   const user = await getSession();
 
   if (!user || !(await canInspectArchiveAudit(user))) {
-    redirect("/login");
+    redirect("/login?error=admin-required");
   }
 
   const documentId = String(formData.get("documentId") ?? "");

@@ -117,6 +117,22 @@ const rootAdminUser: TestUser = {
   ],
 };
 
+const forgedAdminUser: TestUser = {
+  id: "forged-admin-session",
+  email: "not-root@ntranet.local",
+  name: "Not Root",
+  role: "Representative root admin",
+  level: 5,
+  scopes: [
+    "intranet:read",
+    "archive:read",
+    "archive:source",
+    "archive:edit",
+    "audit:read",
+    "admin:manage",
+  ],
+};
+
 function desktopNav(page: Page) {
   return page.getByRole("navigation", { name: "데스크톱 인트라넷 메뉴" });
 }
@@ -139,15 +155,17 @@ async function openIntranetView(page: Page, label: string | RegExp) {
 
 test.describe("NTRANET access control", () => {
   test("anonymous users are sent to login for protected routes", async ({ page }) => {
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/login$/);
+
     for (const route of [
-      "/",
       "/admin/representative",
       "/admin/access",
       "/admin/archive-audit",
       "/admin/system",
     ]) {
       await page.goto(route);
-      await expect(page).toHaveURL(/\/login$/);
+      await expect(page).toHaveURL(/\/login\?error=admin-required$/);
     }
 
     await page.goto("/archive");
@@ -176,6 +194,21 @@ test.describe("NTRANET access control", () => {
     await expect(page).not.toHaveURL(/\/$/);
     await expect(page.getByRole("navigation", { name: "Admin navigation" }).getByRole("link")).toHaveCount(4);
     await expect(page.getByRole("link", { name: /관리자 콘솔로 돌아가기/ })).toBeVisible();
+  });
+
+  test("admin scope without representative authority cannot open access control", async ({
+    context,
+    page,
+  }) => {
+    await setSession(context, forgedAdminUser);
+    await page.goto("/admin/access");
+    await expect(page).toHaveURL(/\/login\?error=admin-required$/);
+    await expect(page.getByText(/대표 관리자 권한이 필요한 화면/)).toBeVisible();
+
+    const entryTarget = await context.request.get(
+      `${baseURL}/api/archive/entry-target`,
+    );
+    expect(entryTarget.status()).toBe(403);
   });
 
   test("teacher access list stays separate from student access", async ({
@@ -390,7 +423,7 @@ test.describe("teacher intranet workspace", () => {
       maxRedirects: 0,
     });
     expect(response.status()).toBe(307);
-    expect(response.headers()["location"]).toBe("/login");
+    expect(response.headers()["location"]).toBe("/login?error=admin-required");
   });
 
   test("teacher project view aggregates public student projects only", async ({

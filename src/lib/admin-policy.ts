@@ -1,6 +1,11 @@
 import "server-only";
 
-import { allAccessScopes, hasScope, type SessionUser } from "./access-policy";
+import {
+  allAccessScopes,
+  hasScope,
+  type AccessScope,
+  type SessionUser,
+} from "./access-policy";
 import { getRepresentativeAuthority } from "./representative-store";
 
 function hasRootAdminSession(user: SessionUser | null): user is SessionUser {
@@ -32,6 +37,17 @@ export async function withRepresentativeOverride<T extends SessionUser | null>(
   user: T,
 ): Promise<T> {
   if (!(await isRepresentativeRoot(user))) {
+    if (user?.role === "Representative root admin") {
+      return {
+        ...user,
+        role: "Restricted non-representative session",
+        level: 1,
+        scopes: user.scopes.includes("intranet:read")
+          ? (["intranet:read"] satisfies AccessScope[])
+          : ([] satisfies AccessScope[]),
+      } as T;
+    }
+
     if (user?.scopes.includes("admin:manage")) {
       return {
         ...user,

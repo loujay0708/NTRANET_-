@@ -3,15 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { AccessLevel } from "@/lib/access-policy";
-import { hasScope } from "@/lib/access-policy";
+import { canUseRepresentativeConsole } from "@/lib/admin-policy";
 import { getSession } from "@/lib/session";
 import { updateStudentAccess, updateTeacherAccess } from "@/lib/auth-store";
 
 export async function updateStudentAccessAction(formData: FormData) {
   const session = await getSession();
 
-  if (!hasScope(session, "admin:manage")) {
-    redirect("/login");
+  if (!(await canUseRepresentativeConsole(session))) {
+    redirect("/login?error=admin-required");
   }
 
   const subjectId = String(formData.get("subjectId") ?? "");
@@ -37,8 +37,8 @@ export async function updateStudentAccessAction(formData: FormData) {
 export async function updateTeacherAccessAction(formData: FormData) {
   const session = await getSession();
 
-  if (!hasScope(session, "admin:manage")) {
-    redirect("/login");
+  if (!(await canUseRepresentativeConsole(session))) {
+    redirect("/login?error=admin-required");
   }
 
   const teacherId = String(formData.get("teacherId") ?? "");

@@ -16,7 +16,7 @@ export async function decideArchiveAccessRequestAction(formData: FormData) {
   const user = await getSession();
 
   if (!user || !(await canUseRepresentativeConsole(user))) {
-    redirect("/login");
+    redirect("/login?error=admin-required");
   }
 
   const requestId = String(formData.get("requestId") ?? "");
@@ -41,7 +41,7 @@ export async function transferRepresentativeAuthorityAction(formData: FormData) 
   const user = await getSession();
 
   if (!user || !(await canUseRepresentativeConsole(user))) {
-    redirect("/login");
+    redirect("/login?error=admin-required");
   }
 
   const name = String(formData.get("name") ?? "").trim();
@@ -89,5 +89,5 @@ export async function transferRepresentativeAuthorityAction(formData: FormData) 
   revalidatePath("/admin/archive-audit");
   revalidatePath("/");
   await clearSession();
-  redirect("/login");
+  redirect("/login?error=admin-required");
 }

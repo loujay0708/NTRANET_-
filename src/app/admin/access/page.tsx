@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminNav } from "@/components/admin-nav";
-import { hasScope } from "@/lib/access-policy";
+import { canUseRepresentativeConsole } from "@/lib/admin-policy";
 import { getSession } from "@/lib/session";
 import { listStudentAccess, listTeacherAccess } from "@/lib/auth-store";
 import {
@@ -49,8 +49,8 @@ export default async function AccessAdminPage({
 }) {
   const session = await getSession();
 
-  if (!hasScope(session, "admin:manage")) {
-    redirect("/login");
+  if (!(await canUseRepresentativeConsole(session))) {
+    redirect("/login?error=admin-required");
   }
 
   const params = await searchParams;

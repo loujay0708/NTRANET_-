@@ -33,6 +33,10 @@ function googleErrorMessage(error: string | undefined) {
     return "아카이브 접근은 별도 인증이 필요합니다. 다시 로그인한 뒤 승인된 진입 절차를 사용하세요.";
   }
 
+  if (error === "admin-required") {
+    return "대표 관리자 권한이 필요한 화면입니다. admin 계정으로 다시 인증하세요.";
+  }
+
   if (error.startsWith("google")) {
     return "Google 로그인을 사용할 수 없습니다. 관리자에게 OAuth 설정 확인을 요청하세요.";
   }
@@ -47,7 +51,8 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const session = await getSession();
-  const stayOnLogin = params.error === "archive-gate";
+  const stayOnLogin =
+    params.error === "archive-gate" || params.error === "admin-required";
 
   if (session && !stayOnLogin) {
     redirect("/");

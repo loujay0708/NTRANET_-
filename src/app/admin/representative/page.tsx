@@ -74,7 +74,7 @@ export default async function RepresentativeConsolePage({
   const user = await getSession();
 
   if (!user || !(await canUseRepresentativeConsole(user))) {
-    redirect("/login");
+    redirect("/login?error=admin-required");
   }
 
   const context = await getRequestAuditContext();

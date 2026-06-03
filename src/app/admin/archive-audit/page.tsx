@@ -37,7 +37,7 @@ export default async function ArchiveAuditPage() {
   const user = await getSession();
 
   if (!(await canInspectArchiveAudit(user))) {
-    redirect("/login");
+    redirect("/login?error=admin-required");
   }
 
   await recordArchiveAuditEvent({
