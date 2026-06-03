@@ -28,6 +28,11 @@ If `vercel env pull .env.local --environment=production` writes
 Client Secret again from the Google Cloud Console OAuth client. Do not commit
 `.env.local`.
 
+If the full Client Secret is no longer visible in Google Cloud Console, create a
+new secret for the same OAuth client, update local `.env.local`, replace the
+Vercel `GOOGLE_CLIENT_SECRET` production env, and redeploy. Google only shows
+new OAuth client secrets in full at creation time.
+
 Vercel Production:
 
 ```powershell
