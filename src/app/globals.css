@@ -56,6 +56,11 @@ a:active,
   transition-duration: 40ms;
 }
 
+.ntranet-route-progress {
+  animation: ntranet-route-progress 980ms cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  box-shadow: 0 0 22px rgba(133, 228, 255, 0.45);
+}
+
 ::selection {
   background: #15171d;
   color: #ffffff;
@@ -403,5 +408,17 @@ body.ntranet-glitching main {
   }
   to {
     transform: scaleX(1);
+  }
+}
+
+@keyframes ntranet-route-progress {
+  0% {
+    transform: translateX(-110%);
+  }
+  55% {
+    transform: translateX(45%);
+  }
+  100% {
+    transform: translateX(210%);
   }
 }

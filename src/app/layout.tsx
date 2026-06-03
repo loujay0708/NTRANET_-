@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Montserrat, Noto_Sans_KR } from "next/font/google";
+import { NavigationFeedback } from "@/components/navigation-feedback";
 import "./globals.css";
 
 const ncsSans = Noto_Sans_KR({
@@ -38,7 +39,10 @@ export default function RootLayout({
       lang="ko"
       className={`${ncsSans.variable} ${ncsDisplay.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <NavigationFeedback />
+        {children}
+      </body>
     </html>
   );
 }

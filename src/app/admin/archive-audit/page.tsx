@@ -54,7 +54,7 @@ export default async function ArchiveAuditPage() {
   ]);
   const locationPoints = activities.map((activity) => ({
     id: `activity-${activity.userId}`,
-    userKey: activity.userId,
+    userKey: activity.email.trim().toLowerCase(),
     name: activity.name,
     email: activity.email,
     eventType: "session.activity",

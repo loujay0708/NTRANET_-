@@ -35,6 +35,13 @@ type ActivityStoreData = {
   activities: SessionActivityRecord[];
 };
 
+type ClientLocation = {
+  latitude: number;
+  longitude: number;
+  accuracy?: number | null;
+  capturedAt?: string | null;
+};
+
 const localStorePath = path.join(
   process.env.NODE_ENV === "production"
     ? path.join(os.tmpdir(), "ntranet-vault")
@@ -64,6 +71,102 @@ function locationLabel(context: RequestAuditContext) {
   ].filter(Boolean);
 
   return parts.length ? parts.join(", ") : "location unavailable";
+}
+
+function rootAdminEmail() {
+  return (
+    process.env.NTRANET_ROOT_ADMIN_EMAIL?.trim().toLowerCase() ||
+    "anseokkim@gmail.com"
+  );
+}
+
+function rootAdminName() {
+  return "김안석";
+}
+
+function isRepresentativeActivity(input: Pick<SessionActivityRecord, "userId" | "email" | "role">) {
+  return (
+    input.userId === "representative-root-admin" ||
+    input.role === "Representative root admin" ||
+    input.email.trim().toLowerCase() === rootAdminEmail()
+  );
+}
+
+function normalizeActivityUser(user: SessionUser) {
+  if (
+    user.id !== "representative-root-admin" &&
+    user.role !== "Representative root admin"
+  ) {
+    return user;
+  }
+
+  return {
+    ...user,
+    name: rootAdminName(),
+    email: rootAdminEmail(),
+  };
+}
+
+function normalizeActivityRecord(activity: SessionActivityRecord) {
+  if (!isRepresentativeActivity(activity)) {
+    return activity;
+  }
+
+  return {
+    ...activity,
+    name: rootAdminName(),
+    email: rootAdminEmail(),
+  } satisfies SessionActivityRecord;
+}
+
+function validClientLocation(location?: ClientLocation | null) {
+  if (!location) {
+    return null;
+  }
+
+  const latitude = Number(location.latitude);
+  const longitude = Number(location.longitude);
+  const accuracy = Number(location.accuracy);
+
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    return null;
+  }
+
+  return {
+    latitude: latitude.toFixed(6),
+    longitude: longitude.toFixed(6),
+    accuracy: Number.isFinite(accuracy) && accuracy >= 0 ? Math.round(accuracy) : null,
+  };
+}
+
+function locationFields(context: RequestAuditContext, clientLocation?: ClientLocation | null) {
+  const precise = validClientLocation(clientLocation);
+
+  if (!precise) {
+    return {
+      label: locationLabel(context),
+      latitude: context.geo.latitude,
+      longitude: context.geo.longitude,
+    };
+  }
+
+  const sourceLabel = precise.accuracy
+    ? `browser geolocation ±${precise.accuracy}m`
+    : "browser geolocation";
+  const ipLabel = locationLabel(context);
+
+  return {
+    label: ipLabel === "location unavailable" ? sourceLabel : `${sourceLabel} / ${ipLabel}`,
+    latitude: precise.latitude,
+    longitude: precise.longitude,
+  };
 }
 
 async function getSql() {
@@ -166,23 +269,26 @@ export async function recordSessionActivity(
   user: SessionUser,
   context: RequestAuditContext,
   page: string,
+  clientLocation?: ClientLocation | null,
 ) {
   const now = new Date().toISOString();
+  const normalizedUser = normalizeActivityUser(user);
+  const location = locationFields(context, clientLocation);
   const activity = {
-    userId: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    level: user.level,
+    userId: normalizedUser.id,
+    name: normalizedUser.name,
+    email: normalizedUser.email,
+    role: normalizedUser.role,
+    level: normalizedUser.level,
     page,
     ipAddress: context.ipAddress,
     userAgent: context.userAgent,
-    locationLabel: locationLabel(context),
+    locationLabel: location.label,
     country: context.geo.country,
     region: context.geo.region,
     city: context.geo.city,
-    latitude: context.geo.latitude,
-    longitude: context.geo.longitude,
+    latitude: location.latitude,
+    longitude: location.longitude,
     timezone: context.geo.timezone,
     firstSeenAt: now,
     lastSeenAt: now,
@@ -264,7 +370,9 @@ export async function listSessionActivity(limit = 200) {
       ORDER BY last_seen_at DESC
       LIMIT ${limit}
     `;
-    return rows.map((row) => activityFromRow(row as Record<string, unknown>));
+    return rows.map((row) =>
+      normalizeActivityRecord(activityFromRow(row as Record<string, unknown>)),
+    );
   }
 
   if (!canUseLocalStore()) {
@@ -273,6 +381,7 @@ export async function listSessionActivity(limit = 200) {
 
   const data = await readLocalData();
   return data.activities
+    .map(normalizeActivityRecord)
     .toSorted((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt))
     .slice(0, limit);
 }
