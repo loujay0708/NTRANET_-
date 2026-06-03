@@ -88,6 +88,7 @@ type ScheduleCell = {
   teacher?: string;
   room?: string;
   category?: "common" | "global" | "startup" | "tech" | "master" | "external" | "break";
+  groupLabel?: "공통" | "선택" | "기본" | "심화" | "EN";
 };
 
 type BoardItem = IntranetPostRecord;
@@ -204,6 +205,8 @@ type MergeSpan = {
   rows: number;
   cols: number;
 };
+
+type ScheduleTone = "cyan" | "rose" | "amber" | "mint";
 
 type CardNewsSlide = {
   id: string;
@@ -393,6 +396,84 @@ const classRows = [
   { label: "멘토링/상담", time: "5:00~5:30" },
 ];
 
+function normalizeRosterName(name: string) {
+  return name.replace(/[.\s,，]+/g, "").trim();
+}
+
+function rosterSet(names: string[]) {
+  return new Set(names.map(normalizeRosterName));
+}
+
+const aiEcosystem1Students = rosterSet([
+  "신태균",
+  "이솔",
+  "정문교",
+  "정휘람",
+  "김민재",
+  "김소율",
+  "김안석",
+  "박대건",
+  "배건홍",
+  "김나윤",
+  "박은우",
+  "백준서",
+  "임채율",
+  "정희재",
+  "황준민",
+  "김지오",
+]);
+
+const english2Students = rosterSet([
+  "김루아",
+  "김민재",
+  "김준우",
+  "김찬우",
+  "박은우",
+  "신민준",
+  "안가범",
+  "이승준",
+  "이지훈",
+  "임채율",
+  "정문교",
+  "정휘람",
+  "김안석",
+]);
+
+const startupPortfolio1Students = rosterSet([
+  "김민재",
+  "김소율",
+  "김안석",
+  "박대건",
+  "박은우",
+  "배건홍",
+  "백준서",
+  "신태균",
+  "임채율",
+  "정문교",
+  "정휘람",
+  "황준민",
+  "김지오",
+]);
+
+const startupEcosystem1Students = rosterSet([
+  "김민재",
+  "김소율",
+  "김안석",
+  "박대건",
+  "박은우",
+  "배건홍",
+  "백준서",
+  "신태균",
+  "임채율",
+  "정문교",
+  "정휘람",
+  "황준민",
+]);
+
+function isRosterMember(userName: string, group: Set<string>) {
+  return group.has(normalizeRosterName(userName));
+}
+
 const courseCatalog = [
   {
     id: "innovator-story",
@@ -402,6 +483,22 @@ const courseCatalog = [
     room: "Go Getter",
     category: "common",
     description: "Go Getter 시간의 혁신가 스토리 기록과 토론 자료",
+  },
+  {
+    id: "energy-resilience",
+    subject: "Energy Resilience",
+    teacher: "최진교",
+    room: "Seminar Room",
+    category: "common",
+    description: "에너지 회복탄력성과 독서토론 연계 수업 자료",
+  },
+  {
+    id: "deep-tech-project",
+    subject: "Deep-Tech Project",
+    teacher: "연사",
+    room: "Tech Hall",
+    category: "tech",
+    description: "딥테크 프로젝트 공통 세션 자료와 발표 기록",
   },
   {
     id: "startup-ecosystem-1",
@@ -451,7 +548,7 @@ const courseCatalog = [
   {
     id: "startup-portfolio-2",
     subject: "스타트업 포트폴리오 2",
-    teacher: "이성우",
+    teacher: "이성우, 문성준",
     shortLabel: "스업포2",
     room: "Project Lab",
     category: "startup",
@@ -459,7 +556,7 @@ const courseCatalog = [
   },
   {
     id: "chinese",
-    subject: "중국어",
+    subject: "중국어 기초",
     teacher: "남지수",
     room: "Language Lab",
     category: "common",
@@ -493,12 +590,28 @@ const courseCatalog = [
   },
   {
     id: "overseas-expansion",
-    subject: "스타트업 해외진출방법",
+    subject: "한국기업의 해외진출전략",
     teacher: "라힐",
     shortLabel: "해외진출",
     room: "Global Desk",
     category: "global",
-    description: "해외 시장 진입, 현지화, 글로벌 발표 자료",
+    description: "해외 시장 진입, 현지화, 글로벌 진출 전략 자료",
+  },
+  {
+    id: "sdgs",
+    subject: "SDGs",
+    teacher: "김민지",
+    room: "Impact Lab",
+    category: "common",
+    description: "지속가능발전목표와 사회문제 해결 프로젝트 자료",
+  },
+  {
+    id: "global-tech-trend",
+    subject: "글로벌 TECH 트렌드",
+    teacher: "외부연사",
+    room: "Tech Hall",
+    category: "tech",
+    description: "글로벌 기술 트렌드, 산업 사례, 연사 세션 자료",
   },
   {
     id: "bio",
@@ -593,6 +706,14 @@ const courseCatalog = [
     description: "현장체험학습 안내, 준비물, 후기 자료",
   },
   {
+    id: "golf-class",
+    subject: "골프 클래스",
+    teacher: "외부",
+    room: "외부",
+    category: "external",
+    description: "골프 클래스 일정, 준비물, 현장 안내 자료",
+  },
+  {
     id: "mentoring-office",
     subject: "멘토링 / 오피스",
     teacher: "멘토링",
@@ -610,53 +731,146 @@ const courseCatalog = [
   },
 ] satisfies CourseCatalogItem[];
 
-const classSchedule: ScheduleCell[][] = [
-  classDays.map(() => ({ subject: "혁신가 스토리", teacher: "김영록", category: "common" })),
-  [
-    { subject: "중국어", teacher: "남지수", category: "common" },
-    { subject: "스타트업 생태계의 이해 1", teacher: "최진교", category: "startup" },
-    { subject: "TECH", teacher: "연사", category: "tech" },
-    { subject: "영어 2", teacher: "자넷", category: "global" },
-    { subject: "영어공통", teacher: "임소연", category: "common" },
-  ],
-  [
-    { subject: "중국어", teacher: "남지수", category: "common" },
-    { subject: "독서토론", teacher: "정효진", category: "common" },
-    { subject: "스타트업 생태계의 이해 2", teacher: "이성우", category: "startup" },
-    { subject: "영어 2", teacher: "자넷", category: "global" },
-    { subject: "영어공통", teacher: "임소연", category: "common" },
-  ],
-  classDays.map(() => ({ subject: "LUNCH", category: "break" })),
-  [
-    { subject: "바이오", teacher: "모하메드", category: "tech" },
-    { subject: "스타트업 비즈니스모델의 이해 1", teacher: "위현정", category: "startup" },
-    { subject: "AI 기술산업생태계 1", teacher: "최정인", category: "tech" },
-    { subject: "영어 2", teacher: "자넷", category: "global" },
-    { subject: "Global Venture Ecosystem", teacher: "타잉", category: "global" },
-  ],
-  [
-    { subject: "바이오", teacher: "모하메드", category: "tech" },
-    { subject: "스타트업 비즈니스모델의 이해 2", teacher: "김정수", category: "startup" },
-    { subject: "AI 기술산업생태계 2", teacher: "최정인", category: "tech" },
-    { subject: "영어 1", teacher: "임소연", category: "global" },
-    { subject: "멘토링 / 오피스", teacher: "멘토링", category: "common" },
-  ],
-  [
-    { subject: "정치학과 기업가정신", teacher: "최혜인", category: "common" },
-    { subject: "경제기업가", teacher: "강린아", category: "common" },
-    { subject: "스타트업 포트폴리오 1", teacher: "이성우", category: "startup" },
-    { subject: "CEO/Masterclass", teacher: "CEO/Masterclass", category: "master" },
-    { subject: "현장체험학습", teacher: "현장체험학습", category: "external" },
-  ],
-  [
-    { subject: "생각의그릇", teacher: "캠프", category: "common" },
-    { subject: "스타트업 해외진출방법", teacher: "라힐", category: "global" },
-    { subject: "스타트업 포트폴리오 2", teacher: "이성우", category: "startup" },
-    { subject: "CEO/Masterclass", teacher: "CEO/Masterclass", category: "master" },
-    { subject: "멘토링 / 오피스", teacher: "멘토링", category: "common" },
-  ],
-  classDays.map(() => ({ subject: "멘토링/상담", category: "common" })),
-];
+function buildClassScheduleForUser(userName: string, showChoicePairs = false): ScheduleCell[][] {
+  const takesAi1 = isRosterMember(userName, aiEcosystem1Students);
+  const takesEnglish2 = isRosterMember(userName, english2Students);
+  const takesPortfolio1 = isRosterMember(userName, startupPortfolio1Students);
+  const takesEcosystem1 = isRosterMember(userName, startupEcosystem1Students);
+
+  const englishCell = showChoicePairs
+    ? {
+        subject: "영어 1 / 영어 2",
+        teacher: "임소연 / 자넷",
+        category: "global" as const,
+        groupLabel: "선택" as const,
+      }
+    : takesEnglish2
+      ? {
+          subject: "영어 2",
+          teacher: "자넷",
+          category: "global" as const,
+          groupLabel: "선택" as const,
+        }
+      : {
+          subject: "영어 1",
+          teacher: "임소연",
+          category: "global" as const,
+          groupLabel: "선택" as const,
+        };
+
+  const tuesdayChoice = showChoicePairs
+    ? {
+        subject: "스타트업 생태계의 이해 1 / 스타트업 포트폴리오 2",
+        teacher: "최진교 / 이성우, 문성준",
+        category: "startup" as const,
+        groupLabel: "선택" as const,
+      }
+    : takesEcosystem1
+      ? {
+          subject: "스타트업 생태계의 이해 1",
+          teacher: "최진교",
+          category: "startup" as const,
+          groupLabel: "선택" as const,
+        }
+      : {
+          subject: "스타트업 포트폴리오 2",
+          teacher: "이성우, 문성준",
+          category: "startup" as const,
+          groupLabel: "선택" as const,
+        };
+
+  const wednesdayThirdChoice = showChoicePairs
+    ? {
+        subject: "AI 기술산업생태계 1 / 스타트업 생태계의 이해 2",
+        teacher: "최정인 / 이성우",
+        category: "tech" as const,
+        groupLabel: "선택" as const,
+      }
+    : takesAi1
+      ? {
+          subject: "AI 기술산업생태계 1",
+          teacher: "최정인",
+          category: "tech" as const,
+          groupLabel: "선택" as const,
+        }
+      : {
+          subject: "스타트업 생태계의 이해 2",
+          teacher: "이성우",
+          category: "startup" as const,
+          groupLabel: "선택" as const,
+        };
+
+  const wednesdayFifthChoice = showChoicePairs
+    ? {
+        subject: "스타트업 포트폴리오 1 / AI 기술산업생태계 2",
+        teacher: "이성우 / 최정인",
+        category: "startup" as const,
+        groupLabel: "선택" as const,
+      }
+    : takesPortfolio1
+      ? {
+          subject: "스타트업 포트폴리오 1",
+          teacher: "이성우",
+          category: "startup" as const,
+          groupLabel: "선택" as const,
+        }
+      : {
+          subject: "AI 기술산업생태계 2",
+          teacher: "최정인",
+          category: "tech" as const,
+          groupLabel: "선택" as const,
+        };
+
+  return [
+    classDays.map(() => ({ subject: "혁신가 스토리", teacher: "김영록", category: "common", groupLabel: "공통" })),
+    [
+      { subject: "중국어 기초", teacher: "남지수", category: "common", groupLabel: "공통" },
+      { subject: "Energy Resilience", teacher: "최진교 / 정효진", category: "common", groupLabel: "공통" },
+      { subject: "Deep-Tech Project", teacher: "연사", category: "tech", groupLabel: "공통" },
+      englishCell,
+      { subject: "영어공통", teacher: "임소연", category: "common", groupLabel: "공통" },
+    ],
+    [
+      { subject: "중국어 기초", teacher: "남지수", category: "common", groupLabel: "공통" },
+      { subject: "Energy Resilience", teacher: "최진교 / 정효진", category: "common", groupLabel: "공통" },
+      { subject: "Deep-Tech Project", teacher: "연사", category: "tech", groupLabel: "공통" },
+      englishCell,
+      { subject: "영어공통", teacher: "임소연", category: "common", groupLabel: "공통" },
+    ],
+    classDays.map(() => ({ subject: "LUNCH", category: "break" })),
+    [
+      { subject: "한국기업의 해외진출전략", teacher: "Ahmadova Rahil", category: "global", groupLabel: "EN" },
+      tuesdayChoice,
+      wednesdayThirdChoice,
+      englishCell,
+      { subject: "Global Venture Ecosystem", teacher: "타잉", category: "global", groupLabel: "EN" },
+    ],
+    [
+      { subject: "한국기업의 해외진출전략", teacher: "Ahmadova Rahil", category: "global", groupLabel: "EN" },
+      tuesdayChoice,
+      wednesdayThirdChoice,
+      englishCell,
+      { subject: "멘토링 / 오피스", teacher: "멘토링", category: "common" },
+    ],
+    [
+      { subject: "SDGs", teacher: "김민지", category: "common", groupLabel: "공통" },
+      { subject: "글로벌 TECH 트렌드", teacher: "외부연사", category: "tech", groupLabel: "공통" },
+      wednesdayFifthChoice,
+      { subject: "CEO/Masterclass", teacher: "외부연사 / 현장체험학습", category: "master", groupLabel: "공통" },
+      { subject: "골프 클래스", teacher: "외부", category: "external", groupLabel: "공통" },
+    ],
+    [
+      { subject: "SDGs", teacher: "김민지", category: "common", groupLabel: "공통" },
+      { subject: "글로벌 TECH 트렌드", teacher: "외부연사", category: "tech", groupLabel: "공통" },
+      wednesdayFifthChoice,
+      { subject: "CEO/Masterclass", teacher: "외부연사 / 현장체험학습", category: "master", groupLabel: "공통" },
+      { subject: "골프 클래스", teacher: "외부", category: "external", groupLabel: "공통" },
+    ],
+    classDays.map(() => ({ subject: "멘토링/상담", category: "common" })),
+  ];
+}
+
+const defaultClassSchedule = buildClassScheduleForUser("김안석");
 
 function courseById(id: string) {
   const course = courseCatalog.find((item) => item.id === id);
@@ -694,6 +908,8 @@ function makeCourseAssignment(
 
 const boardItems: BoardItem[] = [
   makeCourseAssignment("innovator-story", "혁신가 스토리 기록 작성", "2026-06-07", "Go Getter 시간에 다룬 혁신가 사례를 한 문단으로 정리합니다."),
+  makeCourseAssignment("energy-resilience", "Energy Resilience 리딩 노트", "2026-06-09", "회복탄력성과 독서토론 핵심 질문을 함께 정리합니다."),
+  makeCourseAssignment("deep-tech-project", "Deep-Tech Project 아이디어 메모", "2026-06-10", "딥테크 프로젝트 주제와 적용 산업을 간단히 정리합니다."),
   makeCourseAssignment("startup-ecosystem-1", "스타트업 생태계 구조 요약", "2026-06-10", "주요 이해관계자와 생태계 흐름을 도식화해 제출합니다.", { required: true }),
   makeCourseAssignment("startup-ecosystem-2", "사례 리서치 메모", "2026-06-11", "관심 스타트업 한 곳을 골라 생태계 관점으로 분석합니다."),
   makeCourseAssignment("ai-ecosystem-1", "AI 산업 플레이어 정리", "2026-06-12", "모델, 인프라, 응용 서비스의 관계를 표로 정리합니다.", { required: true }),
@@ -705,6 +921,8 @@ const boardItems: BoardItem[] = [
   makeCourseAssignment("business-model-1", "비즈니스모델 캔버스 1차", "2026-06-12", "문제, 고객군, 가치제안을 캔버스 형태로 작성합니다."),
   makeCourseAssignment("business-model-2", "수익 구조 개선안", "2026-06-13", "기존 모델의 수익 흐름과 비용 구조를 보완합니다."),
   makeCourseAssignment("overseas-expansion", "해외진출 시장 조사", "2026-06-16", "타깃 국가, 진입 장벽, 현지 파트너 후보를 정리합니다."),
+  makeCourseAssignment("sdgs", "SDGs 문제정의 카드", "2026-06-16", "관심 있는 지속가능발전목표 하나를 골라 문제정의와 해결 아이디어를 작성합니다."),
+  makeCourseAssignment("global-tech-trend", "글로벌 TECH 트렌드 브리프", "2026-06-17", "외부연사 세션에서 다룰 기술 트렌드와 질문을 사전 정리합니다."),
   makeCourseAssignment("bio", "바이오 산업 읽기자료 노트", "2026-06-11", "수업 읽기자료에서 핵심 용어와 질문을 정리합니다."),
   makeCourseAssignment("political-entrepreneurship", "정치기업가 사례 분석", "2026-06-12", "정치학 관점에서 기업가정신 사례를 분석합니다."),
   makeCourseAssignment("economic-entrepreneurship", "경제기업가 읽기노트", "2026-06-13", "시장 구조와 인센티브 관점으로 사례를 정리합니다."),
@@ -716,6 +934,7 @@ const boardItems: BoardItem[] = [
   makeCourseAssignment("global-venture", "글로벌 벤처 생태계 맵", "2026-06-18", "한 국가의 벤처 생태계를 투자, 창업, 규제 기준으로 정리합니다."),
   makeCourseAssignment("ceo-masterclass", "CEO/Masterclass 사전 질문", "2026-06-18", "초청 세션 전 연사에게 묻고 싶은 질문을 제출합니다."),
   makeCourseAssignment("field-trip", "현장체험학습 사전 조사", "2026-06-19", "방문지와 관련 산업을 조사하고 관찰 포인트를 정리합니다."),
+  makeCourseAssignment("golf-class", "골프 클래스 준비 체크", "2026-06-19", "장비, 복장, 이동 동선을 확인하고 개인 목표를 기록합니다."),
   makeCourseAssignment("mentoring-office", "멘토링 / 오피스 상담 메모", "2026-06-20", "상담하고 싶은 주제와 현재 진행 상황을 간단히 정리합니다."),
   makeCourseAssignment("thinking-bowl", "생각의그릇 캠프 저널", "2026-06-21", "캠프 활동 후 배운 점과 다음 행동을 기록합니다."),
 ];
@@ -1108,11 +1327,15 @@ function formatFileSize(size: number) {
   return `${(size / 1024 / 1024).toFixed(1)}MB`;
 }
 
-function subjectsFromSchedule() {
+function subjectsFromSchedule(schedule: ScheduleCell[][] = defaultClassSchedule) {
   const map = new Map<string, ResourceFolder>();
-  for (const row of classSchedule) {
+  for (const row of schedule) {
     for (const cell of row) {
-      if (!cell.teacher || ["LUNCH", "Go Getter", "멘토링/상담", "멘토링/오피스아워"].includes(cell.subject)) {
+      if (
+        !cell.teacher ||
+        cell.subject.includes(" / ") ||
+        ["LUNCH", "Go Getter", "멘토링/상담", "멘토링/오피스아워"].includes(cell.subject)
+      ) {
         continue;
       }
 
@@ -1143,6 +1366,14 @@ export function IntranetDashboard({
 }: IntranetDashboardProps) {
   const teacher = isTeacherAccount(user);
   const representative = isRepresentative(user);
+  const classSchedule = useMemo(
+    () => buildClassScheduleForUser(user.name, teacher),
+    [teacher, user.name],
+  );
+  const initialSubjectFolders = useMemo(
+    () => subjectsFromSchedule(classSchedule),
+    [classSchedule],
+  );
   const [activeView, setActiveView] = useState<ViewId>("home");
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
@@ -1152,7 +1383,9 @@ export function IntranetDashboard({
   const [mobileProjectDetailOpen, setMobileProjectDetailOpen] = useState(false);
   const [mobileMasterclassDetailOpen, setMobileMasterclassDetailOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [selectedSubject, setSelectedSubject] = useState(subjectsFromSchedule()[0]?.subject ?? "혁신가 스토리");
+  const [selectedSubject, setSelectedSubject] = useState(
+    initialSubjectFolders[0]?.subject ?? "혁신가 스토리",
+  );
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
   const [plannerMode, setPlannerMode] = useState<"class" | "weekly" | "monthly">("class");
   const [calendarCursor, setCalendarCursor] = useState(() => new Date(2026, 5, 3));
@@ -1206,7 +1439,7 @@ export function IntranetDashboard({
   const mobileMoreActive = mobileMoreItems.some((item) => item.id === activeView);
   const allBoardItems = [...teacherPosts, ...boardItems];
   const allEvents = [...teacherEvents, ...calendarEvents];
-  const subjectFolders = useMemo(() => subjectsFromSchedule(), []);
+  const subjectFolders = initialSubjectFolders;
   const allResourceFolders = subjectFolders.map((folder) => ({
     ...folder,
     count:
@@ -1806,7 +2039,18 @@ export function IntranetDashboard({
               ))}
             </div>
             <div className="mt-5 overflow-auto border border-zinc-300 bg-white p-3 thin-scrollbar">
-              {plannerMode === "class" ? <ExcelSchedule /> : plannerMode === "weekly" ? <WeeklyPlanner /> : <MonthlyPlanner />}
+              {plannerMode === "class" ? (
+                <ExcelSchedule
+                  key={`${user.id}-${teacher ? "teacher" : "student"}`}
+                  schedule={classSchedule}
+                  userName={user.name}
+                  showChoicePairs={teacher}
+                />
+              ) : plannerMode === "weekly" ? (
+                <WeeklyPlanner />
+              ) : (
+                <MonthlyPlanner />
+              )}
             </div>
           </section>
         ) : null}
@@ -4051,18 +4295,166 @@ function ResourceFolderWorkspace({
   );
 }
 
-function ExcelSchedule() {
+const scheduleToneClass = {
+  cyan: "bg-[#dff5ff]",
+  rose: "bg-[#fde2ea]",
+  amber: "bg-[#fff2cc]",
+  mint: "bg-[#dff3d6]",
+} satisfies Record<ScheduleTone, string>;
+
+const scheduleToneOrder: ScheduleTone[] = ["cyan", "rose", "amber", "mint"];
+
+function sameScheduleCell(a: ScheduleCell, b: ScheduleCell) {
+  return (
+    a.subject === b.subject &&
+    a.teacher === b.teacher &&
+    a.category === b.category &&
+    a.groupLabel === b.groupLabel
+  );
+}
+
+function buildDefaultScheduleMerge(schedule: ScheduleCell[][]) {
+  const merged: Record<string, MergeSpan> = {};
+  const hidden = new Set<string>();
+
+  for (let row = 0; row < schedule.length; row += 1) {
+    const first = schedule[row]?.[0];
+    if (
+      first &&
+      ["혁신가 스토리", "LUNCH", "멘토링/상담"].includes(first.subject) &&
+      schedule[row].every((cell) => sameScheduleCell(cell, first))
+    ) {
+      merged[`${row}-0`] = { rows: 1, cols: classDays.length };
+      for (let col = 1; col < classDays.length; col += 1) {
+        hidden.add(`${row}-${col}`);
+      }
+    }
+  }
+
+  for (let col = 0; col < classDays.length; col += 1) {
+    let row = 0;
+    while (row < schedule.length) {
+      const key = `${row}-${col}`;
+      if (hidden.has(key)) {
+        row += 1;
+        continue;
+      }
+
+      const cell = schedule[row]?.[col];
+      if (!cell || cell.category === "break") {
+        row += 1;
+        continue;
+      }
+
+      let rowSpan = 1;
+      while (
+        row + rowSpan < schedule.length &&
+        !hidden.has(`${row + rowSpan}-${col}`) &&
+        sameScheduleCell(cell, schedule[row + rowSpan][col])
+      ) {
+        rowSpan += 1;
+      }
+
+      if (rowSpan > 1) {
+        merged[key] = { rows: rowSpan, cols: merged[key]?.cols ?? 1 };
+        for (let offset = 1; offset < rowSpan; offset += 1) {
+          hidden.add(`${row + offset}-${col}`);
+        }
+      }
+
+      row += rowSpan;
+    }
+  }
+
+  return { merged, hidden };
+}
+
+function buildScheduleToneMap(
+  schedule: ScheduleCell[][],
+  merged: Record<string, MergeSpan>,
+  hidden: Set<string>,
+) {
+  const masterByPosition = new Map<string, string>();
+  const toneByMaster = new Map<string, ScheduleTone>();
+
+  for (let row = 0; row < schedule.length; row += 1) {
+    for (let col = 0; col < classDays.length; col += 1) {
+      const key = `${row}-${col}`;
+      if (hidden.has(key)) {
+        continue;
+      }
+
+      const span = merged[key] ?? { rows: 1, cols: 1 };
+      for (let r = row; r < row + span.rows; r += 1) {
+        for (let c = col; c < col + span.cols; c += 1) {
+          masterByPosition.set(`${r}-${c}`, key);
+        }
+      }
+    }
+  }
+
+  for (let row = 0; row < schedule.length; row += 1) {
+    for (let col = 0; col < classDays.length; col += 1) {
+      const key = `${row}-${col}`;
+      if (hidden.has(key) || toneByMaster.has(key)) {
+        continue;
+      }
+
+      const cell = schedule[row]?.[col];
+      if (!cell || cell.category === "break") {
+        continue;
+      }
+
+      const span = merged[key] ?? { rows: 1, cols: 1 };
+      const used = new Set<ScheduleTone>();
+
+      for (let r = row; r < row + span.rows; r += 1) {
+        for (let c = col; c < col + span.cols; c += 1) {
+          for (const neighbor of [`${r - 1}-${c}`, `${r}-${c - 1}`]) {
+            const neighborMaster = masterByPosition.get(neighbor);
+            const tone = neighborMaster ? toneByMaster.get(neighborMaster) : undefined;
+            if (tone && neighborMaster !== key) {
+              used.add(tone);
+            }
+          }
+        }
+      }
+
+      toneByMaster.set(
+        key,
+        scheduleToneOrder.find((tone) => !used.has(tone)) ?? scheduleToneOrder[0],
+      );
+    }
+  }
+
+  return toneByMaster;
+}
+
+function ExcelSchedule({
+  schedule,
+  userName,
+  showChoicePairs,
+}: {
+  schedule: ScheduleCell[][];
+  userName: string;
+  showChoicePairs: boolean;
+}) {
   const [selectedCell, setSelectedCell] = useState("0-0");
   const [selectedCells, setSelectedCells] = useState<Set<string>>(new Set(["0-0"]));
   const [editingCell, setEditingCell] = useState<string | null>(null);
   const [dragAnchor, setDragAnchor] = useState<string | null>(null);
-  const [mergedCells, setMergedCells] = useState<Record<string, MergeSpan>>({});
-  const [hiddenCells, setHiddenCells] = useState<Set<string>>(new Set());
+  const defaultMerge = useMemo(() => buildDefaultScheduleMerge(schedule), [schedule]);
+  const [mergedCells, setMergedCells] = useState<Record<string, MergeSpan>>(defaultMerge.merged);
+  const [hiddenCells, setHiddenCells] = useState<Set<string>>(defaultMerge.hidden);
   const [cellStyles, setCellStyles] = useState<Record<string, CellStyle>>({});
   const [cellTexts, setCellTexts] = useState<Record<string, string>>({});
   const cellRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const activeAlign = cellStyles[selectedCell]?.align ?? "center";
   const AlignIcon = activeAlign === "left" ? AlignLeft : activeAlign === "center" ? AlignCenter : AlignRight;
+  const toneByCell = useMemo(
+    () => buildScheduleToneMap(schedule, mergedCells, hiddenCells),
+    [hiddenCells, mergedCells, schedule],
+  );
 
   useEffect(() => {
     function handleMouseUp() {
@@ -4095,7 +4487,8 @@ function ExcelSchedule() {
   }, [editingCell]);
 
   function defaultCellText(cell: ScheduleCell) {
-    return [cell.subject, cell.teacher].filter(Boolean).join("\n");
+    const label = cell.groupLabel ? `${cell.groupLabel}\n` : "";
+    return `${label}${[cell.subject, cell.teacher].filter(Boolean).join("\n")}`;
   }
 
   function setSelectedStyle(style: Partial<CellStyle>) {
@@ -4249,6 +4642,19 @@ function ExcelSchedule() {
 
   return (
     <div className="min-w-[1040px] text-[12px]">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border border-zinc-300 bg-white p-3">
+        <div>
+          <div className="brand-display text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500">
+            2026년 6월 수업시간표
+          </div>
+          <div className="mt-1 text-sm font-black">
+            {showChoicePairs ? "교사용 선택반 통합 보기" : `${userName} 개인 시간표`}
+          </div>
+        </div>
+        <div className="text-xs font-bold text-zinc-500">
+          선택과목은 로그인 사용자 기준으로 자동 반영됩니다.
+        </div>
+      </div>
       <div className="sticky left-0 top-0 z-10 mb-3 flex flex-wrap items-center gap-2 border border-zinc-300 bg-white p-2">
         <button
           type="button"
@@ -4318,11 +4724,12 @@ function ExcelSchedule() {
             <div className="text-[11px] text-zinc-500">{row.time}</div>
           </div>,
           ...classDays.map((day, colIndex) => {
-            const cell = classSchedule[rowIndex][colIndex];
+            const cell = schedule[rowIndex][colIndex];
             const cellKey = `${rowIndex}-${colIndex}`;
             const style = cellStyles[cellKey];
             const editing = editingCell === cellKey;
             const align = style?.align ?? "center";
+            const tone = toneByCell.get(cellKey);
             const alignClass =
               align === "left"
                 ? "items-center justify-start text-left"
@@ -4384,7 +4791,7 @@ function ExcelSchedule() {
                 className={`flex min-h-[42px] border-b border-r border-zinc-300 p-1.5 leading-tight outline-none transition ${alignClass} ${
                   editing ? "cursor-text select-text bg-white shadow-[inset_0_0_0_2px_#2563eb]" : "cursor-cell select-none"
                 } ${style?.bold === false ? "font-semibold" : "font-bold"} ${
-                  style?.fill ? "" : cellTone[cell.category ?? "common"]
+                  style?.fill ? "" : cell.category === "break" ? cellTone.break : tone ? scheduleToneClass[tone] : cellTone[cell.category ?? "common"]
                 } ${selectedCells.has(cellKey) ? "shadow-[inset_0_0_0_2px_#18181b]" : ""}`}
               >
                 {cellTexts[cellKey] ?? defaultCellText(cell)}

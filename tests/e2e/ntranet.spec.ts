@@ -476,21 +476,39 @@ test.describe("student intranet workspace", () => {
   }) => {
     await openIntranetView(page, "플래너");
 
-    const first = page.getByTestId("schedule-cell-1-0");
-    const second = page.getByTestId("schedule-cell-1-1");
-    const nextRow = page.getByTestId("schedule-cell-2-0");
+    const first = page.getByTestId("schedule-cell-4-4");
+    const second = page.getByTestId("schedule-cell-5-4");
+    const nextRow = page.getByTestId("schedule-cell-1-0");
 
     await first.click();
     await expect(first).toHaveAttribute("data-selected", "true");
     await second.click({ modifiers: ["Shift"] });
     await page.getByTestId("planner-merge").click();
-    await expect(page.getByTestId("schedule-cell-1-1")).toHaveCount(0);
+    await expect(page.getByTestId("schedule-cell-5-4")).toHaveCount(0);
 
     await first.dblclick();
     await expect(first).toHaveAttribute("data-editing", "true");
     await nextRow.click();
     await expect(first).toHaveAttribute("data-editing", "false");
     await expect(nextRow).toHaveAttribute("data-selected", "true");
+  });
+
+  test("class planner reflects Kim Anseok elective enrollment", async ({
+    page,
+  }) => {
+    await openIntranetView(page, "플래너");
+
+    await expect(page.getByText("김안석 개인 시간표")).toBeVisible();
+    await expect(page.getByTestId("schedule-cell-4-1")).toContainText(
+      "스타트업 생태계의 이해 1",
+    );
+    await expect(page.getByTestId("schedule-cell-4-2")).toContainText(
+      "AI 기술산업생태계 1",
+    );
+    await expect(page.getByTestId("schedule-cell-6-2")).toContainText(
+      "스타트업 포트폴리오 1",
+    );
+    await expect(page.getByTestId("schedule-cell-1-3")).toContainText("영어 2");
   });
 
   test("home renders a nonblank animated wolf model", async ({ page }) => {
