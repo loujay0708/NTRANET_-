@@ -132,11 +132,59 @@ function locationLabel(context: RequestAuditContext) {
   return parts.length ? parts.join(", ") : "location unavailable";
 }
 
+function rootAdminEmail() {
+  return (
+    process.env.NTRANET_ROOT_ADMIN_EMAIL?.trim().toLowerCase() ||
+    "anseokkim@gmail.com"
+  );
+}
+
+function rootAdminName() {
+  return "김안석";
+}
+
+function isRootAdminActor(input: {
+  actorUserId?: string | null;
+  actorName?: string | null;
+  actorEmail?: string | null;
+}) {
+  return (
+    input.actorUserId === "representative-root-admin" ||
+    input.actorEmail?.trim().toLowerCase() === rootAdminEmail() ||
+    input.actorName?.includes("源") === true
+  );
+}
+
 function actorFields(actor: SessionUser | null) {
+  if (
+    actor?.id === "representative-root-admin" ||
+    actor?.role === "Representative root admin"
+  ) {
+    return {
+      actorUserId: actor.id,
+      actorName: rootAdminName(),
+      actorEmail: rootAdminEmail(),
+    };
+  }
+
   return {
     actorUserId: actor?.id ?? null,
     actorName: actor?.name ?? null,
     actorEmail: actor?.email ?? null,
+  };
+}
+
+function normalizeActor<T extends ArchiveRevisionRecord | ArchiveAuditEventRecord>(
+  record: T,
+) {
+  if (!isRootAdminActor(record)) {
+    return record;
+  }
+
+  return {
+    ...record,
+    actorName: rootAdminName(),
+    actorEmail: rootAdminEmail(),
   };
 }
 
@@ -220,7 +268,7 @@ function parseMetadata(value: unknown) {
 }
 
 function revisionFromRow(row: Record<string, unknown>): ArchiveRevisionRecord {
-  return {
+  const revision = {
     id: String(row.id),
     documentId: String(row.document_id),
     folderId: String(row.folder_id),
@@ -244,11 +292,13 @@ function revisionFromRow(row: Record<string, unknown>): ArchiveRevisionRecord {
     longitude: row.longitude ? String(row.longitude) : null,
     timezone: row.timezone ? String(row.timezone) : null,
     createdAt: String(row.created_at),
-  };
+  } satisfies ArchiveRevisionRecord;
+
+  return normalizeActor(revision);
 }
 
 function eventFromRow(row: Record<string, unknown>): ArchiveAuditEventRecord {
-  return {
+  const event = {
     id: String(row.id),
     eventType: String(row.event_type),
     documentId: row.document_id ? String(row.document_id) : null,
@@ -266,7 +316,9 @@ function eventFromRow(row: Record<string, unknown>): ArchiveAuditEventRecord {
     timezone: row.timezone ? String(row.timezone) : null,
     metadata: parseMetadata(row.metadata),
     createdAt: String(row.created_at),
-  };
+  } satisfies ArchiveAuditEventRecord;
+
+  return normalizeActor(event);
 }
 
 function accessRequestFromRow(row: Record<string, unknown>): ArchiveAccessRequestRecord {
@@ -417,6 +469,7 @@ export async function listArchiveRevisions(limit = 500) {
 
   const data = await readLocalData();
   return data.revisions
+    .map(normalizeActor)
     .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, limit);
 }
@@ -439,6 +492,7 @@ export async function listArchiveAuditEvents(limit = 300) {
 
   const data = await readLocalData();
   return data.events
+    .map(normalizeActor)
     .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, limit);
 }
