@@ -4,12 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
-const archivePassphrase = "혁신하고싶다";
 const defaultClickCount = 5;
-
-function normalizePassphrase(value: string) {
-  return value.normalize("NFKC").replace(/\s+/g, "");
-}
 
 type EasterEggTriggerProps = {
   ariaLabel?: string;
@@ -32,6 +27,7 @@ export function EasterEggTrigger({
   const [gateOpen, setGateOpen] = useState(false);
   const [passphrase, setPassphrase] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const pulse = useMemo(() => clicks > 0 && clicks < clickCount, [clickCount, clicks]);
 
   useEffect(() => {
@@ -59,16 +55,30 @@ export function EasterEggTrigger({
     setClicks(0);
   }
 
-  function submitGate(event: FormEvent<HTMLFormElement>) {
+  async function submitGate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSubmitting(true);
+    setError("");
 
-    if (normalizePassphrase(passphrase) !== normalizePassphrase(archivePassphrase)) {
-      setError("암호가 일치하지 않습니다.");
+    const response = await fetch("/api/archive/gate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ passphrase }),
+    }).catch(() => null);
+
+    setSubmitting(false);
+
+    if (!response?.ok) {
+      setError(
+        response?.status === 401
+          ? "로그인이 필요합니다."
+          : "암호가 일치하지 않습니다.",
+      );
       return;
     }
 
-    setError("");
-    document.cookie = "ntranet_archive_gate=accepted; path=/; max-age=600; samesite=strict";
     window.sessionStorage.setItem("ntranet_archive_gate", "accepted");
     router.push("/archive");
   }
@@ -163,6 +173,7 @@ export function EasterEggTrigger({
               }}
               autoFocus
               type="password"
+              disabled={submitting}
               className="mt-5 h-12 w-full border border-white/20 bg-white/10 px-4 text-sm font-bold text-white outline-none transition placeholder:text-white/35 focus:border-cyan-200"
               placeholder="암호 입력"
             />
@@ -171,15 +182,17 @@ export function EasterEggTrigger({
               <button
                 type="button"
                 onClick={resetGate}
+                disabled={submitting}
                 className="h-11 border border-white/20 text-sm font-black text-white/70 transition hover:bg-white/10 hover:text-white"
               >
                 취소
               </button>
               <button
                 type="submit"
-                className="h-11 bg-white text-sm font-black text-zinc-950 transition hover:bg-cyan-100"
+                disabled={submitting}
+                className="h-11 bg-white text-sm font-black text-zinc-950 transition hover:bg-cyan-100 disabled:cursor-wait disabled:opacity-70"
               >
-                확인
+                {submitting ? "확인 중" : "확인"}
               </button>
             </div>
           </form>

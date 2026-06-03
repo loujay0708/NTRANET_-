@@ -192,6 +192,13 @@ export function getSystemStatuses() {
         "서식 보존을 위해 서비스 계정 JSON을 GOOGLE_SERVICE_ACCOUNT_JSON_B64로 넣고, 원본 Google Doc을 서비스 계정 이메일에 Viewer로 공유하세요.",
     } satisfies IntegrationStatus,
     status(
+      "archive-gate",
+      "아카이브 진입 게이트",
+      ["NTRANET_ARCHIVE_PASSPHRASE"],
+      "이스터에그 후 서버에서 암호를 검증하고 HttpOnly gate cookie를 발급하기 위한 설정입니다.",
+      "운영에서는 기본 암호 대신 NTRANET_ARCHIVE_PASSPHRASE를 별도 값으로 설정하세요.",
+    ),
+    status(
       "archive-vault",
       "아카이브 암호화",
       ["NTRANET_VAULT_KEY"],

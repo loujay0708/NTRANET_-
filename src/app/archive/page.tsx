@@ -3,6 +3,7 @@ import { ArchiveWorkspace } from "@/components/archive-workspace";
 import { archivePolicy, canAccess } from "@/lib/access-policy";
 import { isRepresentativeRoot } from "@/lib/admin-policy";
 import { recordSessionActivity } from "@/lib/activity-store";
+import { hasValidArchiveGate } from "@/lib/archive-gate";
 import {
   filterArchiveDocsForPoliciesAndUser,
   splitSourceDocument,
@@ -33,8 +34,20 @@ export default async function ArchivePage() {
 
   await recordSessionActivity(user, requestContext, "/archive");
 
-  const sourcePolicy = archivePolicy.find((item) => item.id === "source-document");
   const isRoot = await isRepresentativeRoot(user);
+  const gateAccepted = isRoot || (await hasValidArchiveGate(user));
+
+  if (!gateAccepted) {
+    await recordArchiveAuditEvent({
+      eventType: "archive.access.denied.gate",
+      actor: user,
+      context: requestContext,
+      metadata: { reason: "missing-or-expired-archive-gate" },
+    });
+    redirect("/");
+  }
+
+  const sourcePolicy = archivePolicy.find((item) => item.id === "source-document");
   const baseCanReadSource = sourcePolicy ? canAccess(user, sourcePolicy) : false;
   const hasSourceApproval =
     isRoot || (await hasApprovedArchiveAccess(user, "source-full"));
@@ -95,6 +108,7 @@ export default async function ArchivePage() {
     context: requestContext,
     metadata: {
       canReadSource,
+      gateBypass: isRoot ? "representative-root" : null,
       grantedPolicyIds: visiblePolicies.map((item) => item.id),
       archiveSource: sourceRead?.metadata.source ?? null,
       archiveSourceBytes: sourceRead?.metadata.contentBytes ?? null,

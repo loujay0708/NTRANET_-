@@ -106,4 +106,8 @@ NTRANET은 정부기관의 공식 보안등급을 모방해 명명하지 않는�
 - 대표 계정은 `/admin/system` 또는 `/api/archive/entry-target`에서 현재
   target id, 클릭 횟수, 다음 회전 시각을 확인할 수 있다.
 - 일반 사용자는 현재 target 정보를 볼 수 없고, 활성 target을 지정 횟수만큼
-  누른 뒤 별도 암호 `혁신하고싶다`를 통과해야 `/archive`로 이동한다.
+  누른 뒤 별도 암호를 통과해야 `/archive`로 이동한다.
+- 암호 검증은 클라이언트가 아니라 `/api/archive/gate` 서버 route에서 수행한다.
+  성공 시 `ntranet_archive_gate` HttpOnly 쿠키를 `/archive` path에 10분 동안 발급한다.
+  `/archive`는 대표 root가 아닌 사용자에게 이 서명된 gate cookie를 요구한다.
+- 기본 암호는 `혁신하고싶다`이며, 운영에서는 `NTRANET_ARCHIVE_PASSPHRASE`로 교체할 수 있다.
