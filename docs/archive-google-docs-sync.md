@@ -11,6 +11,16 @@ The API path preserves document tabs, headings, bold/italic/underline, font
 size, font family, text color, tables, horizontal rules, and fixed-width tree
 diagrams much better than plain export.
 
+Current renderer coverage includes:
+
+- tabs and nested child tabs
+- headings 1-6, paragraph alignment, line spacing, margins, indents
+- bold, italic, underline, strikethrough, links, text color, highlight color
+- font family and font size
+- tables with row/column span, cell background, padding, and vertical alignment
+- inline images when Google Docs provides an image URI
+- horizontal rules and fixed-width tree diagrams
+
 ## Current production state
 
 As of 2026-06-03, production has:

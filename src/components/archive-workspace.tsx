@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Extension } from "@tiptap/core";
 import Color from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
+import ImageExtension from "@tiptap/extension-image";
 import LinkExtension from "@tiptap/extension-link";
 import { Table as TiptapTable } from "@tiptap/extension-table";
 import TableCell from "@tiptap/extension-table-cell";
@@ -411,6 +412,11 @@ export function ArchiveWorkspace({
       FontSize,
       UnderlineExtension,
       Highlight.configure({ multicolor: true }),
+      ImageExtension.configure({
+        HTMLAttributes: {
+          class: "archive-inline-image",
+        },
+      }),
       LinkExtension.configure({ openOnClick: false }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       TiptapTable.configure({
@@ -1321,6 +1327,14 @@ export function ArchiveWorkspace({
         .archive-doc-table th {
           background: #f4f6fa;
           font-weight: 900;
+        }
+
+        .archive-inline-image {
+          display: block;
+          max-width: 100%;
+          height: auto;
+          margin: 12px 0;
+          border: 1px solid rgba(212, 212, 216, 0.9);
         }
 
         .archive-doc-tree {
