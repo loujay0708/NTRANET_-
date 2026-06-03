@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { hasScope } from "@/lib/access-policy";
 import { isRepresentativeRoot } from "@/lib/admin-policy";
+import { sanitizeArchiveHtml } from "@/lib/archive-html-safety";
 import {
   hasApprovedArchiveAccess,
   revertArchiveRevision,
@@ -66,9 +67,14 @@ export async function saveArchiveRevisionAction(
   assertEditor(user);
   validateSaveInput(input);
   await assertDocumentApproval(user, input.documentId);
+  const sanitizedInput = {
+    ...input,
+    content: sanitizeArchiveHtml(input.content),
+  };
+  validateSaveInput(sanitizedInput);
 
   const revision = await saveArchiveRevision(
-    input,
+    sanitizedInput,
     user,
     await getRequestAuditContext(),
   );

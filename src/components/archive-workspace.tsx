@@ -60,6 +60,7 @@ import {
   type ArchiveDoc,
   type ArchiveFolderId,
 } from "@/lib/archive-documents";
+import { sanitizeArchiveHtml } from "@/lib/archive-html-safety";
 import type { ArchiveRevisionRecord } from "@/lib/archive-store";
 import {
   revertArchiveRevisionAction,
@@ -243,7 +244,7 @@ function looksLikeHtml(value: string) {
 
 function plainTextToRichHtml(value: string) {
   if (looksLikeHtml(value)) {
-    return value;
+    return sanitizeArchiveHtml(value);
   }
 
   const lines = value.replace(/\r\n/g, "\n").split("\n");
@@ -313,7 +314,7 @@ function plainTextToRichHtml(value: string) {
 
   closeList();
   closePre();
-  return html.join("\n");
+  return sanitizeArchiveHtml(html.join("\n"));
 }
 
 export function ArchiveWorkspace({

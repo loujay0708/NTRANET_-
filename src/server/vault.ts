@@ -8,6 +8,7 @@ import {
   renderGoogleDocsDocumentToHtml,
   type GoogleDocsDocument,
 } from "./google-docs-renderer";
+import { sanitizeArchiveHtml } from "@/lib/archive-html-safety";
 
 type EncryptedVault = {
   version: 1;
@@ -72,11 +73,7 @@ function getVaultKey() {
 function extractSafeBody(html: string) {
   const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? html;
 
-  return body
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
-    .replace(/\son[a-z]+="[^"]*"/gi, "")
-    .trim();
+  return sanitizeArchiveHtml(body);
 }
 
 type GoogleServiceAccount = {
@@ -225,8 +222,10 @@ async function readGoogleDocsApiDocument() {
     }
 
     return confidentialDocumentRead(
-      renderGoogleDocsDocumentToHtml(
-        (await response.json()) as GoogleDocsDocument,
+      sanitizeArchiveHtml(
+        renderGoogleDocsDocumentToHtml(
+          (await response.json()) as GoogleDocsDocument,
+        ),
       ),
       {
         source: "google-docs-api",

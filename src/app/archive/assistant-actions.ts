@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { hasScope } from "@/lib/access-policy";
 import { isRepresentativeRoot } from "@/lib/admin-policy";
+import { sanitizeArchiveHtml } from "@/lib/archive-html-safety";
 import {
   hasApprovedArchiveAccess,
   saveArchiveRevision,
@@ -187,7 +188,7 @@ export async function runArchiveAssistantAction(
     (operation) =>
       operation.type === "replace_document" &&
       documentMap.has(operation.documentId) &&
-      operation.content.trim(),
+      sanitizeArchiveHtml(operation.content).trim(),
   );
   const revisions = [];
 
@@ -205,7 +206,7 @@ export async function runArchiveAssistantAction(
           documentId: operation.documentId,
           folderId: previous.folderId,
           title: operation.title?.trim() || previous.title,
-          content: operation.content,
+          content: sanitizeArchiveHtml(operation.content),
         },
         user,
         requestContext,
