@@ -415,6 +415,8 @@ export function ArchiveWorkspace({
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
+        link: false,
+        underline: false,
         codeBlock: {
           HTMLAttributes: {
             class: "archive-doc-tree",

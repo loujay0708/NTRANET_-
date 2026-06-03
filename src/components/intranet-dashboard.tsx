@@ -1262,6 +1262,14 @@ export function IntranetDashboard({
       Math.min(activeCardNewsIndex, Math.max(activeCardNews.slides.length - 1, 0))
     ] ?? activeCardNews.slides[0]!;
 
+  useEffect(() => {
+    document.documentElement.dataset.ntranetReady = "true";
+
+    return () => {
+      delete document.documentElement.dataset.ntranetReady;
+    };
+  }, []);
+
   function openAssignment(item: BoardItem) {
     setSelectedSubject(item.subject);
     setSelectedAssignmentId(item.id);
@@ -1433,6 +1441,7 @@ export function IntranetDashboard({
                 key={item.id}
                 type="button"
                 onClick={() => openView(item.id)}
+                aria-current={activeView === item.id ? "page" : undefined}
                 className={`mb-2 flex h-11 w-full items-center gap-3 px-4 text-left text-sm font-black transition ${
                   activeView === item.id
                     ? "bg-zinc-950 text-white"
@@ -1629,6 +1638,7 @@ export function IntranetDashboard({
                   key={item.id}
                   type="button"
                   onClick={() => openView(item.id)}
+                  aria-current={activeView === item.id ? "page" : undefined}
                   className={`flex h-9 shrink-0 items-center gap-2 border px-3 text-xs font-black ${
                     activeView === item.id ? "border-zinc-950 bg-zinc-950 text-white" : "border-zinc-200 bg-white"
                   }`}
@@ -2568,6 +2578,7 @@ export function IntranetDashboard({
                 key={item.id}
                 type="button"
                 onClick={() => openView(item.id)}
+                aria-current={activeView === item.id ? "page" : undefined}
                 className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-black transition ${
                   selected
                     ? "bg-zinc-100 text-zinc-950"
@@ -2801,6 +2812,8 @@ function ProjectBoard({
               <button
                 key={kind.id}
                 type="button"
+                data-testid={`project-kind-${kind.id}`}
+                aria-pressed={activeKind === kind.id}
                 onClick={() => {
                   setActiveKind(kind.id);
                   setSelectedProjectId(
@@ -2831,6 +2844,8 @@ function ProjectBoard({
               <button
                 key={kind.id}
                 type="button"
+                data-testid={`project-kind-${kind.id}`}
+                aria-pressed={activeKind === kind.id}
                 onClick={() => {
                   setActiveKind(kind.id);
                   setSelectedProjectId(
@@ -3998,7 +4013,14 @@ function ExcelSchedule() {
         >
           <AlignIcon size={15} />
         </button>
-        <button type="button" onClick={toggleMerge} className="h-8 border border-zinc-300 px-3 font-black">병합</button>
+        <button
+          type="button"
+          data-testid="planner-merge"
+          onClick={toggleMerge}
+          className="h-8 border border-zinc-300 px-3 font-black"
+        >
+          병합
+        </button>
         <span className="border-l border-zinc-200 pl-2 text-xs font-bold text-zinc-500">
           {selectedCells.size}칸 선택 · 더블클릭 편집
         </span>
@@ -4052,6 +4074,9 @@ function ExcelSchedule() {
             return (
               <div
                 key={`${day}-${row.label}`}
+                data-testid={`schedule-cell-${rowIndex}-${colIndex}`}
+                data-editing={editing ? "true" : "false"}
+                data-selected={selectedCells.has(cellKey) ? "true" : "false"}
                 ref={(node) => {
                   cellRefs.current[cellKey] = node;
                 }}

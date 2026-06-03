@@ -1,0 +1,368 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+
+type TestUser = {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  level: number;
+  scopes: string[];
+};
+
+const sessionCookieName = "ntranet_session";
+const sessionTtlSeconds = 60 * 60 * 4;
+const baseURL = "http://127.0.0.1:3456";
+
+function envValue(name: string) {
+  const direct = process.env[name];
+
+  if (direct) {
+    return direct;
+  }
+
+  const envPath = path.join(process.cwd(), ".env.local");
+  if (!fs.existsSync(envPath)) {
+    return "";
+  }
+
+  const match = fs
+    .readFileSync(envPath, "utf8")
+    .match(new RegExp(`^${name}=(.*)$`, "m"));
+
+  return match?.[1]?.trim().replace(/^"|"$/g, "") ?? "";
+}
+
+function sessionSecret() {
+  const secret = envValue("NTRANET_SESSION_SECRET");
+
+  if (!secret || secret.length < 32) {
+    throw new Error("NTRANET_SESSION_SECRET is required for E2E sessions.");
+  }
+
+  return secret;
+}
+
+function encode(input: unknown) {
+  return Buffer.from(JSON.stringify(input)).toString("base64url");
+}
+
+function sign(payload: string) {
+  return crypto
+    .createHmac("sha256", sessionSecret())
+    .update(payload)
+    .digest("base64url");
+}
+
+function createToken(user: TestUser) {
+  const now = Math.floor(Date.now() / 1000);
+  const payload = encode({
+    ...user,
+    iat: now,
+    exp: now + sessionTtlSeconds,
+    nonce: crypto.randomBytes(12).toString("base64url"),
+  });
+
+  return `${payload}.${sign(payload)}`;
+}
+
+async function setSession(context: BrowserContext, user: TestUser) {
+  await context.addCookies([
+    {
+      name: sessionCookieName,
+      value: createToken(user),
+      domain: "127.0.0.1",
+      path: "/",
+      httpOnly: true,
+      sameSite: "Lax",
+      expires: Math.floor(Date.now() / 1000) + sessionTtlSeconds,
+    },
+  ]);
+}
+
+const studentUser: TestUser = {
+  id: "demo-student-kim",
+  email: "student@ntranet.local",
+  name: "김안석",
+  role: "student demo",
+  level: 1,
+  scopes: ["intranet:read"],
+};
+
+const teacherUser: TestUser = {
+  id: "demo-teacher-ops",
+  email: "teacher@ntranet.local",
+  name: "Teacher",
+  role: "NCS teacher",
+  level: 0,
+  scopes: ["intranet:read", "operations:read", "reports:read"],
+};
+
+const rootAdminUser: TestUser = {
+  id: "representative-root-admin",
+  email: "anseokkim@gmail.com",
+  name: "김안석",
+  role: "Representative root admin",
+  level: 5,
+  scopes: [
+    "intranet:read",
+    "archive:read",
+    "archive:write",
+    "admin:manage",
+    "audit:read",
+    "operations:read",
+    "reports:read",
+  ],
+};
+
+function desktopNav(page: Page) {
+  return page.getByRole("navigation", { name: "데스크톱 인트라넷 메뉴" });
+}
+
+async function waitForIntranetReady(page: Page) {
+  await page.waitForFunction(
+    () => document.documentElement.dataset.ntranetReady === "true",
+    undefined,
+    { timeout: 10_000 },
+  );
+}
+
+async function openIntranetView(page: Page, label: string | RegExp) {
+  const nav = desktopNav(page);
+  const button = nav.getByRole("button", { name: label });
+  await expect(button).toHaveCount(1);
+  await button.click();
+  await expect(button).toHaveAttribute("aria-current", "page");
+}
+
+test.describe("NTRANET access control", () => {
+  test("anonymous users are sent to login for protected routes", async ({ page }) => {
+    for (const route of [
+      "/",
+      "/admin/representative",
+      "/admin/access",
+      "/admin/archive-audit",
+      "/admin/system",
+    ]) {
+      await page.goto(route);
+      await expect(page).toHaveURL(/\/login$/);
+    }
+
+    await page.goto("/archive");
+    await expect(page).toHaveURL(/\/login\?error=archive-gate$/);
+  });
+
+  test("root admin never falls through to the regular intranet", async ({
+    context,
+    page,
+  }) => {
+    await setSession(context, rootAdminUser);
+
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/admin\/representative$/);
+
+    await page.goto("/admin/access");
+    const adminNav = page.getByRole("navigation", { name: "Admin navigation" });
+    await expect(adminNav.getByRole("link")).toHaveCount(4);
+    await expect(adminNav.getByRole("link", { name: "Archive" })).toHaveCount(1);
+    await expect(adminNav.getByRole("link", { name: "Audit" })).toHaveCount(1);
+    await expect(adminNav.getByRole("link", { name: "Access" })).toHaveCount(1);
+    await expect(adminNav.getByRole("link", { name: "System" })).toHaveCount(1);
+
+    await adminNav.getByRole("link", { name: "Archive" }).click();
+    await expect(page).toHaveURL(/\/archive/);
+    await expect(page).not.toHaveURL(/\/$/);
+    await expect(page.getByRole("navigation", { name: "Admin navigation" }).getByRole("link")).toHaveCount(4);
+    await expect(page.getByRole("link", { name: /관리자 콘솔로 돌아가기/ })).toBeVisible();
+  });
+
+  test("teacher access list stays separate from student access", async ({
+    context,
+    page,
+  }) => {
+    await setSession(context, rootAdminUser);
+    await page.goto("/admin/access?mode=teachers");
+
+    await expect(page.getByRole("link", { name: /교사 접근/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(page.getByText("김영록")).toBeVisible();
+    await expect(page.getByText("Mohammed Iqbal Khazi")).toBeVisible();
+    await expect(page.getByText("L0")).not.toHaveCount(0);
+  });
+});
+
+test.describe("archive gate", () => {
+  test("student cannot browse archive by URL until the gate is opened", async ({
+    context,
+    page,
+  }) => {
+    await setSession(context, studentUser);
+    await page.goto("/archive");
+    await expect(page).toHaveURL(/\/login\?error=archive-gate$/);
+    await expect(page.getByText(/아카이브 접근은 별도 인증/)).toBeVisible();
+  });
+
+  test("Korean and keyboard-layout passphrases are accepted", async ({
+    context,
+  }) => {
+    for (const passphrase of ["혁신하고싶다", " gurTlsgkrhtlvek ", "GURTLSGKRHTLVEK"]) {
+      await context.clearCookies();
+      await setSession(context, studentUser);
+      const response = await context.request.post(`${baseURL}/api/archive/gate`, {
+        data: { passphrase },
+        headers: {
+          Origin: baseURL,
+          "Content-Type": "application/json",
+        },
+      });
+
+      expect(response.status(), passphrase).toBe(200);
+      await expect(response).toBeOK();
+      await expect(await response.json()).toEqual({ ok: true });
+    }
+  });
+});
+
+test.describe("student intranet workspace", () => {
+  test.beforeEach(async ({ context, page }) => {
+    await setSession(context, studentUser);
+    await page.goto("/");
+    await waitForIntranetReady(page);
+    await expect(page.getByRole("heading", { name: /홈에서 확인할 공지와 과제/ })).toBeVisible();
+  });
+
+  test("student UI hides operations and resource management controls", async ({
+    page,
+  }) => {
+    await expect(desktopNav(page).getByRole("button", { name: "운영" })).toHaveCount(0);
+
+    await openIntranetView(page, "자료실");
+    await expect(page.getByRole("button", { name: "자료 업로드" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "폴더 권한" })).toHaveCount(0);
+    await expect(page.getByText(/자료 등록과 폴더 권한 관리는 교사 계정/)).toBeVisible();
+  });
+
+  test("planner supports Excel-like select, merge, and double-click edit flow", async ({
+    page,
+  }) => {
+    await openIntranetView(page, "플래너");
+
+    const first = page.getByTestId("schedule-cell-1-0");
+    const second = page.getByTestId("schedule-cell-1-1");
+    const nextRow = page.getByTestId("schedule-cell-2-0");
+
+    await first.click();
+    await expect(first).toHaveAttribute("data-selected", "true");
+    await second.click({ modifiers: ["Shift"] });
+    await page.getByTestId("planner-merge").click();
+    await expect(page.getByTestId("schedule-cell-1-1")).toHaveCount(0);
+
+    await first.dblclick();
+    await expect(first).toHaveAttribute("data-editing", "true");
+    await nextRow.click();
+    await expect(first).toHaveAttribute("data-editing", "false");
+    await expect(nextRow).toHaveAttribute("data-selected", "true");
+  });
+
+  test("calendar, contests, masterclass, people, and project views render usable content", async ({
+    page,
+  }) => {
+    await openIntranetView(page, "달력");
+    await expect(
+      page.getByRole("button", { name: "오늘", exact: true }),
+    ).toBeVisible();
+
+    await openIntranetView(page, "프로젝트");
+    await expect(page.getByTestId("project-kind-startup-team")).toBeVisible();
+    await expect(
+      page.locator("h3").filter({ hasText: "AI 캠퍼스 생활 비서" }),
+    ).toBeVisible();
+    await expect(page.getByText("팀원 초대", { exact: true })).toBeVisible();
+
+    await openIntranetView(page, "Masterclass");
+    await expect(page.getByText("후기·정리 작성")).toBeVisible();
+    await expect(page.getByAltText(/Masterclass poster/)).toBeVisible();
+
+    await openIntranetView(page, "대회·공모전");
+    await expect(page.getByText("Vercel Cron")).toHaveCount(0);
+    await expect(page.getByAltText(/포스터/)).not.toHaveCount(0);
+
+    await openIntranetView(page, "구성원");
+    await expect(
+      page.getByRole("heading", { name: "교사 연락처" }),
+    ).toBeVisible();
+    await expect(page.getByText("김영록")).toBeVisible();
+    await expect(page.getByText("jannat.shrey@ntranet.local")).toBeVisible();
+  });
+});
+
+test.describe("responsive shell", () => {
+  test("mobile viewport uses compact bottom navigation without exposing operations", async ({
+    context,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await setSession(context, studentUser);
+    await page.goto("/");
+    await waitForIntranetReady(page);
+
+    const mobileNav = page.getByRole("navigation", { name: "모바일 하단 메뉴" });
+    await expect(mobileNav).toBeVisible();
+    await expect(mobileNav.getByRole("button", { name: /자료실/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "운영" })).toHaveCount(0);
+
+    await mobileNav.getByRole("button", { name: /자료실/ }).click();
+    await expect(
+      page.locator("section").getByRole("heading", { name: "자료실" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "자료 업로드" })).toHaveCount(0);
+  });
+});
+
+test.describe("teacher intranet workspace", () => {
+  test.beforeEach(async ({ context, page }) => {
+    await setSession(context, teacherUser);
+    await page.goto("/");
+    await waitForIntranetReady(page);
+  });
+
+  test("teacher sees operations and upload workflows, but not admin routes", async ({
+    context,
+    page,
+  }) => {
+    await expect(desktopNav(page).getByRole("button", { name: "운영" })).toBeVisible();
+
+    await openIntranetView(page, "자료실");
+    await expect(page.getByRole("button", { name: "자료 업로드" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "폴더 권한" })).toBeVisible();
+
+    const response = await context.request.get(`${baseURL}/admin/representative`, {
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(307);
+    expect(response.headers()["location"]).toBe("/login");
+  });
+
+  test("teacher project view aggregates public student projects only", async ({
+    page,
+  }) => {
+    await openIntranetView(page, "프로젝트");
+
+    await expect(
+      page.locator("h3").filter({ hasText: "AI 캠퍼스 생활 비서" }),
+    ).toBeVisible();
+    await page.getByTestId("project-kind-academic-research").click();
+    await expect(
+      page.locator("h3").filter({ hasText: "생성형 AI 윤리 쟁점 분석" }),
+    ).toBeVisible();
+    await page.getByTestId("project-kind-startup-personal").click();
+    await expect(page.getByText("바이오 시장 리서치 노트")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "초대", exact: true }),
+    ).toBeHidden();
+  });
+});

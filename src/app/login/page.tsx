@@ -29,6 +29,10 @@ function googleErrorMessage(error: string | undefined) {
     return "교사용 화면은 교사 또는 대표 권한이 있는 계정만 들어갈 수 있습니다.";
   }
 
+  if (error === "archive-gate") {
+    return "아카이브 접근은 별도 인증이 필요합니다. 다시 로그인한 뒤 승인된 진입 절차를 사용하세요.";
+  }
+
   if (error.startsWith("google")) {
     return "Google 로그인을 사용할 수 없습니다. 관리자에게 OAuth 설정 확인을 요청하세요.";
   }
@@ -41,13 +45,14 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
+  const params = await searchParams;
   const session = await getSession();
+  const stayOnLogin = params.error === "archive-gate";
 
-  if (session) {
+  if (session && !stayOnLogin) {
     redirect("/");
   }
 
-  const params = await searchParams;
   const googleError = googleErrorMessage(params.error);
   const userCount = configuredUsersCount();
 

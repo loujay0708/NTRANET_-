@@ -30,7 +30,7 @@ export default async function ArchivePage() {
       context: requestContext,
       metadata: { reason: "missing-session" },
     });
-    redirect("/login");
+    redirect("/login?error=archive-gate");
   }
 
   await recordSessionActivity(user, requestContext, "/archive");
@@ -46,7 +46,7 @@ export default async function ArchivePage() {
       context: requestContext,
       metadata: { reason: "missing-or-expired-archive-gate" },
     });
-    redirect("/login");
+    redirect("/login?error=archive-gate");
   }
 
   const sourcePolicy = archivePolicy.find((item) => item.id === "source-document");
