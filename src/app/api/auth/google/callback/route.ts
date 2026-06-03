@@ -25,8 +25,17 @@ async function getBaseUrl() {
   return host ? `${protocol}://${host}` : "http://localhost:3456";
 }
 
-function isTeacherLike(role: string) {
-  return /teacher|faculty|교사|선생|ops/i.test(role);
+type AuthenticatedGoogleUser = NonNullable<Awaited<ReturnType<typeof authenticateGoogleUser>>>;
+
+function isTeacherLike(user: AuthenticatedGoogleUser) {
+  return (
+    user.level >= 2 ||
+    /teacher|faculty|admin|교사|선생|ops/i.test(user.role)
+  );
+}
+
+function isRootLike(user: AuthenticatedGoogleUser) {
+  return user.role === "Representative root admin" || user.scopes.includes("admin:manage");
 }
 
 export async function GET(request: Request) {
@@ -95,12 +104,17 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL("/login?error=google-denied", request.url));
   }
 
-  const teacherAccount = isTeacherLike(user.role);
+  const teacherAccount = isTeacherLike(user);
+  const rootAccount = isRootLike(user);
 
-  if (audience === "teacher" && !teacherAccount) {
+  if (audience === "teacher" && !teacherAccount && !rootAccount) {
     return NextResponse.redirect(new URL("/login?error=teacher-required", request.url));
   }
 
   await setSession(user);
+  if (rootAccount) {
+    return NextResponse.redirect(new URL("/admin/representative", request.url));
+  }
+
   return NextResponse.redirect(new URL("/", request.url));
 }
