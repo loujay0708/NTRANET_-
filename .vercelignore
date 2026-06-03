@@ -9,3 +9,5 @@ yarn-error.log*
 !.env.example
 .ntranet-vault
 audit-local
+.next-dev-*.log
+3D Model/
