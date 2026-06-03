@@ -1,0 +1,205 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ActivityHeartbeat } from "@/components/activity-heartbeat";
+import { BrandMark } from "@/components/brand-mark";
+import { canUseRepresentativeConsole } from "@/lib/admin-policy";
+import { recordArchiveAuditEvent } from "@/lib/archive-store";
+import {
+  getRuntimeHints,
+  getSystemStatuses,
+  type IntegrationStatus,
+} from "@/lib/system-status";
+import { getRequestAuditContext } from "@/lib/request-context";
+import { getSession } from "@/lib/session";
+
+const stateCopy = {
+  ready: {
+    label: "Ready",
+    className: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  },
+  partial: {
+    label: "Partial",
+    className: "border-amber-200 bg-amber-50 text-amber-800",
+  },
+  missing: {
+    label: "Missing",
+    className: "border-rose-200 bg-rose-50 text-rose-800",
+  },
+} satisfies Record<IntegrationStatus["state"], { label: string; className: string }>;
+
+function statusCount(
+  statuses: IntegrationStatus[],
+  state: IntegrationStatus["state"],
+) {
+  return statuses.filter((item) => item.state === state).length;
+}
+
+export default async function AdminSystemPage() {
+  const user = await getSession();
+
+  if (!user || !(await canUseRepresentativeConsole(user))) {
+    redirect("/login");
+  }
+
+  const context = await getRequestAuditContext();
+  await recordArchiveAuditEvent({
+    eventType: "admin.system.view",
+    actor: user,
+    context,
+    metadata: { page: "/admin/system" },
+  });
+
+  const statuses = getSystemStatuses();
+  const runtime = getRuntimeHints();
+
+  return (
+    <main className="grid-field-light min-h-screen bg-[#f4f6fa] px-4 py-6 text-zinc-950 md:px-8 2xl:px-10">
+      <ActivityHeartbeat page="/admin/system" />
+      <header className="mx-auto mb-6 flex w-full max-w-[1920px] items-center justify-between gap-4">
+        <BrandMark compact />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {[
+            ["Intranet", "/"],
+            ["Representative", "/admin/representative"],
+            ["Audit", "/admin/archive-audit"],
+            ["Access", "/admin/access"],
+          ].map(([label, href]) => (
+            <Link
+              key={href}
+              href={href}
+              className="brand-display border border-zinc-300 bg-white px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
+      </header>
+
+      <section className="mx-auto w-full max-w-[1920px] border border-zinc-200 bg-white shadow-[0_24px_70px_rgba(18,22,33,0.08)]">
+        <div className="border-b border-zinc-200 p-5 md:p-6">
+          <div className="brand-gradient mb-5 h-1.5 w-20" />
+          <p className="brand-display text-xs font-black uppercase tracking-[0.24em] text-zinc-500">
+            Admin System Status
+          </p>
+          <h1 className="mt-3 text-3xl font-black tracking-normal">
+            연동 상태 점검
+          </h1>
+          <p className="mt-3 max-w-4xl text-sm leading-6 text-zinc-600">
+            Google 로그인, 아카이브 원문 import, Claude 편집, 운영 저장소,
+            이메일, Cron 상태를 대표 관리자만 확인합니다. 값은 표시하지 않고
+            env 이름과 준비 상태만 보여줍니다.
+          </p>
+        </div>
+
+        <div className="grid gap-4 border-b border-zinc-200 p-5 md:grid-cols-4">
+          {[
+            ["Ready", statusCount(statuses, "ready")],
+            ["Partial", statusCount(statuses, "partial")],
+            ["Missing", statusCount(statuses, "missing")],
+            ["Runtime", runtime.vercelEnv],
+          ].map(([label, value]) => (
+            <div key={label} className="border border-zinc-200 bg-[#fbfcfe] p-4">
+              <div className="text-xs font-bold uppercase tracking-[0.18em] text-zinc-500">
+                {label}
+              </div>
+              <div className="mt-3 text-3xl font-black">{value}</div>
+            </div>
+          ))}
+        </div>
+
+        <section className="grid gap-4 border-b border-zinc-200 p-5 xl:grid-cols-2">
+          {statuses.map((item) => {
+            const tone = stateCopy[item.state];
+
+            return (
+              <article key={item.id} className="border border-zinc-200 bg-white p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="brand-display text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400">
+                      {item.id}
+                    </div>
+                    <h2 className="mt-2 text-2xl font-black">{item.title}</h2>
+                  </div>
+                  <span
+                    className={`shrink-0 border px-3 py-2 text-xs font-black uppercase tracking-[0.14em] ${tone.className}`}
+                  >
+                    {tone.label}
+                  </span>
+                </div>
+                <p className="mt-4 text-sm leading-6 text-zinc-600">
+                  {item.summary}
+                </p>
+
+                <div className="mt-5 grid gap-3 md:grid-cols-2">
+                  <div className="border border-zinc-100 bg-zinc-50 p-3">
+                    <div className="mb-2 text-xs font-black uppercase tracking-[0.16em] text-zinc-500">
+                      Present
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {item.present.length ? (
+                        item.present.map((key) => (
+                          <span
+                            key={key}
+                            className="border border-emerald-100 bg-white px-2 py-1 font-mono text-[11px] font-bold text-emerald-700"
+                          >
+                            {key}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-xs text-zinc-400">none</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="border border-zinc-100 bg-zinc-50 p-3">
+                    <div className="mb-2 text-xs font-black uppercase tracking-[0.16em] text-zinc-500">
+                      Missing
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {item.missing.length ? (
+                        item.missing.map((key) => (
+                          <span
+                            key={key}
+                            className="border border-rose-100 bg-white px-2 py-1 font-mono text-[11px] font-bold text-rose-700"
+                          >
+                            {key}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-xs text-zinc-400">none</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 border border-zinc-200 bg-[#fbfcfe] p-3 text-sm leading-6 text-zinc-600">
+                  <b className="text-zinc-950">다음 작업:</b> {item.nextAction}
+                </div>
+              </article>
+            );
+          })}
+        </section>
+
+        <section className="p-5">
+          <h2 className="text-xl font-black">Runtime hints</h2>
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {[
+              ["NTRANET_PUBLIC_URL", runtime.publicUrl],
+              ["GOOGLE_REDIRECT_URI", runtime.googleRedirectUri],
+              ["NODE_ENV", runtime.nodeEnv],
+              ["VERCEL_ENV", runtime.vercelEnv],
+            ].map(([label, value]) => (
+              <div key={label} className="border border-zinc-200 bg-[#fbfcfe] p-3">
+                <div className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-500">
+                  {label}
+                </div>
+                <div className="mt-2 break-all font-mono text-xs font-bold">
+                  {value}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </section>
+    </main>
+  );
+}

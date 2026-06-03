@@ -97,6 +97,7 @@ export default async function RepresentativeConsolePage() {
             ["Archive", "/archive"],
             ["Audit", "/admin/archive-audit"],
             ["Access", "/admin/access"],
+            ["System", "/admin/system"],
           ].map(([label, href]) => (
             <Link
               key={href}
