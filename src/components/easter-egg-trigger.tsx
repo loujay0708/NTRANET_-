@@ -1,23 +1,38 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 const archivePassphrase = "혁신하고싶다";
+const defaultClickCount = 5;
 
 function normalizePassphrase(value: string) {
   return value.normalize("NFKC").replace(/\s+/g, "");
 }
 
-export function EasterEggTrigger() {
+type EasterEggTriggerProps = {
+  ariaLabel?: string;
+  title?: string;
+  className?: string;
+  children?: ReactNode;
+  clickCount?: number;
+};
+
+export function EasterEggTrigger({
+  ariaLabel = "시스템 동기화 상태 확인",
+  title = "시스템 동기화 상태 확인",
+  className,
+  children,
+  clickCount = defaultClickCount,
+}: EasterEggTriggerProps) {
   const router = useRouter();
   const [clicks, setClicks] = useState(0);
   const [isOpening, setIsOpening] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
   const [passphrase, setPassphrase] = useState("");
   const [error, setError] = useState("");
-  const pulse = useMemo(() => clicks > 0 && clicks < 5, [clicks]);
+  const pulse = useMemo(() => clicks > 0 && clicks < clickCount, [clickCount, clicks]);
 
   useEffect(() => {
     if (!isOpening) {
@@ -62,8 +77,8 @@ export function EasterEggTrigger() {
     <>
       <button
         type="button"
-        aria-label="시스템 동기화 상태 확인"
-        title="시스템 동기화 상태 확인"
+        aria-label={ariaLabel}
+        title={title}
         disabled={isOpening}
         onClick={() => {
           if (isOpening) {
@@ -73,24 +88,31 @@ export function EasterEggTrigger() {
           const next = clicks + 1;
           setClicks(next);
 
-          if (next >= 5) {
+          if (next >= clickCount) {
             setIsOpening(true);
           }
         }}
-        className="group relative flex h-8 w-8 items-center justify-center disabled:cursor-wait"
+        className={
+          className ??
+          "group relative flex h-8 w-8 items-center justify-center disabled:cursor-wait"
+        }
       >
-        <span
-          className={`absolute h-5 w-5 border border-emerald-300/50 ${
-            pulse ? "animate-ping" : ""
-          }`}
-        />
-        <span
-          className={`h-2.5 w-2.5 transition ${
-            isOpening
-              ? "bg-fuchsia-400 shadow-[0_0_18px_rgba(214,88,159,0.9)]"
-              : "bg-emerald-400 group-hover:bg-cyan-300"
-          }`}
-        />
+        {children ?? (
+          <>
+            <span
+              className={`absolute h-5 w-5 border border-emerald-300/50 ${
+                pulse ? "animate-ping" : ""
+              }`}
+            />
+            <span
+              className={`h-2.5 w-2.5 transition ${
+                isOpening
+                  ? "bg-fuchsia-400 shadow-[0_0_18px_rgba(214,88,159,0.9)]"
+                  : "bg-emerald-400 group-hover:bg-cyan-300"
+              }`}
+            />
+          </>
+        )}
       </button>
 
       {isOpening ? (

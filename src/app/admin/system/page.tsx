@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ActivityHeartbeat } from "@/components/activity-heartbeat";
 import { BrandMark } from "@/components/brand-mark";
 import { canUseRepresentativeConsole } from "@/lib/admin-policy";
+import { getCurrentArchiveEntryTarget } from "@/lib/archive-entry-target";
 import { recordArchiveAuditEvent } from "@/lib/archive-store";
 import {
   getRuntimeHints,
@@ -45,6 +46,7 @@ export default async function AdminSystemPage() {
   const context = await getRequestAuditContext();
   const statuses = getSystemStatuses();
   const runtime = getRuntimeHints();
+  const archiveEntry = getCurrentArchiveEntryTarget();
   const archiveProbe = await probeConfidentialDocumentSource()
     .then((metadata) => ({ ok: true as const, metadata }))
     .catch((error: unknown) => ({
@@ -64,6 +66,10 @@ export default async function AdminSystemPage() {
             contentBytes: archiveProbe.metadata.contentBytes,
           }
         : { error: archiveProbe.error },
+      archiveEntryTarget: {
+        targetId: archiveEntry.target.id,
+        dateKey: archiveEntry.rotation.dateKey,
+      },
     },
   });
 
@@ -237,6 +243,44 @@ export default async function AdminSystemPage() {
                 </div>
               </div>
             ))}
+          </div>
+        </section>
+
+        <section className="border-b border-zinc-200 p-5">
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div>
+              <h2 className="text-xl font-black">Archive entry target</h2>
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-500">
+                숨겨진 아카이브 진입 요소는 KST 날짜 기준으로 회전합니다.
+                현재 target은 대표 계정에서만 확인할 수 있습니다.
+              </p>
+            </div>
+            <Link
+              href="/api/archive/entry-target"
+              className="brand-display inline-flex h-10 items-center justify-center border border-zinc-300 bg-white px-3 text-[10px] font-black uppercase tracking-[0.16em] text-zinc-500 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+            >
+              Open target API
+            </Link>
+          </div>
+          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {[
+              ["TARGET_ID", archiveEntry.target.id],
+              ["TARGET_LABEL", archiveEntry.target.label],
+              ["CLICK_COUNT", String(archiveEntry.target.clickCount)],
+              ["NEXT_ROTATION", archiveEntry.rotation.nextRotationAt],
+            ].map(([label, value]) => (
+              <div key={label} className="border border-zinc-200 bg-[#fbfcfe] p-3">
+                <div className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-500">
+                  {label}
+                </div>
+                <div className="mt-2 break-all font-mono text-xs font-bold">
+                  {value}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 border border-zinc-100 bg-zinc-50 p-3 text-sm leading-6 text-zinc-600">
+            {archiveEntry.target.description}
           </div>
         </section>
 

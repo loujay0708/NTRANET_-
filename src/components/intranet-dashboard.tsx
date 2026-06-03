@@ -43,6 +43,11 @@ import { RepresentativeConsoleTrigger } from "./representative-console-trigger";
 
 type IntranetDashboardProps = {
   user: SessionUser;
+  archiveEntryTarget?: {
+    id: string;
+    label: string;
+    clickCount: number;
+  };
   initialTeacherPosts?: IntranetPostRecord[];
   initialTeacherEvents?: IntranetEventRecord[];
   initialTeacherResources?: IntranetResourceRecord[];
@@ -690,6 +695,7 @@ function subjectsFromSchedule() {
 
 export function IntranetDashboard({
   user,
+  archiveEntryTarget,
   initialTeacherPosts = [],
   initialTeacherEvents = [],
   initialTeacherResources = [],
@@ -748,6 +754,8 @@ export function IntranetDashboard({
     allBoardItems.find((item) => item.id === selectedAssignmentId) ??
     selectedSubjectItems[0] ??
     allBoardItems[0];
+  const archiveEntryTargetId = archiveEntryTarget?.id ?? "system-check-dot";
+  const archiveEntryClickCount = archiveEntryTarget?.clickCount ?? 5;
 
   function openAssignment(item: BoardItem) {
     setSelectedSubject(item.subject);
@@ -1070,15 +1078,49 @@ export function IntranetDashboard({
               <Panel title="시스템 상태">
                 <div className="flex items-center justify-between border-b border-zinc-100 py-3">
                   <span className="text-sm font-bold">공지 동기화</span>
-                  <span className="font-black text-emerald-600">정상</span>
+                  {archiveEntryTargetId === "notice-sync-status" ? (
+                    <EasterEggTrigger
+                      ariaLabel="공지 동기화 상태 확인"
+                      title="공지 동기화 상태 확인"
+                      clickCount={archiveEntryClickCount}
+                      className="font-black text-emerald-600"
+                    >
+                      정상
+                    </EasterEggTrigger>
+                  ) : (
+                    <span className="font-black text-emerald-600">정상</span>
+                  )}
                 </div>
                 <div className="flex items-center justify-between border-b border-zinc-100 py-3">
                   <span className="text-sm font-bold">자료실</span>
-                  <span className="font-black">{allResourceFolders.length}개 폴더</span>
+                  {archiveEntryTargetId === "resource-folder-count" ? (
+                    <EasterEggTrigger
+                      ariaLabel="자료실 폴더 상태 확인"
+                      title="자료실 폴더 상태 확인"
+                      clickCount={archiveEntryClickCount}
+                      className="font-black text-zinc-950"
+                    >
+                      {allResourceFolders.length}개 폴더
+                    </EasterEggTrigger>
+                  ) : (
+                    <span className="font-black">{allResourceFolders.length}개 폴더</span>
+                  )}
                 </div>
                 <div className="flex items-center justify-between py-3">
                   <span className="text-sm font-bold">시스템 점검</span>
-                  <EasterEggTrigger />
+                  {archiveEntryTargetId === "system-check-dot" ? (
+                    <EasterEggTrigger clickCount={archiveEntryClickCount} />
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label="시스템 동기화 상태 확인"
+                      title="시스템 동기화 상태 확인"
+                      className="group relative flex h-8 w-8 items-center justify-center"
+                    >
+                      <span className="absolute h-5 w-5 border border-emerald-300/50" />
+                      <span className="h-2.5 w-2.5 bg-emerald-400 transition group-hover:bg-cyan-300" />
+                    </button>
+                  )}
                 </div>
               </Panel>
             </aside>

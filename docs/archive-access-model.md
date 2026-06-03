@@ -95,3 +95,15 @@ NTRANET은 정부기관의 공식 보안등급을 모방해 명명하지 않는�
 - 모든 주요 화면은 `/api/activity` heartbeat를 통해 `session_activity`에
   마지막 활동 시각, 현재 페이지, IP, 위치 헤더를 갱신한다.
   대표 콘솔은 이를 active/idle/offline으로 표시한다.
+
+## 숨겨진 아카이브 진입 요소
+
+- 인트라넷 홈의 정상 UI 요소 중 하나가 KST 날짜 기준으로 아카이브 게이트
+  진입점이 된다. 현재 후보는 `공지 동기화 상태값`, `자료실 폴더 수`,
+  `시스템 점검 표시점`이다.
+- 회전값은 `NTRANET_ARCHIVE_ENTRY_SEED`가 있으면 이를 기준으로, 없으면
+  세션 secret/root email fallback을 사용해 HMAC으로 산출한다.
+- 대표 계정은 `/admin/system` 또는 `/api/archive/entry-target`에서 현재
+  target id, 클릭 횟수, 다음 회전 시각을 확인할 수 있다.
+- 일반 사용자는 현재 target 정보를 볼 수 없고, 활성 target을 지정 횟수만큼
+  누른 뒤 별도 암호 `혁신하고싶다`를 통과해야 `/archive`로 이동한다.
