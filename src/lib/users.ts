@@ -69,7 +69,11 @@ function parseUsers() {
 }
 
 export async function authenticateUser(email: string, password: string) {
-  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedInput = email.trim().toLowerCase();
+  const normalizedEmail =
+    normalizedInput === "admin"
+      ? (process.env.NTRANET_ROOT_ADMIN_EMAIL ?? normalizedInput).trim().toLowerCase()
+      : normalizedInput;
   const demo = demoUsersEnabled()
     ? demoUsers.find((item) => item.email === normalizedEmail)
     : null;

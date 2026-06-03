@@ -6,6 +6,10 @@ import { useRouter } from "next/navigation";
 
 const archivePassphrase = "혁신하고싶다";
 
+function normalizePassphrase(value: string) {
+  return value.normalize("NFKC").replace(/\s+/g, "");
+}
+
 export function EasterEggTrigger() {
   const router = useRouter();
   const [clicks, setClicks] = useState(0);
@@ -25,7 +29,7 @@ export function EasterEggTrigger() {
       document.body.classList.remove("ntranet-glitching");
       setIsOpening(false);
       setGateOpen(true);
-    }, 1450);
+    }, 2600);
 
     return () => {
       window.clearTimeout(gateTimer);
@@ -43,12 +47,14 @@ export function EasterEggTrigger() {
   function submitGate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (passphrase.trim() !== archivePassphrase) {
+    if (normalizePassphrase(passphrase) !== normalizePassphrase(archivePassphrase)) {
       setError("암호가 일치하지 않습니다.");
       return;
     }
 
     setError("");
+    document.cookie = "ntranet_archive_gate=accepted; path=/; max-age=600; samesite=strict";
+    window.sessionStorage.setItem("ntranet_archive_gate", "accepted");
     router.push("/archive");
   }
 

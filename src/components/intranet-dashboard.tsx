@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  ExternalLink,
   FileText,
   FolderOpen,
   Globe2,
@@ -52,7 +53,7 @@ type ViewId =
   | "planner"
   | "calendar"
   | "assignments"
-  | "learning"
+  | "projects"
   | "resources"
   | "masterclass"
   | "contests"
@@ -76,11 +77,14 @@ type Contest = {
   title: string;
   organizer: string;
   source: string;
+  url: string;
+  posterUrl?: string;
   deadline: string;
   category: string;
   audience: string;
   tags: string[];
   summary: string;
+  verifiedBy: string;
 };
 
 type ResourceFolder = {
@@ -113,12 +117,24 @@ type CourseCatalogItem = {
   description: string;
 };
 
+type MasterclassItem = {
+  id: string;
+  title: string;
+  speaker: string;
+  role: string;
+  date: string;
+  location: string;
+  posterUrl: string;
+  summary: string;
+  links: { label: string; url: string }[];
+};
+
 const navBase = [
   { id: "home", label: "홈", icon: LayoutDashboard },
   { id: "planner", label: "플래너", icon: CalendarDays },
   { id: "calendar", label: "달력", icon: CalendarDays },
   { id: "assignments", label: "과제", icon: ClipboardList },
-  { id: "learning", label: "학습과제", icon: BookOpen },
+  { id: "projects", label: "프로젝트", icon: BookOpen },
   { id: "resources", label: "자료실", icon: FileText },
   { id: "masterclass", label: "Masterclass", icon: Award },
   { id: "contests", label: "대회·공모전", icon: Trophy },
@@ -415,25 +431,6 @@ function courseById(id: string) {
   return course;
 }
 
-function courseBySubject(subject: string) {
-  return courseCatalog.find((item) => item.subject === subject);
-}
-
-function withCourseShortLabel(course: Pick<CourseCatalogItem, "shortLabel">, title: string) {
-  if (!course.shortLabel) {
-    return title;
-  }
-
-  const parenthesized = `(${course.shortLabel})`;
-  const bracketed = `[${course.shortLabel}]`;
-
-  if (title.includes(parenthesized) || title.includes(bracketed)) {
-    return title;
-  }
-
-  return `${parenthesized} ${title}`;
-}
-
 function makeCourseAssignment(
   courseId: string,
   title: string,
@@ -448,7 +445,7 @@ function makeCourseAssignment(
     type: extra.type ?? "과제",
     subject: course.subject,
     teacher: course.teacher,
-    title: withCourseShortLabel(course, title),
+    title,
     date: extra.date ?? "2026-06-03",
     due: extra.due ?? due,
     summary,
@@ -487,47 +484,102 @@ const boardItems: BoardItem[] = [
 ];
 
 const calendarEvents: CalendarEvent[] = [
-  { id: "e1", title: "(영어2) Reading response 마감", date: "2026-06-10", time: "23:59", category: "마감", owner: "자넷" },
+  { id: "e1", title: "영어 2 Reading response 마감", date: "2026-06-10", time: "23:59", category: "마감", owner: "자넷" },
   { id: "e2", title: "공통 영어 퀴즈 준비 마감", date: "2026-06-08", time: "23:59", category: "마감", owner: "임소연" },
   { id: "e3", title: "주간 타운홀", date: "2026-06-05", time: "16:30", category: "내부행사", owner: "운영팀" },
-  { id: "e4", title: "(스업포1) 포트폴리오 리뷰", date: "2026-06-14", time: "15:00", category: "수업", owner: "이성우" },
+  { id: "e4", title: "스타트업 포트폴리오 1 포트폴리오 리뷰", date: "2026-06-14", time: "15:00", category: "수업", owner: "이성우" },
   { id: "e5", title: "CEO/Masterclass", date: "2026-06-18", time: "14:00", category: "Masterclass", owner: "CEO/Masterclass" },
   { id: "e6", title: "현장체험학습", date: "2026-06-19", time: "15:00", category: "외부행사", owner: "현장체험학습" },
 ];
 
 const contests: Contest[] = [
   {
-    id: "startup-league",
-    title: "청소년 스타트업 아이디어 챌린지",
-    organizer: "NCS 자동 추천",
-    source: "Wethus",
-    deadline: "2026-06-21",
+    id: "busan-startup-idea",
+    title: "제12회 부산 창업 아이디어 경진대회 참가자 모집",
+    organizer: "부산광역시 / 부산기술창업투자원",
+    source: "Contest Korea",
+    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=031410001&Txt_gbn=1&str_no=202605130071",
+    posterUrl: "https://www.contestkorea.com/admincenter/files/meet/202605131650450022116.png",
+    deadline: "2026-06-07",
     category: "창업",
-    audience: "중고등학생 / 예비창업팀",
-    tags: ["스타트업", "팀빌딩", "프로토타입"],
-    summary: "학생 창업팀이 아이디어 검증과 초기 MVP를 제출하는 형태에 적합합니다.",
+    audience: "전국 17~39세 고등학생 및 대학(원)생, 2~6명 팀",
+    tags: ["창업아이디어", "고등학생", "팀참가", "멘토링"],
+    summary: "기술 기반 창업 아이디어를 팀 단위로 고도화하는 경진대회입니다. NCS 프로젝트 팀이 사업계획서와 MVP 검증을 연결하기 좋습니다.",
+    verifiedBy: "Contest Korea 상세 공고 참가대상: 고등학생, 대학생, 대학원생",
   },
   {
-    id: "ai-olympiad",
-    title: "AI·SW 융합 올림피아드 후보",
-    organizer: "NCS 자동 추천",
+    id: "incheon-publicdata-ai",
+    title: "2026년 인천광역시 공공데이터·AI 활용 창업경진대회",
+    organizer: "인천광역시 외 / 인천광역시",
     source: "Contest Korea",
-    deadline: "2026-07-05",
-    category: "AI/SW",
-    audience: "학생 / 팀 참가",
-    tags: ["AI", "SW", "알고리즘"],
-    summary: "AI, 데이터, 알고리즘 계열 학생에게 맞는 대회 후보입니다.",
+    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=031410001&Txt_gbn=1&str_no=202604230046",
+    posterUrl: "https://www.contestkorea.com/admincenter/files/meet/202604231309117736320.png",
+    deadline: "2026-06-12",
+    category: "공공데이터·AI",
+    audience: "대한민국 국민 누구나, 개인 또는 팀",
+    tags: ["공공데이터", "AI", "창업경진대회", "중고등학생 가능"],
+    summary: "공공데이터와 AI를 활용한 아이디어 기획 또는 제품·서비스 개발 부문으로 참가할 수 있습니다.",
+    verifiedBy: "Contest Korea 참가자격: 대한민국 국민 누구나",
   },
   {
-    id: "deeptech-plan",
-    title: "기술창업 사업계획서 공모전",
-    organizer: "NCS 자동 추천",
+    id: "ai-creative-2026",
+    title: "2026 전국민 인공지능(AI) 창작 경진대회",
+    organizer: "국립광주과학관",
     source: "Contest Korea",
+    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=030310001&int_gbn=1&str_no=202603230018",
+    posterUrl: "https://www.contestkorea.com/admincenter/files/meet/202604030918009696078.png",
     deadline: "2026-06-30",
-    category: "기술",
-    audience: "청소년 / 대학생 / 일반",
-    tags: ["Deep-Tech", "기획서", "시장검증"],
-    summary: "프로젝트 수업 결과물을 포트폴리오로 확장하기 좋은 공모전입니다.",
+    category: "AI 창작",
+    audience: "11세 이상 대한민국 국민 누구나, 음악분야 중고등부 14~19세",
+    tags: ["AI", "창작", "중고등부", "포트폴리오"],
+    summary: "인공지능 창작도구로 미술 또는 음악 작품을 제출하는 공모전입니다. 기술과 표현을 함께 보여줄 수 있어 AI·콘텐츠 프로젝트 학생에게 적합합니다.",
+    verifiedBy: "Contest Korea 상세 공고 참가자격 및 분야별 참가대상",
+  },
+  {
+    id: "ai-xr-service-2026",
+    title: "2026년 AI가상융합 서비스 개발자 경진대회",
+    organizer: "과학기술정보통신부 / 정보통신산업진흥원, 한국전파진흥협회",
+    source: "Contest Korea",
+    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=031410001&Txt_gbn=1&str_no=202605130067",
+    posterUrl: "https://www.contestkorea.com/admincenter/files/meet/202605141024468582459.png",
+    deadline: "2026-06-26",
+    category: "AI·XR",
+    audience: "AI·가상융합 서비스 개발에 관심 있는 누구나, 19세 미만 학생 부문 포함",
+    tags: ["AI", "XR", "서비스개발", "학생가능"],
+    summary: "AI와 가상융합(XR)을 결합한 서비스·콘텐츠 개발 경험을 쌓는 경진대회입니다. 개발 장비와 교육 지원 혜택이 있어 기술 프로젝트 팀에 맞습니다.",
+    verifiedBy: "Contest Korea 상세 공고 참가대상 및 AI 3줄 요약",
+  },
+  {
+    id: "koai-2026",
+    title: "한국인공지능올림피아드(KOAI) 2026",
+    organizer: "한국정보기술진흥원",
+    source: "Contest Korea",
+    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=030310001&int_gbn=1&str_no=202605020002",
+    posterUrl: "https://www.contestkorea.com/admincenter/files/meet/202605021330204734116.png",
+    deadline: "2026-06-07",
+    category: "AI/SW",
+    audience: "중학생, 고등학생",
+    tags: ["AI", "올림피아드", "중학생", "고등학생"],
+    summary: "AI/SW 관심 학생에게 직접 맞는 기술 역량 대회입니다. 창업형 대회와 별도로 포트폴리오에 넣기 좋은 역량 검증형 대회로 표시했습니다.",
+    verifiedBy: "Contest Korea 목록 및 상세 공고 참가대상",
+  },
+];
+
+const masterclassItems: MasterclassItem[] = [
+  {
+    id: "song-yuri-intel",
+    title: "Agentic AI 시대의 인텔 AI 비전과 미래 사업주도하는 기업가 되기",
+    speaker: "송유리",
+    role: "인텔 코리아 부사장",
+    date: "2026-06-04",
+    location: "넥스트챌린지스쿨 캠퍼스, 이화여대길 59 2층",
+    posterUrl: "/masterclass/song-yuri-masterclass.svg",
+    summary:
+      "사용자 제공 포스터의 일정과 주제를 기준으로 등록했습니다. 송유리 부사장의 인텔 코리아 직책은 넥스트챌린지 관련 보도에서 교차 확인했습니다.",
+    links: [
+      { label: "NCS 공식 Master Class 섹션", url: "https://www.ncschool.ai/" },
+      { label: "송유리 부사장 관련 보도", url: "https://dbr.donga.com/kfocus/view/article_no/764" },
+    ],
   },
 ];
 
@@ -648,6 +700,7 @@ export function IntranetDashboard({
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedSubject, setSelectedSubject] = useState(subjectsFromSchedule()[0]?.subject ?? "혁신가 스토리");
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
   const [plannerMode, setPlannerMode] = useState<"class" | "weekly" | "monthly">("class");
   const [calendarCursor, setCalendarCursor] = useState(() => new Date(2026, 5, 3));
   const [profile, setProfile] = useState({
@@ -691,11 +744,24 @@ export function IntranetDashboard({
     )
     .slice(0, 6);
   const selectedSubjectItems = allBoardItems.filter((item) => item.subject === selectedSubject);
+  const selectedAssignment =
+    allBoardItems.find((item) => item.id === selectedAssignmentId) ??
+    selectedSubjectItems[0] ??
+    allBoardItems[0];
+
+  function openAssignment(item: BoardItem) {
+    setSelectedSubject(item.subject);
+    setSelectedAssignmentId(item.id);
+    openView("assignments");
+  }
 
   function openView(view: ViewId) {
     if (view === "manage" && !teacher) {
       setActiveView("home");
       return;
+    }
+    if (view !== "assignments") {
+      setSelectedAssignmentId(null);
     }
     setActiveView(view);
   }
@@ -705,15 +771,8 @@ export function IntranetDashboard({
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const title = String(form.get("title") ?? "").trim();
-    const subject = String(form.get("subject") ?? "학사관리");
-    const type = String(form.get("type") ?? "공지") as BoardItem["type"];
-    const course = courseBySubject(subject);
 
     if (!title) return;
-
-    if (type === "과제" && course) {
-      form.set("title", withCourseShortLabel(course, title));
-    }
 
     setTeacherSavePending(true);
     setTeacherSaveMessage(null);
@@ -805,7 +864,7 @@ export function IntranetDashboard({
           <BrandMark dark />
           <div className="brand-gradient mt-5 h-1.5 w-24" />
           <p className="mt-5 text-sm leading-6 text-white/70">
-            공지, 과제, 일정, 자료 제출을 한 화면에서 확인하는 공식 학교 워크스페이스입니다.
+            공지, 과제, 일정, 자료를 한 화면에서 확인하는 공식 학교 워크스페이스입니다.
           </p>
         </div>
         <nav aria-label="데스크톱 인트라넷 메뉴" className="p-4">
@@ -983,7 +1042,7 @@ export function IntranetDashboard({
                 <div className="max-h-full min-h-0 overflow-auto p-4 thin-scrollbar">
                   <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {filteredBoard.map((item) => (
-                      <BoardCard key={item.id} item={item} compact />
+                      <BoardCard key={item.id} item={item} compact onOpen={openAssignment} />
                     ))}
                   </div>
                 </div>
@@ -998,8 +1057,7 @@ export function IntranetDashboard({
                       key={item.id}
                       type="button"
                       onClick={() => {
-                        setSelectedSubject(item.subject);
-                        openView("assignments");
+                        openAssignment(item);
                       }}
                       className="w-full border border-zinc-200 p-3 text-left hover:border-zinc-950"
                     >
@@ -1080,41 +1138,39 @@ export function IntranetDashboard({
                     <div className={`mt-1 text-xs ${selectedSubject === folder.subject ? "text-white/65" : "text-zinc-500"}`}>
                       {folder.teacher} · {folder.room}
                     </div>
-                    {folder.shortLabel ? (
-                      <div className={`mt-2 text-[11px] font-black ${selectedSubject === folder.subject ? "text-cyan-200" : "text-zinc-400"}`}>
-                        작성 표기 ({folder.shortLabel})
-                      </div>
-                    ) : null}
                   </button>
                 ))}
               </div>
             </aside>
             <div className="min-w-0">
-              <ViewHeader title={selectedSubject} description="구글 클래스룸처럼 과목별 게시물과 차시 과제를 확인합니다." />
-              <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {(selectedSubjectItems.length ? selectedSubjectItems : allBoardItems.slice(0, 3)).map((item) => (
-                  <BoardCard key={item.id} item={item} />
-                ))}
-              </div>
+              <AssignmentClassroom
+                item={selectedAssignment}
+                items={selectedSubjectItems.length ? selectedSubjectItems : allBoardItems.slice(0, 6)}
+                onOpen={openAssignment}
+              />
             </div>
           </section>
         ) : null}
 
-        {activeView === "learning" ? (
+        {activeView === "projects" ? (
           <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
-            <ViewHeader title="학습과제" description="과목별 수업 카드에서 차시, 첨부자료, 제출 상태를 관리합니다." />
+            <ViewHeader title="프로젝트" description="수업 과제를 실제 프로젝트 산출물과 포트폴리오 흐름으로 묶어 봅니다." />
             <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {subjectFolders.slice(0, 6).map((folder) => (
-                <article key={folder.id} className="border border-zinc-200 bg-white p-5">
-                  <div className="text-xs font-black text-zinc-500">수업 스트림</div>
-                  <h3 className="mt-2 text-xl font-black">{folder.subject}</h3>
-                  <p className="mt-2 text-sm leading-6 text-zinc-500">{folder.description}</p>
-                  <div className="mt-4 border-t border-zinc-100 pt-4 text-sm font-bold">
-                    {folder.teacher} · {folder.room}
-                  </div>
-                  {folder.shortLabel ? (
-                    <div className="mt-2 text-xs font-black text-zinc-400">작성 표기 ({folder.shortLabel})</div>
-                  ) : null}
+              {[
+                ["스타트업 빌드업", "고객 문제, MVP, 비즈니스모델 검증 과제를 한 보드로 정리합니다.", "startup"],
+                ["AI·데이터 실험", "AI 기술산업생태계, AI윤리, 데이터 활용 과제를 프로젝트 로그로 묶습니다.", "tech"],
+                ["글로벌 벤처 리서치", "영어, 글로벌벤처, 해외진출방법 수업의 조사와 발표 자료를 연결합니다.", "global"],
+                ["Masterclass 질문 저장소", "초청 연사 사전 질문과 후기, 기사 링크를 축적합니다.", "master"],
+                ["현장체험학습 포트폴리오", "방문 전 조사와 현장 기록, 회고를 하나의 산출물로 정리합니다.", "external"],
+                ["개인 성장 기록", "Go Getter, 독서토론, 생각의그릇 기록을 개인 포트폴리오로 모읍니다.", "common"],
+              ].map(([title, description, category]) => (
+                <article key={title} className="border border-zinc-200 bg-white p-5">
+                  <div className={`h-2 w-14 ${cellTone[category as keyof typeof cellTone]}`} />
+                  <h3 className="mt-4 text-xl font-black">{title}</h3>
+                  <p className="mt-3 text-sm leading-6 text-zinc-600">{description}</p>
+                  <button className="mt-5 h-10 border border-zinc-300 px-4 text-xs font-black transition hover:border-zinc-950">
+                    프로젝트 보드 열기
+                  </button>
                 </article>
               ))}
             </div>
@@ -1124,45 +1180,82 @@ export function IntranetDashboard({
         {activeView === "resources" ? (
           <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
             <ViewHeader title="자료실" description="모든 형식의 파일을 과목별 담당 선생님 폴더에 정리합니다." />
-            <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {allResourceFolders.map((folder) => (
-                <article key={folder.id} className="border border-zinc-200 bg-white p-5">
-                  <div className="flex items-start justify-between gap-4">
-                    <FolderOpen size={24} />
-                    <span className="bg-zinc-950 px-2 py-1 text-xs font-black text-white">{folder.count}개</span>
-                  </div>
-                  <h3 className="mt-4 text-xl font-black">{folder.subject}</h3>
-                  <p className="mt-2 text-sm text-zinc-500">{folder.teacher} · {folder.room}</p>
-                  {folder.shortLabel ? (
-                    <p className="mt-2 text-xs font-black text-zinc-400">작성 표기 ({folder.shortLabel})</p>
-                  ) : null}
-                  <p className="mt-4 text-sm leading-6 text-zinc-600">{folder.description}</p>
-                  <div className="mt-4 grid grid-cols-2 gap-2">
-                    <button className="h-10 border border-zinc-300 text-xs font-black">보기</button>
-                    <button className="h-10 bg-zinc-950 text-xs font-black text-white">업로드</button>
-                  </div>
-                </article>
-              ))}
+            <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
+              <div className="grid max-h-[calc(100dvh-210px)] gap-3 overflow-auto thin-scrollbar">
+                {allResourceFolders.map((folder) => (
+                  <button
+                    key={folder.id}
+                    type="button"
+                    onClick={() => setSelectedSubject(folder.subject)}
+                    className={`border p-4 text-left transition ${
+                      selectedSubject === folder.subject ? "border-zinc-950 bg-zinc-950 text-white" : "border-zinc-200 bg-white hover:border-zinc-950"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <FolderOpen size={22} />
+                      <span className={`px-2 py-1 text-xs font-black ${selectedSubject === folder.subject ? "bg-white text-zinc-950" : "bg-zinc-950 text-white"}`}>{folder.count}개</span>
+                    </div>
+                    <h3 className="mt-3 text-lg font-black">{folder.subject}</h3>
+                    <p className={`mt-1 text-xs ${selectedSubject === folder.subject ? "text-white/65" : "text-zinc-500"}`}>{folder.teacher} · {folder.room}</p>
+                  </button>
+                ))}
+              </div>
+              <ResourceFolderWorkspace
+                folder={allResourceFolders.find((folder) => folder.subject === selectedSubject) ?? allResourceFolders[0]}
+                boardItems={allBoardItems.filter((item) => item.subject === selectedSubject)}
+                resources={teacherResources.filter((item) => item.subject === selectedSubject)}
+              />
             </div>
           </section>
         ) : null}
 
         {activeView === "masterclass" ? (
           <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
-            <ViewHeader title="Masterclass" description="초청 연사 카드뉴스와 세션 정보를 등록할 공간입니다." />
-            <div className="mt-5 grid gap-4 md:grid-cols-3">
-              {["Founder Talk", "Deep Tech Session", "Global Venture"].map((title) => (
-                <article key={title} className="overflow-hidden border border-zinc-200 bg-white">
-                  <div className="grid-field-dark flex aspect-[4/5] items-center justify-center p-6 text-center text-white">
-                    <div>
-                      <div className="brand-gradient mx-auto mb-5 h-1.5 w-16" />
-                      <div className="text-xs font-black text-cyan-200">카드뉴스 슬롯</div>
-                      <h3 className="mt-4 text-3xl font-black">{title}</h3>
-                    </div>
+            <ViewHeader title="Masterclass" description="NCS 공식 Master Class 흐름에 맞춰 강연자 포스터, 일정, 검증 링크를 함께 정리합니다." />
+            <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)]">
+              {masterclassItems.map((session) => (
+                <article key={session.id} className="contents">
+                  <div className="overflow-hidden border border-zinc-200 bg-white">
+                    <div
+                      role="img"
+                      aria-label={`${session.speaker} Masterclass 포스터`}
+                      className="aspect-[3/4] w-full bg-cover bg-center"
+                      style={{ backgroundImage: `url(${session.posterUrl})` }}
+                    />
                   </div>
-                  <div className="p-5">
-                    <div className="text-xl font-black">초청 연사 미정</div>
-                    <p className="mt-3 text-sm leading-6 text-zinc-600">이미지 파일이 준비되면 같은 슬롯에 배치합니다.</p>
+                  <div className="border border-zinc-200 bg-white p-5 md:p-7">
+                    <div className="brand-gradient mb-5 h-1.5 w-20" />
+                    <div className="text-xs font-black uppercase tracking-[0.18em] text-zinc-500">공개강좌 · Masterclass</div>
+                    <h2 className="mt-3 text-3xl font-black leading-tight">{session.title}</h2>
+                    <div className="mt-5 grid gap-3 text-sm md:grid-cols-2">
+                      <div className="border border-zinc-200 bg-zinc-50 p-3">
+                        <div className="text-xs font-black text-zinc-500">강연자</div>
+                        <div className="mt-1 font-black">{session.speaker} · {session.role}</div>
+                      </div>
+                      <div className="border border-zinc-200 bg-zinc-50 p-3">
+                        <div className="text-xs font-black text-zinc-500">일시</div>
+                        <div className="mt-1 font-black">{formatDate(session.date)} 오후 3시</div>
+                      </div>
+                      <div className="border border-zinc-200 bg-zinc-50 p-3 md:col-span-2">
+                        <div className="text-xs font-black text-zinc-500">장소</div>
+                        <div className="mt-1 font-black">{session.location}</div>
+                      </div>
+                    </div>
+                    <p className="mt-5 text-sm leading-7 text-zinc-600">{session.summary}</p>
+                    <div className="mt-5 flex flex-wrap gap-2">
+                      {session.links.map((link) => (
+                        <a
+                          key={link.url}
+                          href={link.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex h-10 items-center gap-2 border border-zinc-300 px-3 text-xs font-black transition hover:border-zinc-950"
+                        >
+                          {link.label}
+                          <ExternalLink size={14} />
+                        </a>
+                      ))}
+                    </div>
                   </div>
                 </article>
               ))}
@@ -1176,19 +1269,45 @@ export function IntranetDashboard({
               <ViewHeader title="대회·공모전" description="창업, 스타트업, AI/SW, 올림피아드 중심으로 매일 갱신되는 추천 피드입니다." />
               <div className="mt-5 grid gap-4 md:grid-cols-2">
                 {contests.map((contest) => (
-                  <article key={contest.id} className="border border-zinc-200 bg-white p-5">
-                    <div className="flex items-center gap-2">
-                      <span className="bg-zinc-950 px-2.5 py-1 text-xs font-black text-white">{contest.category}</span>
-                      <span className="border border-zinc-200 px-2.5 py-1 text-xs font-black text-zinc-500">{contest.source}</span>
-                      <span className="ml-auto text-lg font-black text-rose-600">{dDay(contest.deadline)}</span>
-                    </div>
-                    <h3 className="mt-4 text-xl font-black">{contest.title}</h3>
-                    <p className="mt-2 text-sm font-bold text-zinc-500">{contest.organizer} · {formatDate(contest.deadline)} 마감</p>
-                    <p className="mt-4 text-sm leading-6 text-zinc-600">{contest.summary}</p>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {contest.tags.map((tag) => (
-                        <span key={tag} className="border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-bold">#{tag}</span>
-                      ))}
+                  <article key={contest.id} className="overflow-hidden border border-zinc-200 bg-white">
+                    {contest.posterUrl ? (
+                      <div
+                        role="img"
+                        aria-label={`${contest.title} 포스터`}
+                        className="aspect-[16/9] w-full bg-cover bg-center"
+                        style={{ backgroundImage: `url(${contest.posterUrl})` }}
+                      />
+                    ) : (
+                      <div className="grid-field-dark flex aspect-[16/9] items-center justify-center p-5 text-center text-white">
+                        <div>
+                          <div className="brand-gradient mx-auto mb-4 h-1.5 w-16" />
+                          <div className="text-xs font-black text-cyan-200">Contest Korea</div>
+                          <div className="mt-2 text-2xl font-black">{contest.category}</div>
+                        </div>
+                      </div>
+                    )}
+                    <div className="p-5">
+                      <div className="flex items-center gap-2">
+                        <span className="bg-zinc-950 px-2.5 py-1 text-xs font-black text-white">{contest.category}</span>
+                        <span className="border border-zinc-200 px-2.5 py-1 text-xs font-black text-zinc-500">{contest.source}</span>
+                        <span className="ml-auto text-lg font-black text-rose-600">{dDay(contest.deadline)}</span>
+                      </div>
+                      <h3 className="mt-4 text-xl font-black">{contest.title}</h3>
+                      <p className="mt-2 text-sm font-bold text-zinc-500">{contest.organizer} · {formatDate(contest.deadline)} 마감</p>
+                      <div className="mt-4 border border-blue-100 bg-blue-50 p-3 text-sm font-bold leading-6 text-blue-900">
+                        대상: {contest.audience}
+                      </div>
+                      <p className="mt-4 text-sm leading-6 text-zinc-600">{contest.summary}</p>
+                      <p className="mt-3 text-xs leading-5 text-zinc-500">검증: {contest.verifiedBy}</p>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {contest.tags.map((tag) => (
+                          <span key={tag} className="border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-bold">#{tag}</span>
+                        ))}
+                      </div>
+                      <a href={contest.url} target="_blank" rel="noreferrer" className="mt-5 inline-flex h-10 items-center gap-2 border border-zinc-300 px-3 text-xs font-black transition hover:border-zinc-950">
+                        공고 확인
+                        <ExternalLink size={14} />
+                      </a>
                     </div>
                   </article>
                 ))}
@@ -1196,8 +1315,8 @@ export function IntranetDashboard({
             </div>
             <Panel title="자동화 설정">
               <div className="space-y-3 text-sm leading-6 text-zinc-600">
-                <p>매일 07:00 기준으로 /api/contests/refresh가 Wethus, Contest Korea 구조의 기회 데이터를 수집합니다.</p>
-                <p>필터 기준: 학생 또는 전체 대상, 창업, 스타트업, AI/SW, 올림피아드, 팀 참가 가능성.</p>
+                <p>매일 07:00 기준으로 /api/contests/refresh가 Contest Korea 중심의 기회 데이터를 정규화합니다.</p>
+                <p>외부 참고 사이트는 수집 대상에서 제외했고, 필터 기준은 중·고등학생 가능 여부, 창업, 스타트업, AI/SW, 올림피아드입니다.</p>
                 <div className="border border-emerald-200 bg-emerald-50 p-3 font-bold text-emerald-800">Vercel Cron 자동 추천 활성화</div>
               </div>
             </Panel>
@@ -1373,7 +1492,7 @@ export function IntranetDashboard({
                   <div>
                     <div className="brand-gradient mb-3 h-1.5 w-14" />
                     <h3 className="text-2xl font-black">공지·과제 작성</h3>
-                    <p className="mt-2 text-sm text-zinc-500">과목을 고르면 과제 제목에 하이클래스용 줄임표현을 자동으로 붙입니다.</p>
+                    <p className="mt-2 text-sm text-zinc-500">과목을 고르면 담당 선생님과 자료실 폴더가 자동으로 연결됩니다.</p>
                   </div>
                   <button
                     disabled={teacherSavePending}
@@ -1397,7 +1516,7 @@ export function IntranetDashboard({
                     <select name="subject" className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950">
                       {subjectFolders.map((folder) => (
                         <option key={folder.id} value={folder.subject}>
-                          {folder.shortLabel ? `(${folder.shortLabel}) ` : ""}{folder.subject} · {folder.teacher}
+                          {folder.subject} · {folder.teacher}
                         </option>
                       ))}
                     </select>
@@ -1449,9 +1568,9 @@ export function IntranetDashboard({
                   <h3 className="text-xl font-black">자료 업로드</h3>
                   <p className="mt-2 text-sm text-zinc-500">PDF, 이미지, 문서, 압축파일 등 모든 자료를 과목 폴더에 연결합니다.</p>
                   <select name="resourceSubject" className="mt-4 h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950">
-                    {subjectFolders.map((folder) => (
-                      <option key={folder.id} value={folder.subject}>
-                        {folder.shortLabel ? `(${folder.shortLabel}) ` : ""}{folder.subject} · {folder.teacher}
+                      {subjectFolders.map((folder) => (
+                        <option key={folder.id} value={folder.subject}>
+                        {folder.subject} · {folder.teacher}
                       </option>
                     ))}
                   </select>
@@ -1553,7 +1672,15 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function BoardCard({ item, compact = false }: { item: BoardItem; compact?: boolean }) {
+function BoardCard({
+  item,
+  compact = false,
+  onOpen,
+}: {
+  item: BoardItem;
+  compact?: boolean;
+  onOpen?: (item: BoardItem) => void;
+}) {
   return (
     <article className="border border-zinc-200 bg-white p-4 transition hover:border-zinc-950">
       <div className="flex items-center gap-2">
@@ -1561,7 +1688,13 @@ function BoardCard({ item, compact = false }: { item: BoardItem; compact?: boole
         {item.required ? <span className="bg-rose-50 px-2 py-1 text-[11px] font-black text-rose-700">필독</span> : null}
         {item.submitted ? <CheckCircle2 size={16} className="ml-auto text-emerald-600" /> : null}
       </div>
-      <h3 className="mt-3 line-clamp-2 text-lg font-black">{item.title}</h3>
+      <button
+        type="button"
+        onClick={() => onOpen?.(item)}
+        className="mt-3 block w-full text-left text-lg font-black leading-snug hover:underline"
+      >
+        <span className="line-clamp-2">{item.title}</span>
+      </button>
       <div className="mt-2 text-xs font-bold text-zinc-500">{item.teacher} · {item.subject}</div>
       <p className={`mt-3 text-sm leading-6 text-zinc-600 ${compact ? "line-clamp-2" : ""}`}>{item.summary}</p>
       <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-zinc-500">
@@ -1573,10 +1706,276 @@ function BoardCard({ item, compact = false }: { item: BoardItem; compact?: boole
   );
 }
 
-function ExcelSchedule() {
+function AssignmentClassroom({
+  item,
+  items,
+  onOpen,
+}: {
+  item: BoardItem;
+  items: BoardItem[];
+  onOpen: (item: BoardItem) => void;
+}) {
   return (
-    <div className="min-w-[900px] text-[12px]">
-      <div className="grid grid-cols-[52px_104px_repeat(5,minmax(124px,1fr))] border-l border-t border-zinc-300">
+    <div className="space-y-5">
+      <section className="overflow-hidden border border-zinc-200 bg-white">
+        <div className="grid-field-dark min-h-56 p-6 text-white md:p-8">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="brand-gradient mb-5 h-1.5 w-20" />
+              <h1 className="max-w-4xl text-3xl font-black leading-tight md:text-5xl">
+                {item.subject}
+              </h1>
+              <p className="mt-3 text-lg font-bold text-white/80">{item.teacher}</p>
+            </div>
+            <div className="hidden border border-white/18 bg-white/10 px-4 py-3 text-right text-xs font-black text-white/70 md:block">
+              클래스룸형 과제
+            </div>
+          </div>
+        </div>
+        <div className="flex gap-7 border-b border-zinc-200 px-5 text-sm font-black">
+          {["게시판", "수업 과제", "사용자"].map((tab) => (
+            <button
+              key={tab}
+              className={`h-14 border-b-4 ${tab === "게시판" ? "border-blue-600 text-blue-700" : "border-transparent text-zinc-500"}`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <aside className="space-y-4">
+          <div className="border border-zinc-200 bg-white p-4">
+            <h2 className="text-base font-black">곧 마감되는 과제</h2>
+            <p className="mt-3 text-sm leading-6 text-zinc-600">
+              {item.due ? `${formatDate(item.due)}까지 제출` : "마감일이 지정되지 않았습니다."}
+            </p>
+            <button className="mt-4 h-10 w-full border border-zinc-300 text-xs font-black text-blue-700">
+              제출 상태 보기
+            </button>
+          </div>
+          <div className="border border-zinc-200 bg-white p-4">
+            <h2 className="text-base font-black">과목 자료</h2>
+            <div className="mt-3 space-y-2 text-sm text-zinc-600">
+              {items.slice(0, 3).map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  onClick={() => onOpen(entry)}
+                  className="block w-full truncate border border-zinc-100 bg-zinc-50 px-3 py-2 text-left hover:border-zinc-300"
+                >
+                  {entry.title}
+                </button>
+              ))}
+            </div>
+          </div>
+        </aside>
+
+        <div className="space-y-4">
+          <article className="border border-zinc-200 bg-white p-5">
+            <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+              <div>
+                <div className="text-xs font-black text-blue-700">{item.type}</div>
+                <h2 className="mt-2 text-2xl font-black">{item.title}</h2>
+                <p className="mt-2 text-sm font-bold text-zinc-500">
+                  {item.teacher} · {formatDate(item.date)}
+                </p>
+              </div>
+              {item.due ? (
+                <div className="shrink-0 border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-black text-rose-700">
+                  마감 {formatDate(item.due)}
+                </div>
+              ) : null}
+            </div>
+            <p className="mt-5 text-sm leading-7 text-zinc-700">{item.summary}</p>
+            {item.attachment ? (
+              <div className="mt-5 border border-zinc-200 bg-zinc-50 p-3 text-sm font-bold text-zinc-600">
+                첨부자료 · {item.attachment}
+              </div>
+            ) : null}
+            <div className="mt-6 grid gap-3 md:grid-cols-3">
+              {["내 제출물", "댓글", "자료"].map((label) => (
+                <button key={label} className="h-11 border border-zinc-300 text-xs font-black hover:border-zinc-950">
+                  {label}
+                </button>
+              ))}
+            </div>
+          </article>
+
+          <div className="space-y-3">
+            {items.filter((entry) => entry.id !== item.id).map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => onOpen(entry)}
+                className="flex w-full items-start gap-4 rounded-none border border-zinc-200 bg-[#f1f5fb] p-4 text-left transition hover:border-blue-400"
+              >
+                <FileText size={20} className="mt-1 shrink-0 text-zinc-700" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-black">{entry.teacher}님이 새 과제 게시: {entry.title}</div>
+                  <div className="mt-1 text-xs text-zinc-500">{formatDate(entry.date)}</div>
+                </div>
+                <span className="text-xl font-black text-zinc-400">⋮</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function ResourceFolderWorkspace({
+  folder,
+  boardItems,
+  resources,
+}: {
+  folder?: ResourceFolder;
+  boardItems: BoardItem[];
+  resources: TeacherResourceUpload[];
+}) {
+  if (!folder) {
+    return null;
+  }
+
+  const files = [
+    ...resources.map((resource) => ({
+      id: resource.id,
+      title: resource.title,
+      meta: resource.fileName,
+      note: resource.note,
+    })),
+    ...boardItems
+      .filter((item) => item.attachment)
+      .map((item) => ({
+        id: item.id,
+        title: item.title,
+        meta: item.attachment ?? "첨부자료",
+        note: item.summary,
+      })),
+  ];
+
+  return (
+    <section className="border border-zinc-200 bg-white">
+      <div className="border-b border-zinc-100 p-5">
+        <div className="brand-gradient mb-4 h-1.5 w-16" />
+        <h2 className="text-2xl font-black">{folder.subject}</h2>
+        <p className="mt-2 text-sm text-zinc-500">{folder.teacher} · {folder.room}</p>
+        <p className="mt-4 text-sm leading-6 text-zinc-600">{folder.description}</p>
+      </div>
+      <div className="grid gap-4 p-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="space-y-3">
+          {(files.length ? files : [{ id: "empty", title: "등록된 자료가 없습니다", meta: "교사용 운영에서 업로드하면 여기에 표시됩니다.", note: "" }]).map((file) => (
+            <article key={file.id} className="flex items-start gap-4 border border-zinc-200 bg-zinc-50 p-4">
+              <FileText size={20} className="mt-1 shrink-0 text-zinc-700" />
+              <div className="min-w-0 flex-1">
+                <h3 className="truncate text-sm font-black">{file.title}</h3>
+                <p className="mt-1 truncate text-xs font-bold text-zinc-500">{file.meta}</p>
+                {file.note ? <p className="mt-2 line-clamp-2 text-xs leading-5 text-zinc-600">{file.note}</p> : null}
+              </div>
+              <button className="shrink-0 border border-zinc-300 px-3 py-2 text-xs font-black hover:border-zinc-950">
+                열기
+              </button>
+            </article>
+          ))}
+        </div>
+        <aside className="space-y-3">
+          <button className="h-11 w-full bg-zinc-950 text-sm font-black text-white">자료 업로드</button>
+          <button className="h-11 w-full border border-zinc-300 text-sm font-black">폴더 권한</button>
+          <div className="border border-zinc-200 bg-zinc-50 p-4 text-xs leading-5 text-zinc-500">
+            PDF, 이미지, 문서, 압축파일 메타데이터를 과목 폴더에 연결합니다. 실제 파일 저장은 Blob/R2 연결 후 URL 필드로 확장됩니다.
+          </div>
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+function ExcelSchedule() {
+  const [selectedCell, setSelectedCell] = useState("0-0");
+  const [mergedCells, setMergedCells] = useState<Set<string>>(new Set());
+  const [hiddenCells, setHiddenCells] = useState<Set<string>>(new Set());
+  const [cellStyles, setCellStyles] = useState<Record<string, { fill?: string; color?: string; size?: string }>>({});
+
+  function exec(command: string, value?: string) {
+    document.execCommand(command, false, value);
+  }
+
+  function setSelectedStyle(style: { fill?: string; color?: string; size?: string }) {
+    setCellStyles((current) => ({
+      ...current,
+      [selectedCell]: {
+        ...current[selectedCell],
+        ...style,
+      },
+    }));
+  }
+
+  function toggleMerge() {
+    const [row, col] = selectedCell.split("-").map(Number);
+
+    if (Number.isNaN(row) || Number.isNaN(col) || col >= classDays.length - 1) {
+      return;
+    }
+
+    const nextKey = `${row}-${col + 1}`;
+    setMergedCells((current) => {
+      const next = new Set(current);
+      if (next.has(selectedCell)) {
+        next.delete(selectedCell);
+      } else {
+        next.add(selectedCell);
+      }
+      return next;
+    });
+    setHiddenCells((current) => {
+      const next = new Set(current);
+      if (next.has(nextKey)) {
+        next.delete(nextKey);
+      } else {
+        next.add(nextKey);
+      }
+      return next;
+    });
+  }
+
+  return (
+    <div className="min-w-[1040px] text-[12px]">
+      <div className="sticky left-0 top-0 z-10 mb-3 flex flex-wrap items-center gap-2 border border-zinc-300 bg-white p-2">
+        <button type="button" onClick={() => exec("bold")} className="h-8 border border-zinc-300 px-3 font-black">B</button>
+        <button type="button" onClick={() => exec("justifyLeft")} className="h-8 border border-zinc-300 px-3 font-black">좌</button>
+        <button type="button" onClick={() => exec("justifyCenter")} className="h-8 border border-zinc-300 px-3 font-black">중</button>
+        <button type="button" onClick={() => exec("justifyRight")} className="h-8 border border-zinc-300 px-3 font-black">우</button>
+        <button type="button" onClick={toggleMerge} className="h-8 border border-zinc-300 px-3 font-black">병합</button>
+        <select onChange={(event) => setSelectedStyle({ size: event.target.value })} className="h-8 border border-zinc-300 px-2 text-xs font-bold">
+          <option value="12px">12px</option>
+          <option value="13px">13px</option>
+          <option value="14px">14px</option>
+          <option value="16px">16px</option>
+        </select>
+        {["#111827", "#1d4ed8", "#be123c", "#047857"].map((color) => (
+          <button
+            key={color}
+            type="button"
+            onClick={() => setSelectedStyle({ color })}
+            aria-label={`글자색 ${color}`}
+            className="h-8 w-8 border border-zinc-300"
+            style={{ backgroundColor: color }}
+          />
+        ))}
+        {["#ffffff", "#d9ead3", "#f4cccc", "#fff2cc", "#c9daf8", "#fce5cd"].map((fill) => (
+          <button
+            key={fill}
+            type="button"
+            onClick={() => setSelectedStyle({ fill })}
+            aria-label={`셀 색 ${fill}`}
+            className="h-8 w-8 border border-zinc-300"
+            style={{ backgroundColor: fill }}
+          />
+        ))}
+      </div>
+      <div className="grid grid-cols-[48px_98px_repeat(5,minmax(116px,1fr))] border-l border-t border-zinc-300">
         <div className="border-b border-r border-zinc-300 bg-zinc-100 p-2 text-center font-black">#</div>
         <div className="border-b border-r border-zinc-300 bg-zinc-100 p-2 text-center font-black">시간</div>
         {classDays.map((day) => (
@@ -1590,12 +1989,26 @@ function ExcelSchedule() {
           </div>,
           ...classDays.map((day, colIndex) => {
             const cell = classSchedule[rowIndex][colIndex];
+            const cellKey = `${rowIndex}-${colIndex}`;
+            const style = cellStyles[cellKey];
+            if (hiddenCells.has(cellKey)) {
+              return null;
+            }
             return (
               <div
                 key={`${day}-${row.label}`}
                 contentEditable
                 suppressContentEditableWarning
-                className={`min-h-[46px] border-b border-r border-zinc-300 p-1.5 text-center font-bold outline-none transition focus:bg-white focus:shadow-[inset_0_0_0_2px_#18181b] ${cellTone[cell.category ?? "common"]}`}
+                onFocus={() => setSelectedCell(cellKey)}
+                onClick={() => setSelectedCell(cellKey)}
+                style={{
+                  backgroundColor: style?.fill,
+                  color: style?.color,
+                  fontSize: style?.size,
+                }}
+                className={`min-h-[42px] border-b border-r border-zinc-300 p-1.5 text-center font-bold leading-tight outline-none transition focus:bg-white focus:shadow-[inset_0_0_0_2px_#18181b] ${
+                  style?.fill ? "" : cellTone[cell.category ?? "common"]
+                } ${mergedCells.has(cellKey) ? "col-span-2" : ""}`}
               >
                 <div>{cell.subject}</div>
                 {cell.teacher ? <div className="mt-1 text-[11px] font-semibold">{cell.teacher}</div> : null}

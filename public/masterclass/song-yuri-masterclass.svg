@@ -1,0 +1,48 @@
+<svg width="1080" height="1440" viewBox="0 0 1080 1440" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="g" x1="40" y1="180" x2="1030" y2="1280" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1d3526"/>
+      <stop offset="0.42" stop-color="#5e5a16"/>
+      <stop offset="1" stop-color="#111111"/>
+    </linearGradient>
+    <radialGradient id="r" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(760 520) rotate(121) scale(720 520)">
+      <stop stop-color="#ffe24d" stop-opacity="0.68"/>
+      <stop offset="1" stop-color="#ffe24d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1080" height="1440" fill="url(#g)"/>
+  <rect width="1080" height="1440" fill="url(#r)"/>
+  <g opacity="0.24">
+    <path d="M-20 840C220 570 540 510 1090 220" stroke="#FFE247" stroke-width="4" stroke-dasharray="2 14"/>
+    <path d="M-20 910C280 650 610 610 1090 360" stroke="#FFE247" stroke-width="3" stroke-dasharray="2 12"/>
+    <path d="M-20 980C300 740 720 710 1090 520" stroke="#FFE247" stroke-width="3" stroke-dasharray="2 12"/>
+  </g>
+  <text x="540" y="70" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" fill="white">www.ncschool.ai</text>
+  <rect x="760" y="34" width="205" height="76" rx="7" fill="#095C9D"/>
+  <text x="862" y="84" text-anchor="middle" font-family="Arial, sans-serif" font-size="32" font-weight="800" fill="#FFF13C">공개강좌</text>
+  <text x="54" y="155" font-family="Arial, sans-serif" font-size="42" font-weight="700" fill="white">AI와 인간이 공존하는 유일한 학교</text>
+  <text x="54" y="250" font-family="Arial Black, Arial, sans-serif" font-size="78" font-weight="900" fill="#39E890">NEXT CHALLENGE SCHOOL</text>
+  <text x="54" y="352" font-family="Arial Black, Arial, sans-serif" font-size="122" font-weight="900" fill="#F8DB27">MASTER CLASS</text>
+  <text x="710" y="470" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="white">넥스트챌린지스쿨 캠퍼스</text>
+  <text x="710" y="520" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="white">2026년 6월 4일 오후 3시</text>
+  <rect x="62" y="390" width="190" height="860" fill="white"/>
+  <circle cx="312" cy="778" r="220" fill="#202020"/>
+  <path d="M160 1244C195 965 226 820 306 731C372 658 482 669 538 750C609 854 591 1064 527 1244H160Z" fill="#2C2C2C"/>
+  <circle cx="328" cy="674" r="112" fill="#E7E7E7"/>
+  <path d="M214 655C237 552 361 500 460 575C428 590 364 608 312 607C263 606 239 628 214 655Z" fill="#242424"/>
+  <rect x="74" y="1048" width="910" height="245" rx="10" fill="black" fill-opacity="0.54"/>
+  <text x="88" y="1010" font-family="Arial, sans-serif" font-size="46" font-weight="900" fill="white">송유리 부사장</text>
+  <text x="124" y="1110" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="white">• 현, 인텔 코리아 부사장</text>
+  <text x="124" y="1160" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="white">• 인텔 코리아 Top Achiever 선정</text>
+  <text x="124" y="1210" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="white">• 고려대학교 경영학 석사(MBA)</text>
+  <text x="124" y="1260" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="white">• 주요 기업 AI·클라우드 협업 경험</text>
+  <text x="665" y="760" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="62" font-weight="900" fill="white">Agentic AI 시대의</text>
+  <text x="665" y="850" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="62" font-weight="900" fill="white">인텔 AI 비전과</text>
+  <text x="665" y="940" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="62" font-weight="900" fill="white">미래 사업주도하는</text>
+  <text x="665" y="1030" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="62" font-weight="900" fill="white">기업가 되기</text>
+  <text x="640" y="1214" font-family="Arial Black, Arial, sans-serif" font-size="82" fill="white">intel</text>
+  <rect x="820" y="1134" width="128" height="128" rx="8" fill="#8B1532"/>
+  <text x="884" y="1190" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="900" fill="white">KOREA</text>
+  <text x="884" y="1226" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="white">UNIVERSITY</text>
+  <text x="540" y="1374" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="42" font-weight="900" fill="white">NEXT CHALLENGE SCHOOL</text>
+</svg>

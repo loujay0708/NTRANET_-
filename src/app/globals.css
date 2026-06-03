@@ -239,7 +239,7 @@ body.ntranet-glitching main {
   width: 100%;
   background: linear-gradient(90deg, var(--ncs-cyan), var(--ncs-magenta));
   transform-origin: left;
-  animation: ntranet-meter 1250ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: ntranet-meter 2400ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .ntranet-archive-gate {

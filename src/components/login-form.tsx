@@ -64,7 +64,7 @@ export function LoginForm() {
       </a>
 
       <div className="relative py-1 text-center text-xs font-bold text-zinc-400">
-        <span className="bg-white px-3">또는 테스트 계정</span>
+        <span className="bg-white px-3">또는 등록 계정</span>
       </div>
 
       <label className="block">
@@ -73,11 +73,12 @@ export function LoginForm() {
         </span>
         <input
           name="email"
-          type="email"
+          type="text"
+          inputMode="email"
           autoComplete="email"
           required
           className="h-12 w-full border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-950 outline-none transition focus:border-zinc-950"
-          placeholder={audience === "teacher" ? "teacher@ntranet.local" : "student@ntranet.local"}
+          placeholder={audience === "teacher" ? "교사 이메일" : "등록 이메일"}
         />
       </label>
       <label className="block">
@@ -90,13 +91,11 @@ export function LoginForm() {
           autoComplete="current-password"
           required
           className="h-12 w-full border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-950 outline-none transition focus:border-zinc-950"
-          placeholder={audience === "teacher" ? "teacher2026" : "ntranet2026"}
+          placeholder="접근키"
         />
       </label>
       <div className="border border-zinc-200 bg-zinc-50 p-3 text-xs leading-5 text-zinc-500">
-        학생 테스트: <b>student@ntranet.local</b> / <b>ntranet2026</b>
-        <br />
-        교사 테스트: <b>teacher@ntranet.local</b> / <b>teacher2026</b>
+        학교에서 승인한 계정만 접근할 수 있습니다.
       </div>
       {state.error ? (
         <div className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">

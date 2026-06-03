@@ -44,6 +44,9 @@ export async function loginAction(
   }
 
   await setSession(user);
+  if (rootAccount) {
+    redirect("/admin/representative");
+  }
   redirect("/");
 }
 
