@@ -68,6 +68,26 @@ function createToken(user: TestUser) {
   return `${payload}.${sign(payload)}`;
 }
 
+function readArchiveAuditEvents() {
+  const storePath = path.join(process.cwd(), ".ntranet-vault", "archive-store.json");
+
+  if (!fs.existsSync(storePath)) {
+    return [] as {
+      eventType?: string;
+      metadata?: Record<string, unknown>;
+    }[];
+  }
+
+  const store = JSON.parse(fs.readFileSync(storePath, "utf8")) as {
+    events?: {
+      eventType?: string;
+      metadata?: Record<string, unknown>;
+    }[];
+  };
+
+  return store.events ?? [];
+}
+
 async function setSession(context: BrowserContext, user: TestUser) {
   await context.addCookies([
     {
@@ -180,8 +200,18 @@ test.describe("NTRANET access control", () => {
     await page.goto("/archive");
     await expect(page).toHaveURL(/\/login\?error=archive-gate$/);
 
-    await page.goto("/archive/source-full");
+    const nestedArchivePath = `/archive/e2e-${crypto.randomBytes(5).toString("hex")}`;
+    await page.goto(nestedArchivePath);
     await expect(page).toHaveURL(/\/login\?error=archive-gate$/);
+    await expect
+      .poll(() =>
+        readArchiveAuditEvents().some(
+          (event) =>
+            event.eventType === "archive.access.denied.anonymous-unknown-path" &&
+            event.metadata?.requestedPath === nestedArchivePath,
+        ),
+      )
+      .toBe(true);
   });
 
   test("root admin never falls through to the regular intranet", async ({
