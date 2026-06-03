@@ -34,7 +34,7 @@ const demoUsers = [
   {
     id: "demo-teacher-ops",
     email: "teacher@ntranet.local",
-    name: "남지수",
+    name: "Teacher",
     role: "NCS teacher",
     level: 2,
     scopes: ["intranet:read", "operations:read", "reports:read"],
@@ -53,6 +53,10 @@ function rootAdminPassword() {
   );
 }
 
+function rootAdminName() {
+  return process.env.NTRANET_ROOT_ADMIN_NAME?.trim() || "김안석";
+}
+
 function authenticateRootAdmin(input: string, password: string) {
   if (input !== "admin") {
     return null;
@@ -69,7 +73,7 @@ function authenticateRootAdmin(input: string, password: string) {
     email: (process.env.NTRANET_ROOT_ADMIN_EMAIL || "admin@ntranet.local")
       .trim()
       .toLowerCase(),
-    name: process.env.NTRANET_ROOT_ADMIN_NAME ?? "김안석",
+    name: rootAdminName(),
     role: "Representative root admin",
     level: 5,
     scopes: [...allAccessScopes],

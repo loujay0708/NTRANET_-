@@ -70,6 +70,19 @@ export function SignupForm() {
           />
         </label>
       </div>
+      <label className="flex items-start gap-3 border border-zinc-200 bg-zinc-50 p-3 text-sm leading-6 text-zinc-700">
+        <input
+          name="primaryEmailConfirmed"
+          type="checkbox"
+          value="yes"
+          required
+          className="mt-1 h-4 w-4 shrink-0 accent-zinc-950"
+        />
+        <span>
+          이 이메일이 당신의 대표 이메일이 맞습니까? 이 계정에는 하나의 접근
+          이메일만 연결됩니다.
+        </span>
+      </label>
       {state.error ? (
         <div className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
           {state.error}

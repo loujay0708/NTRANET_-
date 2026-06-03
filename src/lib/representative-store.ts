@@ -41,7 +41,7 @@ function bootstrapAuthority() {
 
   return {
     id: "current",
-    name: process.env.NTRANET_ROOT_ADMIN_NAME ?? "김안석",
+    name: process.env.NTRANET_ROOT_ADMIN_NAME?.trim() || "김안석",
     email: process.env.NTRANET_ROOT_ADMIN_EMAIL || null,
     transferredByUserId: null,
     transferredByName: null,

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { ArchiveWorkspace } from "@/components/archive-workspace";
 import { archivePolicy, canAccess } from "@/lib/access-policy";
 import { isRepresentativeRoot } from "@/lib/admin-policy";
@@ -19,6 +20,43 @@ import { getRequestAuditContext } from "@/lib/request-context";
 import { getSession } from "@/lib/session";
 import { readConfidentialDocumentWithMetadata } from "@/server/vault";
 
+function requestOriginFromHeaders(headerStore: Headers) {
+  const forwardedProto = headerStore.get("x-forwarded-proto");
+  const forwardedHost = headerStore.get("x-forwarded-host");
+  const host = forwardedHost ?? headerStore.get("host");
+
+  if (!host) {
+    return null;
+  }
+
+  const protocol =
+    forwardedProto ??
+    (host.startsWith("localhost") ||
+    host.startsWith("127.") ||
+    host.startsWith("[::1]")
+      ? "http"
+      : "https");
+
+  return `${protocol}://${host}`;
+}
+
+function isTrustedArchiveEntryReferer(value: string | null, expectedOrigin: string | null) {
+  if (!value) {
+    return false;
+  }
+
+  try {
+    const referer = new URL(value);
+    if (expectedOrigin && referer.origin !== expectedOrigin) {
+      return false;
+    }
+
+    return referer.pathname.startsWith("/admin/") || referer.pathname === "/archive";
+  } catch {
+    return false;
+  }
+}
+
 export default async function ArchivePage({
   searchParams,
 }: {
@@ -27,6 +65,8 @@ export default async function ArchivePage({
   const user = await getSession();
   const requestContext = await getRequestAuditContext();
   const params = await searchParams;
+  const headerStore = await headers();
+  const requestOrigin = requestOriginFromHeaders(headerStore);
 
   if (!user) {
     await recordArchiveAuditEvent({
@@ -41,8 +81,11 @@ export default async function ArchivePage({
   await recordSessionActivity(user, requestContext, "/archive");
 
   const isRoot = await isRepresentativeRoot(user);
-  const gateAccepted = isRoot || (await hasValidArchiveGate(user));
-  const returnToAdmin = params.from === "admin" && isRoot;
+  const returnToAdmin =
+    params.from === "admin" &&
+    isRoot &&
+    isTrustedArchiveEntryReferer(headerStore.get("referer"), requestOrigin);
+  const gateAccepted = returnToAdmin || (await hasValidArchiveGate(user));
 
   if (!gateAccepted) {
     await recordArchiveAuditEvent({
@@ -51,7 +94,7 @@ export default async function ArchivePage({
       context: requestContext,
       metadata: { reason: "missing-or-expired-archive-gate" },
     });
-    redirect("/");
+    redirect("/login");
   }
 
   const sourcePolicy = archivePolicy.find((item) => item.id === "source-document");
@@ -116,7 +159,7 @@ export default async function ArchivePage({
     context: requestContext,
     metadata: {
       canReadSource,
-      gateBypass: isRoot ? "representative-root" : null,
+      gateBypass: returnToAdmin ? "representative-root-admin-entry" : null,
       grantedPolicyIds: visiblePolicies.map((item) => item.id),
       archiveSource: sourceRead?.metadata.source ?? null,
       archiveSourceBytes: sourceRead?.metadata.contentBytes ?? null,

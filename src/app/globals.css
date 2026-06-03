@@ -36,6 +36,26 @@ body {
     "Noto Sans KR", Arial, Helvetica, sans-serif;
 }
 
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  transition-duration: 90ms;
+}
+
+button:active,
+a:active,
+[role="button"]:active {
+  transition-duration: 40ms;
+}
+
 ::selection {
   background: #15171d;
   color: #ffffff;

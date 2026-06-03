@@ -38,10 +38,19 @@ export async function signupAction(
   const email = normalizeEmail(String(formData.get("email") ?? ""));
   const password = String(formData.get("password") ?? "");
   const confirmPassword = String(formData.get("confirmPassword") ?? "");
+  const primaryEmailConfirmed =
+    String(formData.get("primaryEmailConfirmed") ?? "") === "yes";
   const student = await findStudentAccessByName(name);
 
   if (!name || !email || !password || !confirmPassword) {
     return { error: "필수 항목을 모두 입력해 주세요." };
+  }
+
+  if (!primaryEmailConfirmed) {
+    return {
+      error:
+        "대표 이메일 확인에 동의해야 가입할 수 있습니다. 한 계정에는 하나의 접근 이메일만 연결됩니다.",
+    };
   }
 
   if (!email.includes("@") || email.length < 6) {
