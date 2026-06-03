@@ -42,6 +42,7 @@ import {
   Sparkles,
   Table,
   Underline,
+  UserCircle,
 } from "lucide-react";
 import {
   hasScope,
@@ -360,6 +361,10 @@ export function ArchiveWorkspace({
   const archiveLevelLabel = archiveClearance
     ? `Archive A${archiveClearance}`
     : "Workspace";
+  const archiveProfileLevel = archiveClearance ? `A${archiveClearance}` : "A0";
+  const archiveProfileStatus = archiveClearance
+    ? "허용된 최고 접근단계"
+    : "아카이브 접근 대기";
   const canEdit = Boolean(
     documentText && hasScope(user, "archive:source") && hasScope(user, "archive:edit"),
   );
@@ -758,6 +763,11 @@ export function ArchiveWorkspace({
                 className="w-full bg-transparent text-sm outline-none"
               />
             </label>
+            <ArchiveProfileCard
+              user={user}
+              level={archiveProfileLevel}
+              status={archiveProfileStatus}
+            />
           </div>
 
           <div className="max-h-[42vh] overflow-auto p-3 thin-scrollbar md:max-h-[calc(100vh-165px)]">
@@ -1436,6 +1446,42 @@ function ArchiveAssistantDock({
             )}
           </button>
         </form>
+      </div>
+    </section>
+  );
+}
+
+function ArchiveProfileCard({
+  user,
+  level,
+  status,
+}: {
+  user: SessionUser;
+  level: string;
+  status: string;
+}) {
+  return (
+    <section className="mt-4 border border-zinc-200 bg-[#fbfcfe] p-3">
+      <div className="flex items-center gap-3">
+        <div className="brand-gradient flex h-10 w-10 shrink-0 items-center justify-center text-sm font-black text-zinc-950">
+          {user.name.slice(0, 1)}
+        </div>
+        <div className="min-w-0">
+          <div className="truncate text-sm font-black">{user.name}</div>
+          <div className="mt-0.5 flex items-center gap-1 truncate text-[11px] font-semibold text-zinc-500">
+            <UserCircle size={12} />
+            <span className="truncate">{user.role}</span>
+          </div>
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-3 border-t border-zinc-200 pt-3">
+        <span className="text-xs font-bold text-zinc-500">현재 보안등급</span>
+        <span className="bg-zinc-950 px-2.5 py-1 text-xs font-black text-white">
+          {level}
+        </span>
+      </div>
+      <div className="mt-2 text-[11px] font-semibold text-zinc-500">
+        {status}
       </div>
     </section>
   );
