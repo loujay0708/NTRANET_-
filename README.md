@@ -1,42 +1,99 @@
 # NTRANET
 
-Next Challenge School 스타일을 반영한 Next.js 인트라넷입니다. 일반 운영 화면과 대외비 아카이브는 별도 라우트, 별도 데이터 구조, 별도 권한 정책으로 분리되어 있습니다.
+Next Challenge School 운영 인트라넷입니다. 일반 사용자는 공지, 과제, 일정, 자료실, 프로젝트, Masterclass, 대회/공모전, 구성원 정보를 한 화면에서 사용하고, 대표/admin은 별도 콘솔에서 감사, 접근권한, 시스템 상태, 아카이브 경로를 관리합니다.
 
-## Features
+아카이브는 일반 인트라넷과 분리된 보안 작업공간입니다. 직접 URL 접근은 차단하고, 서버 검증 gate를 통과한 세션 또는 대표 root admin만 접근할 수 있습니다.
 
-- 로그인 기반 인트라넷 대시보드
-- 공지, 주간 일정, 프로젝트 보드, 리소스 검색, 익명 건의함
-- 숨겨진 동기화 상태 인터랙션을 통한 아카이브 진입
-- 레벨/스코프 기반 대외비 아카이브 권한 정책
-- AES-256-GCM 암호화 원문 저장 및 서버 전용 복호화
-- `robots.txt`, `X-Robots-Tag`, CSP, frame 차단 헤더
+## 주요 기능
 
-## Local Run
+- 학생/교사/대표 역할별 인트라넷 UI
+- Google OAuth 로그인 및 등록 이메일 기반 접근 제어
+- 교사용 공지, 일정, 자료 업로드 흐름
+- class/weekly/monthly 플래너와 엑셀형 class 편집
+- 프로젝트 보드, 자료실, Masterclass 카드뉴스, 대회/공모전 추천
+- 아카이브 접근 등급, 승인 요청, 버전 기록, 감사 로그
+- MapLibre 기반 감사 위치 지도
+- Vercel 배포, Cloudflare/D1 또는 DATABASE_URL 기반 영구 저장소 경로
+- 재부팅 복구용 backup/restore/ops check 스크립트
 
-```bash
+## 로컬 실행
+
+```powershell
 npm install
-npm run dev
+npm run dev -- -p 3456
 ```
 
-`.env.local`에는 로컬 테스트 계정과 `NTRANET_VAULT_KEY`가 들어 있습니다. 이 파일은 git에 커밋되지 않습니다.
+`.env.local`에는 로컬 테스트 계정, 세션 서명키, 아카이브 vault 키가 들어갑니다. 이 파일은 커밋하지 않습니다.
 
-## Reboot Recovery
+## 검증
 
-PC 재부팅 전후에는 아래 명령으로 로컬 운영 상태를 점검하고 백업합니다.
-
-```bash
+```powershell
+npm run lint
+npm run build
+npm run test:e2e
 npm run ops:check
+```
+
+배포본 핵심 동작은 아래 명령으로 확인합니다.
+
+```powershell
+npm run smoke:prod
+```
+
+`smoke:prod`는 다음을 확인합니다.
+
+- `/login` 200 응답
+- `/archive` 직접 접근이 `/login?error=archive-gate`로 차단되는지
+- admin 콘솔이 로그인 없이 열리지 않는지
+- Google OAuth 시작 라우트가 Google로 redirect 되는지
+- 대회/공모전 refresh API가 secret 없이 차단되는지
+- `/api/system/health`에 critical issue가 없는지
+- CSP와 referrer-policy가 적용되어 있는지
+
+## 재부팅 복구
+
+PC 재부팅 또는 로컬 개발 서버 종료 후에는 다음 순서로 확인합니다.
+
+```powershell
+cd "C:\0.ASKIM ALL-VIN\20.Ntranet"
+npm install
+npm run ops:check
+npm run dev -- -p 3456
+```
+
+로컬 상태를 백업하려면:
+
+```powershell
 npm run ops:backup
 ```
 
-복구 절차는 `docs/reboot-recovery.md`에 정리되어 있습니다. 로컬 LLM/ComfyUI는 카드뉴스 생성용 선택 기능이며, 배포 운영은 Vercel과 영구 저장소를 기준으로 유지합니다.
+자세한 절차는 [docs/reboot-recovery.md](docs/reboot-recovery.md)에 있습니다.
 
-## Deployment Notes
+## 배포
 
-Vercel 배포 전 환경변수 3개를 등록해야 합니다.
+Vercel 프로젝트는 `ntranet`에 연결되어 있고 production alias는 다음입니다.
+
+- https://ntranet.vercel.app
+
+배포:
+
+```powershell
+vercel --prod --yes
+npm run smoke:prod
+```
+
+운영에 필요한 주요 env:
 
 - `NTRANET_SESSION_SECRET`
 - `NTRANET_VAULT_KEY`
 - `NTRANET_USERS_B64`
+- `NTRANET_ROOT_ADMIN_EMAIL`
+- `NTRANET_ROOT_ADMIN_PASSWORD`
+- `NTRANET_STORE_API_URL` + `NTRANET_STORE_TOKEN` 또는 `DATABASE_URL`
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
+- `NTRANET_ARCHIVE_PASSPHRASE`
+- `NTRANET_ARCHIVE_ENTRY_SEED`
+- `CRON_SECRET`
+- `NTRANET_HEALTHCHECK_TOKEN`
 
-Vercel CLI가 설치되어 있지 않은 환경입니다. 에이전트형 배포/로그/환경변수 동기화를 편하게 쓰려면 `npm i -g vercel` 설치를 권장합니다.
+Google OAuth 설정은 [docs/google-oauth-setup.md](docs/google-oauth-setup.md)를, Cloudflare 저장소 설정은 [docs/cloudflare-store.md](docs/cloudflare-store.md)를 참고합니다.
