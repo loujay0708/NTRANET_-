@@ -242,6 +242,31 @@ body.ntranet-glitching main {
   animation: ntranet-meter 1250ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.ntranet-archive-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    rgba(4, 5, 9, 0.82);
+  background-size: 18px 18px;
+  backdrop-filter: blur(10px);
+}
+
+.ntranet-archive-gate-panel {
+  width: min(440px, 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(8, 9, 13, 0.78);
+  padding: 24px;
+  box-shadow:
+    0 0 0 1px rgba(133, 228, 255, 0.1),
+    0 32px 110px rgba(0, 0, 0, 0.48);
+}
+
 @keyframes ntranet-screen-jitter {
   0%,
   100% {

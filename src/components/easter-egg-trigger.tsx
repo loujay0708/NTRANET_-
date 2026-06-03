@@ -1,12 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
+
+const archivePassphrase = "혁신하고싶다";
 
 export function EasterEggTrigger() {
   const router = useRouter();
   const [clicks, setClicks] = useState(0);
   const [isOpening, setIsOpening] = useState(false);
+  const [gateOpen, setGateOpen] = useState(false);
+  const [passphrase, setPassphrase] = useState("");
+  const [error, setError] = useState("");
   const pulse = useMemo(() => clicks > 0 && clicks < 5, [clicks]);
 
   useEffect(() => {
@@ -15,15 +21,36 @@ export function EasterEggTrigger() {
     }
 
     document.body.classList.add("ntranet-glitching");
-    const routeTimer = window.setTimeout(() => {
-      router.push("/archive");
+    const gateTimer = window.setTimeout(() => {
+      document.body.classList.remove("ntranet-glitching");
+      setIsOpening(false);
+      setGateOpen(true);
     }, 1450);
 
     return () => {
-      window.clearTimeout(routeTimer);
+      window.clearTimeout(gateTimer);
       document.body.classList.remove("ntranet-glitching");
     };
-  }, [isOpening, router]);
+  }, [isOpening]);
+
+  function resetGate() {
+    setGateOpen(false);
+    setPassphrase("");
+    setError("");
+    setClicks(0);
+  }
+
+  function submitGate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (passphrase.trim() !== archivePassphrase) {
+      setError("암호가 일치하지 않습니다.");
+      return;
+    }
+
+    setError("");
+    router.push("/archive");
+  }
 
   return (
     <>
@@ -77,14 +104,57 @@ export function EasterEggTrigger() {
               ARCHIVE CHANNEL
             </div>
             <div className="ntranet-glitch-copy">
-              정상 운영 화면을 재보정하는 중입니다.
+              정상 운영 화면을 복구하는 중입니다.
               <br />
-              봉인된 문서 작업공간으로 전환합니다.
+              별도 문서 작업공간으로 전환 준비 중...
             </div>
             <div className="ntranet-glitch-meter">
               <span />
             </div>
           </div>
+        </div>
+      ) : null}
+
+      {gateOpen ? (
+        <div className="ntranet-archive-gate" role="dialog" aria-modal="true">
+          <form className="ntranet-archive-gate-panel" onSubmit={submitGate}>
+            <div className="brand-display text-[11px] font-black uppercase tracking-[0.24em] text-cyan-200">
+              Channel verification
+            </div>
+            <h2 className="mt-3 text-2xl font-black text-white">
+              아카이브 접근 암호
+            </h2>
+            <p className="mt-3 text-sm leading-6 text-white/62">
+              이 창은 인트라넷 세션 안에서만 열립니다. 접근 암호를 입력하면 문서 작업공간으로 이동합니다.
+            </p>
+            <input
+              value={passphrase}
+              onChange={(event) => {
+                setPassphrase(event.target.value);
+                setError("");
+              }}
+              autoFocus
+              type="password"
+              className="mt-5 h-12 w-full border border-white/20 bg-white/10 px-4 text-sm font-bold text-white outline-none transition placeholder:text-white/35 focus:border-cyan-200"
+              placeholder="암호 입력"
+            />
+            {error ? <div className="mt-3 text-sm font-bold text-rose-200">{error}</div> : null}
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={resetGate}
+                className="h-11 border border-white/20 text-sm font-black text-white/70 transition hover:bg-white/10 hover:text-white"
+              >
+                취소
+              </button>
+              <button
+                type="submit"
+                className="h-11 bg-white text-sm font-black text-zinc-950 transition hover:bg-cyan-100"
+              >
+                확인
+              </button>
+            </div>
+          </form>
         </div>
       ) : null}
     </>

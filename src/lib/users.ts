@@ -2,11 +2,54 @@ import "server-only";
 
 import { verifyPassword } from "./crypto";
 import type { AccessLevel, AccessScope, SessionUser } from "./access-policy";
-import { authenticateStoredAccount } from "./auth-store";
+import {
+  authenticateStoredAccount,
+  findStoredAccountUserByEmail,
+} from "./auth-store";
 
 type UserRecord = SessionUser & {
   passwordHash: string;
 };
+
+type DemoUserRecord = SessionUser & {
+  password: string;
+};
+
+const demoUsers = [
+  {
+    id: "demo-student-kim",
+    email: "student@ntranet.local",
+    name: "김안석",
+    role: "student demo",
+    level: 1,
+    scopes: ["intranet:read"],
+    password: "ntranet2026",
+  },
+  {
+    id: "demo-teacher-ops",
+    email: "teacher@ntranet.local",
+    name: "남지수",
+    role: "NCS teacher",
+    level: 2,
+    scopes: ["intranet:read", "operations:read", "reports:read"],
+    password: "teacher2026",
+  },
+] satisfies DemoUserRecord[];
+
+function demoUsersEnabled() {
+  return process.env.NODE_ENV !== "production" || process.env.NTRANET_ENABLE_DEMO_USERS === "1";
+}
+
+function toSessionUser(record: DemoUserRecord): SessionUser {
+  return {
+    id: record.id,
+    email: record.email,
+    name: record.name,
+    role: record.role,
+    level: record.level,
+    scopes: record.scopes,
+  };
+}
 
 function parseUsers() {
   const encoded = process.env.NTRANET_USERS_B64;
@@ -27,6 +70,14 @@ function parseUsers() {
 
 export async function authenticateUser(email: string, password: string) {
   const normalizedEmail = email.trim().toLowerCase();
+  const demo = demoUsersEnabled()
+    ? demoUsers.find((item) => item.email === normalizedEmail)
+    : null;
+
+  if (demo && demo.password === password) {
+    return toSessionUser(demo);
+  }
+
   const users = parseUsers();
   const user = users.find((item) => item.email.toLowerCase() === normalizedEmail);
 
@@ -45,7 +96,34 @@ export async function authenticateUser(email: string, password: string) {
 }
 
 export function configuredUsersCount() {
-  return parseUsers().length;
+  return parseUsers().length + (demoUsersEnabled() ? demoUsers.length : 0);
+}
+
+export async function authenticateGoogleUser(email: string) {
+  const normalizedEmail = email.trim().toLowerCase();
+  const demo = demoUsersEnabled()
+    ? demoUsers.find((item) => item.email === normalizedEmail)
+    : null;
+
+  if (demo) {
+    return toSessionUser(demo);
+  }
+
+  const users = parseUsers();
+  const user = users.find((item) => item.email.toLowerCase() === normalizedEmail);
+
+  if (user) {
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      level: user.level,
+      scopes: user.scopes,
+    };
+  }
+
+  return findStoredAccountUserByEmail(email);
 }
 
 export function makeUser(

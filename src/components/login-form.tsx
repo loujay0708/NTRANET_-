@@ -8,10 +8,7 @@ const initialState: LoginState = {};
 type LoginAudience = "student" | "teacher";
 
 export function LoginForm() {
-  const [state, formAction, pending] = useActionState(
-    loginAction,
-    initialState,
-  );
+  const [state, formAction, pending] = useActionState(loginAction, initialState);
   const [audience, setAudience] = useState<LoginAudience>("student");
 
   return (
@@ -50,17 +47,26 @@ export function LoginForm() {
                 <Icon size={16} />
                 {item.label}
               </div>
-              <div
-                className={`mt-1 text-[11px] font-semibold ${
-                  selected ? "text-white/62" : "text-zinc-500"
-                }`}
-              >
+              <div className={`mt-1 text-[11px] font-semibold ${selected ? "text-white/62" : "text-zinc-500"}`}>
                 {item.description}
               </div>
             </button>
           );
         })}
       </div>
+
+      <a
+        href={`/api/auth/google/start?audience=${audience}`}
+        className="flex h-12 w-full items-center justify-center gap-2 border border-zinc-300 bg-white px-5 text-sm font-black text-zinc-800 transition hover:border-zinc-950 hover:bg-zinc-50"
+      >
+        Google 계정으로 로그인
+        <ArrowRight size={17} />
+      </a>
+
+      <div className="relative py-1 text-center text-xs font-bold text-zinc-400">
+        <span className="bg-white px-3">또는 테스트 계정</span>
+      </div>
+
       <label className="block">
         <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
           이메일
@@ -71,7 +77,7 @@ export function LoginForm() {
           autoComplete="email"
           required
           className="h-12 w-full border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-950 outline-none transition focus:border-zinc-950"
-          placeholder="name@ntranet.local"
+          placeholder={audience === "teacher" ? "teacher@ntranet.local" : "student@ntranet.local"}
         />
       </label>
       <label className="block">
@@ -84,9 +90,14 @@ export function LoginForm() {
           autoComplete="current-password"
           required
           className="h-12 w-full border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-950 outline-none transition focus:border-zinc-950"
-          placeholder="security phrase"
+          placeholder={audience === "teacher" ? "teacher2026" : "ntranet2026"}
         />
       </label>
+      <div className="border border-zinc-200 bg-zinc-50 p-3 text-xs leading-5 text-zinc-500">
+        학생 테스트: <b>student@ntranet.local</b> / <b>ntranet2026</b>
+        <br />
+        교사 테스트: <b>teacher@ntranet.local</b> / <b>teacher2026</b>
+      </div>
       {state.error ? (
         <div className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
           {state.error}
@@ -98,11 +109,7 @@ export function LoginForm() {
         className="brand-display flex h-12 w-full items-center justify-center gap-2 bg-zinc-950 px-5 text-xs font-black uppercase tracking-[0.16em] text-white transition hover:bg-zinc-800 disabled:cursor-wait disabled:bg-zinc-500"
       >
         <LockKeyhole size={17} />
-        {pending
-          ? "Verifying"
-          : audience === "teacher"
-            ? "Enter Teacher Console"
-            : "Enter Student Portal"}
+        {pending ? "확인 중" : audience === "teacher" ? "교사용 화면으로 입장" : "학생용 화면으로 입장"}
         <ArrowRight size={17} />
       </button>
     </form>

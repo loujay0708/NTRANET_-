@@ -30,7 +30,48 @@ function getVaultKey() {
   return key;
 }
 
+function extractSafeBody(html: string) {
+  const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? html;
+
+  return body
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
+    .replace(/\son[a-z]+="[^"]*"/gi, "")
+    .trim();
+}
+
+async function readGoogleDocsHtmlExport() {
+  const exportUrl = process.env.NTRANET_GOOGLE_DOCS_HTML_EXPORT_URL;
+
+  if (!exportUrl) {
+    return null;
+  }
+
+  try {
+    const response = await fetch(exportUrl, {
+      headers: {
+        "User-Agent": "NTRANET archive html importer/1.0",
+      },
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    return extractSafeBody(await response.text());
+  } catch {
+    return null;
+  }
+}
+
 export async function readConfidentialDocument() {
+  const googleDocsHtml = await readGoogleDocsHtmlExport();
+
+  if (googleDocsHtml) {
+    return googleDocsHtml;
+  }
+
   const filePath = path.join(
     process.cwd(),
     "src",

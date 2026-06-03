@@ -2,7 +2,23 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { Extension } from "@tiptap/core";
+import Color from "@tiptap/extension-color";
+import Highlight from "@tiptap/extension-highlight";
+import LinkExtension from "@tiptap/extension-link";
+import { Table as TiptapTable } from "@tiptap/extension-table";
+import TableCell from "@tiptap/extension-table-cell";
+import TableHeader from "@tiptap/extension-table-header";
+import TableRow from "@tiptap/extension-table-row";
+import TextAlign from "@tiptap/extension-text-align";
+import { TextStyle } from "@tiptap/extension-text-style";
+import UnderlineExtension from "@tiptap/extension-underline";
+import { EditorContent, useEditor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   ArrowLeft,
   Bold,
   Bot,
@@ -14,6 +30,8 @@ import {
   Heading1,
   Italic,
   KeyRound,
+  List,
+  ListOrdered,
   Loader2,
   Plus,
   RotateCcw,
@@ -22,6 +40,8 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Table,
+  Underline,
 } from "lucide-react";
 import {
   hasScope,
@@ -77,6 +97,55 @@ type AssistantMessage = {
   role: "user" | "assistant";
   content: string;
 };
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    fontSize: {
+      setFontSize: (fontSize: string) => ReturnType;
+      unsetFontSize: () => ReturnType;
+    };
+  }
+}
+
+const FontSize = Extension.create({
+  name: "fontSize",
+
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["textStyle"],
+        attributes: {
+          fontSize: {
+            default: null,
+            parseHTML: (element) => element.style.fontSize.replace(/['"]+/g, ""),
+            renderHTML: (attributes) => {
+              if (!attributes.fontSize) {
+                return {};
+              }
+
+              return {
+                style: `font-size: ${attributes.fontSize}`,
+              };
+            },
+          },
+        },
+      },
+    ];
+  },
+
+  addCommands() {
+    return {
+      setFontSize:
+        (fontSize: string) =>
+        ({ chain }) =>
+          chain().setMark("textStyle", { fontSize }).run(),
+      unsetFontSize:
+        () =>
+        ({ chain }) =>
+          chain().setMark("textStyle", { fontSize: null }).removeEmptyTextStyle().run(),
+    };
+  },
+});
 
 const folders = [
   {
@@ -358,6 +427,92 @@ function highestGrantedArchiveLevel(policies: PolicyWithGrant[]) {
     .reduce((highest, policy) => Math.max(highest, policy.archiveLevel), 0);
 }
 
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function looksLikeHtml(value: string) {
+  return /<\/?(p|h1|h2|h3|strong|b|table|ul|ol|li|div|pre|span)\b/i.test(value);
+}
+
+function plainTextToRichHtml(value: string) {
+  if (looksLikeHtml(value)) {
+    return value;
+  }
+
+  const lines = value.replace(/\r\n/g, "\n").split("\n");
+  const html: string[] = [];
+  let listOpen = false;
+  let preOpen = false;
+
+  const closeList = () => {
+    if (listOpen) {
+      html.push("</ul>");
+      listOpen = false;
+    }
+  };
+  const closePre = () => {
+    if (preOpen) {
+      html.push("</pre>");
+      preOpen = false;
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trimEnd();
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      closeList();
+      closePre();
+      html.push("<p><br></p>");
+      continue;
+    }
+
+    if (/^[\s│├└─┌┐┘┴┬┼]+/.test(line) && /[│├└─]/.test(line)) {
+      closeList();
+      if (!preOpen) {
+        html.push('<pre class="archive-doc-tree">');
+        preOpen = true;
+      }
+      html.push(`${escapeHtml(line)}\n`);
+      continue;
+    }
+
+    closePre();
+
+    if (/^\d+\.\s/.test(trimmed)) {
+      closeList();
+      html.push(`<h2>${escapeHtml(trimmed)}</h2>`);
+      continue;
+    }
+
+    if (/^[-*]\s+/.test(trimmed)) {
+      if (!listOpen) {
+        html.push("<ul>");
+        listOpen = true;
+      }
+      html.push(`<li>${escapeHtml(trimmed.replace(/^[-*]\s+/, ""))}</li>`);
+      continue;
+    }
+
+    closeList();
+
+    if (trimmed.length <= 28 && !/[.?!]$/.test(trimmed)) {
+      html.push(`<h3>${escapeHtml(trimmed)}</h3>`);
+    } else {
+      html.push(`<p>${escapeHtml(trimmed)}</p>`);
+    }
+  }
+
+  closeList();
+  closePre();
+  return html.join("\n");
+}
+
 export function ArchiveWorkspace({
   user,
   policies,
@@ -397,7 +552,6 @@ export function ArchiveWorkspace({
   ]);
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(true);
-  const editorRef = useRef<HTMLTextAreaElement | null>(null);
   const activeDoc = docs.find((doc) => doc.id === activeDocId) ?? docs[0];
   const activeDocRevisions = revisionsForDocument(revisionItems, activeDoc?.id);
   const hasVisibleArchiveMaterial = policies.length > 0 || initialDocs.length > 0;
@@ -408,6 +562,8 @@ export function ArchiveWorkspace({
   const canEdit = Boolean(
     documentText && hasScope(user, "archive:source") && hasScope(user, "archive:edit"),
   );
+  const activeDocIdRef = useRef(activeDoc?.id ?? "");
+  const canEditRef = useRef(canEdit);
   const visibleFolders = useMemo(
     () => visibleFoldersFor(docs, policies, canEdit),
     [canEdit, docs, policies],
@@ -433,6 +589,61 @@ export function ArchiveWorkspace({
     };
   }, [activeDoc?.id, docs]);
 
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        codeBlock: {
+          HTMLAttributes: {
+            class: "archive-doc-tree",
+          },
+        },
+      }),
+      TextStyle,
+      Color,
+      FontSize,
+      UnderlineExtension,
+      Highlight.configure({ multicolor: true }),
+      LinkExtension.configure({ openOnClick: false }),
+      TextAlign.configure({ types: ["heading", "paragraph"] }),
+      TiptapTable.configure({
+        resizable: true,
+        HTMLAttributes: {
+          class: "archive-doc-table",
+        },
+      }),
+      TableRow,
+      TableHeader,
+      TableCell,
+    ],
+    content: activeDoc ? plainTextToRichHtml(activeDoc.content) : "",
+    editable: canEdit,
+    immediatelyRender: false,
+    editorProps: {
+      attributes: {
+        class:
+          "archive-rich-editor min-h-[820px] w-full bg-white px-8 py-10 text-[15px] leading-8 text-zinc-900 outline-none md:px-14",
+        spellcheck: "false",
+      },
+    },
+    onUpdate: ({ editor: nextEditor }) => {
+      const documentId = activeDocIdRef.current;
+
+      if (!documentId || !canEditRef.current) {
+        return;
+      }
+
+      const html = nextEditor.getHTML();
+      setDocs((items) =>
+        items.map((doc) =>
+          doc.id === documentId
+            ? { ...doc, content: html, updatedAt: new Date().toISOString() }
+            : doc,
+        ),
+      );
+      setDirty(true);
+    },
+  });
+
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       if (!initialDocs.length) {
@@ -448,6 +659,22 @@ export function ArchiveWorkspace({
 
     return () => window.cancelAnimationFrame(frame);
   }, [initialDocs, revisions]);
+
+  useEffect(() => {
+    activeDocIdRef.current = activeDoc?.id ?? "";
+    canEditRef.current = canEdit;
+    editor?.setEditable(canEdit);
+  }, [activeDoc?.id, canEdit, editor]);
+
+  useEffect(() => {
+    if (!editor || !activeDoc) {
+      return;
+    }
+
+    editor.commands.setContent(plainTextToRichHtml(activeDoc.content), { emitUpdate: false });
+    // Re-load editor content only when switching documents; including content would reset the caret on each keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeDoc?.id, editor]);
 
   const filteredDocs = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -505,6 +732,7 @@ export function ArchiveWorkspace({
 
     setDocs(initialDocs);
     setActiveDocId(initialDocs[0]?.id ?? "");
+    editor?.commands.setContent(plainTextToRichHtml(initialDocs[0]?.content ?? ""), { emitUpdate: false });
     setLastSavedAt(revisionItems[0]?.createdAt ?? null);
     setDirty(false);
   }
@@ -545,6 +773,7 @@ export function ArchiveWorkspace({
             : doc,
         ),
       );
+      editor?.commands.setContent(plainTextToRichHtml(restored.content), { emitUpdate: false });
       setLastSavedAt(restored.createdAt);
       setDirty(false);
     } finally {
@@ -574,22 +803,33 @@ export function ArchiveWorkspace({
     setDirty(true);
   }
 
-  function insertSnippet(snippet: string) {
-    if (!activeDoc || !canEdit) {
+  function runEditorCommand(command: () => void) {
+    if (!editor || !activeDoc || !canEdit) {
       return;
     }
 
-    const editor = editorRef.current;
-    const start = editor?.selectionStart ?? activeDoc.content.length;
-    const end = editor?.selectionEnd ?? start;
-    const nextContent =
-      activeDoc.content.slice(0, start) +
-      snippet +
-      activeDoc.content.slice(end);
-    updateActiveDoc({ content: nextContent });
-    window.requestAnimationFrame(() => {
-      editor?.focus();
-      editor?.setSelectionRange(start + snippet.length, start + snippet.length);
+    command();
+  }
+
+  function insertArchiveTree() {
+    runEditorCommand(() => {
+      editor
+        ?.chain()
+        .focus()
+        .insertContent(
+          '<pre class="archive-doc-tree">이사회\n├─ 교장\n│  ├─ 교감\n│  └─ 교무부장\n└─ 교수부장</pre><p></p>',
+        )
+        .run();
+    });
+  }
+
+  function insertArchiveTable() {
+    runEditorCommand(() => {
+      editor
+        ?.chain()
+        .focus()
+        .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+        .run();
     });
   }
 
@@ -598,13 +838,16 @@ export function ArchiveWorkspace({
       return;
     }
 
-    const blob = new Blob([activeDoc.content], {
-      type: "text/plain;charset=utf-8",
+    const html = `<!doctype html><html lang="ko"><meta charset="utf-8"><title>${escapeHtml(
+      activeDoc.title,
+    )}</title><body>${plainTextToRichHtml(activeDoc.content)}</body></html>`;
+    const blob = new Blob([html], {
+      type: "text/html;charset=utf-8",
     });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${activeDoc.title.replace(/[\\/:*?"<>|]/g, "_")}.txt`;
+    link.download = `${activeDoc.title.replace(/[\\/:*?"<>|]/g, "_")}.html`;
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -841,37 +1084,140 @@ export function ArchiveWorkspace({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => insertSnippet("\n# 새 제목\n")}
+                  onClick={() => runEditorCommand(() => editor?.chain().focus().toggleHeading({ level: 1 }).run())}
                   disabled={!canEdit}
                   className="tool-button"
-                  title="제목 삽입"
+                  title="제목 서식"
                 >
                   <Heading1 size={16} />
                 </button>
                 <button
                   type="button"
-                  onClick={() => insertSnippet("**굵게**")}
+                  onClick={() => runEditorCommand(() => editor?.chain().focus().toggleBold().run())}
                   disabled={!canEdit}
                   className="tool-button"
-                  title="굵게 표시 마크다운 삽입"
+                  title="굵게"
                 >
                   <Bold size={16} />
                 </button>
                 <button
                   type="button"
-                  onClick={() => insertSnippet("*기울임*")}
+                  onClick={() => runEditorCommand(() => editor?.chain().focus().toggleItalic().run())}
                   disabled={!canEdit}
                   className="tool-button"
-                  title="기울임 표시 마크다운 삽입"
+                  title="기울임"
                 >
                   <Italic size={16} />
                 </button>
                 <button
                   type="button"
-                  onClick={() => insertSnippet("\n- 확인 필요: ")}
+                  onClick={() => runEditorCommand(() => editor?.chain().focus().toggleUnderline().run())}
                   disabled={!canEdit}
                   className="tool-button"
-                  title="체크 항목 삽입"
+                  title="밑줄"
+                >
+                  <Underline size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runEditorCommand(() => editor?.chain().focus().toggleBulletList().run())}
+                  disabled={!canEdit}
+                  className="tool-button"
+                  title="글머리 기호"
+                >
+                  <List size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runEditorCommand(() => editor?.chain().focus().toggleOrderedList().run())}
+                  disabled={!canEdit}
+                  className="tool-button"
+                  title="번호 목록"
+                >
+                  <ListOrdered size={16} />
+                </button>
+                <select
+                  aria-label="폰트 크기"
+                  disabled={!canEdit}
+                  defaultValue=""
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    runEditorCommand(() => {
+                      if (value) {
+                        editor?.chain().focus().setFontSize(value).run();
+                      } else {
+                        editor?.chain().focus().unsetFontSize().run();
+                      }
+                    });
+                  }}
+                  className="h-[34px] border border-zinc-300 bg-white px-2 text-xs font-black text-zinc-700 outline-none disabled:opacity-35"
+                >
+                  <option value="">크기</option>
+                  <option value="12px">12</option>
+                  <option value="15px">15</option>
+                  <option value="18px">18</option>
+                  <option value="24px">24</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => runEditorCommand(() => editor?.chain().focus().setTextAlign("left").run())}
+                  disabled={!canEdit}
+                  className="tool-button"
+                  title="왼쪽 정렬"
+                >
+                  <AlignLeft size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runEditorCommand(() => editor?.chain().focus().setTextAlign("center").run())}
+                  disabled={!canEdit}
+                  className="tool-button"
+                  title="가운데 정렬"
+                >
+                  <AlignCenter size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runEditorCommand(() => editor?.chain().focus().setTextAlign("right").run())}
+                  disabled={!canEdit}
+                  className="tool-button"
+                  title="오른쪽 정렬"
+                >
+                  <AlignRight size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={insertArchiveTable}
+                  disabled={!canEdit}
+                  className="tool-button"
+                  title="표 삽입"
+                >
+                  <Table size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runEditorCommand(() => editor?.chain().focus().mergeCells().run())}
+                  disabled={!canEdit}
+                  className="h-[34px] border border-zinc-300 bg-white px-2 text-xs font-black text-zinc-700 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+                  title="셀 병합"
+                >
+                  병합
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runEditorCommand(() => editor?.chain().focus().splitCell().run())}
+                  disabled={!canEdit}
+                  className="h-[34px] border border-zinc-300 bg-white px-2 text-xs font-black text-zinc-700 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+                  title="셀 분할"
+                >
+                  분할
+                </button>
+                <button
+                  type="button"
+                  onClick={insertArchiveTree}
+                  disabled={!canEdit}
+                  className="tool-button"
+                  title="계층도 삽입"
                 >
                   <Plus size={16} />
                 </button>
@@ -999,16 +1345,7 @@ export function ArchiveWorkspace({
 
                 <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
                   <div className="min-h-[820px] border border-zinc-200 bg-white shadow-[0_24px_70px_rgba(18,22,33,0.08)]">
-                    <textarea
-                      ref={editorRef}
-                      value={activeDoc.content}
-                      onChange={(event) =>
-                        updateActiveDoc({ content: event.target.value })
-                      }
-                      readOnly={!canEdit}
-                      spellCheck={false}
-                      className="min-h-[820px] w-full resize-none bg-white px-8 py-10 font-mono text-[15px] leading-8 text-zinc-900 outline-none md:px-14"
-                    />
+                    <EditorContent key={activeDoc.id} editor={editor} />
                   </div>
 
                   <aside className="border border-zinc-200 bg-white p-4 shadow-sm">
@@ -1107,6 +1444,82 @@ export function ArchiveWorkspace({
         .tool-button:disabled {
           cursor: not-allowed;
           opacity: 0.35;
+        }
+
+        .archive-rich-editor {
+          font-family:
+            var(--font-ncs-sans), "Pretendard", "Apple SD Gothic Neo",
+            "Noto Sans KR", Arial, sans-serif;
+        }
+
+        .archive-rich-editor h1 {
+          margin: 0 0 22px;
+          color: #343840;
+          font-size: 30px;
+          font-weight: 900;
+          line-height: 1.3;
+          text-align: center;
+        }
+
+        .archive-rich-editor h2 {
+          margin: 30px 0 14px;
+          color: #3f4652;
+          font-size: 22px;
+          font-weight: 900;
+          line-height: 1.35;
+        }
+
+        .archive-rich-editor h3 {
+          margin: 22px 0 10px;
+          color: #3f4652;
+          font-size: 16px;
+          font-weight: 900;
+        }
+
+        .archive-rich-editor p {
+          margin: 8px 0;
+          min-height: 1.5em;
+        }
+
+        .archive-rich-editor ul,
+        .archive-rich-editor ol {
+          margin: 10px 0 10px 26px;
+        }
+
+        .archive-rich-editor li {
+          margin: 4px 0;
+        }
+
+        .archive-doc-table {
+          margin: 18px 0;
+          width: 100%;
+          border-collapse: collapse;
+          table-layout: fixed;
+        }
+
+        .archive-doc-table th,
+        .archive-doc-table td {
+          border: 1px solid #d7dce5;
+          padding: 10px 12px;
+          vertical-align: top;
+        }
+
+        .archive-doc-table th {
+          background: #f4f6fa;
+          font-weight: 900;
+        }
+
+        .archive-doc-tree {
+          margin: 18px 0;
+          border-left: 3px solid #d4d8df;
+          background: #f8fafc;
+          padding: 14px 16px;
+          color: #343840;
+          font-family:
+            var(--font-ncs-mono), "SFMono-Regular", Consolas, monospace;
+          font-size: 14px;
+          line-height: 1.65;
+          white-space: pre-wrap;
         }
       `}</style>
     </main>

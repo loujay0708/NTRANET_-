@@ -369,6 +369,19 @@ async function getAccountByEmail(email: string) {
   return data.accounts.find((account) => account.email === normalized);
 }
 
+export async function findStoredAccountUserByEmail(email: string) {
+  const account = await getAccountByEmail(email);
+
+  if (!account) {
+    return null;
+  }
+
+  const students = await listStudentAccess();
+  const student = students.find((item) => item.subjectId === account.subjectId);
+
+  return student ? userFromStudent(student, account.email) : null;
+}
+
 export async function authenticateStoredAccount(email: string, password: string) {
   const account = await getAccountByEmail(email);
 
