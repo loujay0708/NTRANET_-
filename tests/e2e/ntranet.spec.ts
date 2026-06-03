@@ -179,6 +179,9 @@ test.describe("NTRANET access control", () => {
 
     await page.goto("/archive");
     await expect(page).toHaveURL(/\/login\?error=archive-gate$/);
+
+    await page.goto("/archive/source-full");
+    await expect(page).toHaveURL(/\/login\?error=archive-gate$/);
   });
 
   test("root admin never falls through to the regular intranet", async ({

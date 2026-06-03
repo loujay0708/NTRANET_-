@@ -55,6 +55,11 @@ addCheck("archive direct access is gated", async () => {
   assertRedirect(response, "/login?error=archive-gate");
 });
 
+addCheck("archive nested access is gated", async () => {
+  const response = await request("/archive/source-full");
+  assertRedirect(response, "/login?error=archive-gate");
+});
+
 addCheck("admin console requires login", async () => {
   const response = await request("/admin/representative");
   assertRedirect(response, "/login?error=admin-required");
