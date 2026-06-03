@@ -30,7 +30,30 @@ export function normalizeArchivePassphrase(value: string) {
 }
 
 export function expectedArchivePassphrase() {
-  return process.env.NTRANET_ARCHIVE_PASSPHRASE ?? "혁신하고싶다";
+  return process.env.NTRANET_ARCHIVE_PASSPHRASE?.trim() || "혁신하고싶다";
+}
+
+function normalizeArchivePassphraseKey(value: string) {
+  return normalizeArchivePassphrase(value).replace(/[A-Z]/g, (letter) =>
+    letter.toLowerCase(),
+  );
+}
+
+export function expectedArchivePassphraseCandidates() {
+  const expected = normalizeArchivePassphraseKey(expectedArchivePassphrase());
+  const candidates = new Set([expected]);
+
+  if (expected === normalizeArchivePassphraseKey("혁신하고싶다")) {
+    candidates.add(normalizeArchivePassphraseKey("gurTlsgkrhtlvek"));
+  }
+
+  return candidates;
+}
+
+export function isArchivePassphraseValid(value: string) {
+  return expectedArchivePassphraseCandidates().has(
+    normalizeArchivePassphraseKey(value),
+  );
 }
 
 function encode(input: unknown) {

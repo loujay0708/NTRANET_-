@@ -9,6 +9,10 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    ".ntranet-vault/**",
+    "qa-screenshots/**",
+    "audit-local/**",
+    "ops-backups/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

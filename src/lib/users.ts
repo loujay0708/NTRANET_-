@@ -1,7 +1,12 @@
 import "server-only";
 
 import { verifyPassword } from "./crypto";
-import type { AccessLevel, AccessScope, SessionUser } from "./access-policy";
+import {
+  allAccessScopes,
+  type AccessLevel,
+  type AccessScope,
+  type SessionUser,
+} from "./access-policy";
 import {
   authenticateStoredAccount,
   findStoredAccountUserByEmail,
@@ -40,6 +45,36 @@ function demoUsersEnabled() {
   return process.env.NODE_ENV !== "production" || process.env.NTRANET_ENABLE_DEMO_USERS === "1";
 }
 
+function rootAdminPassword() {
+  return (
+    process.env.NTRANET_ROOT_ADMIN_PASSWORD?.trim() ||
+    (process.env.NODE_ENV !== "production" ? "admin2026" : null)
+  );
+}
+
+function authenticateRootAdmin(input: string, password: string) {
+  if (input !== "admin") {
+    return null;
+  }
+
+  const expectedPassword = rootAdminPassword();
+
+  if (!expectedPassword || password !== expectedPassword) {
+    return null;
+  }
+
+  return {
+    id: "representative-root-admin",
+    email: (process.env.NTRANET_ROOT_ADMIN_EMAIL || "admin@ntranet.local")
+      .trim()
+      .toLowerCase(),
+    name: process.env.NTRANET_ROOT_ADMIN_NAME ?? "김안석",
+    role: "Representative root admin",
+    level: 5,
+    scopes: [...allAccessScopes],
+  } satisfies SessionUser;
+}
+
 function toSessionUser(record: DemoUserRecord): SessionUser {
   return {
     id: record.id,
@@ -70,6 +105,12 @@ function parseUsers() {
 
 export async function authenticateUser(email: string, password: string) {
   const normalizedInput = email.trim().toLowerCase();
+  const rootAdmin = authenticateRootAdmin(normalizedInput, password);
+
+  if (rootAdmin) {
+    return rootAdmin;
+  }
+
   const normalizedEmail =
     normalizedInput === "admin"
       ? (process.env.NTRANET_ROOT_ADMIN_EMAIL ?? normalizedInput).trim().toLowerCase()

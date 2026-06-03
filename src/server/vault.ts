@@ -31,6 +31,7 @@ export type ConfidentialDocumentSourceMetadata = {
   documentId?: string;
   vaultCreatedAt?: string;
   vaultSourceDocumentId?: string;
+  vaultReadError?: string;
 };
 
 type ConfidentialDocumentRead = {
@@ -284,28 +285,36 @@ export async function readConfidentialDocumentWithMetadata() {
     "data",
     "ncs-confidential.enc.json",
   );
-  const encrypted = JSON.parse(
-    await fs.readFile(filePath, "utf8"),
-  ) as EncryptedVault;
-  const decipher = crypto.createDecipheriv(
-    encrypted.algorithm,
-    getVaultKey(),
-    Buffer.from(encrypted.iv, "base64url"),
-  );
+  try {
+    const encrypted = JSON.parse(
+      await fs.readFile(filePath, "utf8"),
+    ) as EncryptedVault;
+    const decipher = crypto.createDecipheriv(
+      encrypted.algorithm,
+      getVaultKey(),
+      Buffer.from(encrypted.iv, "base64url"),
+    );
 
-  decipher.setAuthTag(Buffer.from(encrypted.tag, "base64url"));
+    decipher.setAuthTag(Buffer.from(encrypted.tag, "base64url"));
 
-  return confidentialDocumentRead(
-    Buffer.concat([
-      decipher.update(Buffer.from(encrypted.ciphertext, "base64url")),
-      decipher.final(),
-    ]).toString("utf8"),
-    {
+    return confidentialDocumentRead(
+      Buffer.concat([
+        decipher.update(Buffer.from(encrypted.ciphertext, "base64url")),
+        decipher.final(),
+      ]).toString("utf8"),
+      {
+        source: "encrypted-vault-fallback",
+        vaultCreatedAt: encrypted.createdAt,
+        vaultSourceDocumentId: encrypted.sourceDocumentId,
+      },
+    );
+  } catch (error) {
+    return confidentialDocumentRead("", {
       source: "encrypted-vault-fallback",
-      vaultCreatedAt: encrypted.createdAt,
-      vaultSourceDocumentId: encrypted.sourceDocumentId,
-    },
-  );
+      vaultReadError:
+        error instanceof Error ? error.message : "encrypted vault unavailable",
+    });
+  }
 }
 
 export async function probeConfidentialDocumentSource() {

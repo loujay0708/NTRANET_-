@@ -39,7 +39,10 @@ yarn-error.log*
 # local confidential source material and audit scratch space
 .ntranet-vault/
 audit-local/
+cloudflare-store/
+qa-screenshots/
 3D Model/
+ops-backups/
 
 # vercel
 .vercel

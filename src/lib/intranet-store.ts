@@ -26,6 +26,8 @@ type CreatePostInput = {
   due?: string;
   summary: string;
   attachment?: string;
+  attachmentUrl?: string;
+  attachmentMimeType?: string;
 };
 
 type CreateEventInput = {
@@ -39,6 +41,9 @@ type CreateResourceInput = {
   subject: string;
   title: string;
   fileName: string;
+  fileUrl?: string;
+  mimeType?: string;
+  size?: number;
   note: string;
 };
 
@@ -160,6 +165,8 @@ export async function createIntranetPost(input: CreatePostInput, actor: SessionU
     due: input.due || undefined,
     summary: input.summary || "교사 등록 게시물입니다.",
     attachment: input.attachment || undefined,
+    attachmentUrl: input.attachmentUrl || undefined,
+    attachmentMimeType: input.attachmentMimeType || undefined,
     createdByUserId: actor.id,
     createdByName: actor.name,
     createdAt: now,
@@ -197,6 +204,9 @@ export async function createIntranetResource(input: CreateResourceInput, actor: 
     subject: input.subject,
     title: input.title,
     fileName: input.fileName || "첨부 파일 없음",
+    fileUrl: input.fileUrl || undefined,
+    mimeType: input.mimeType || undefined,
+    size: input.size,
     note: input.note || "자료 설명이 입력되지 않았습니다.",
     createdAt: new Date().toLocaleString("ko-KR"),
     teacher: actor.name,
@@ -212,6 +222,8 @@ export async function createIntranetResource(input: CreateResourceInput, actor: 
     date: now.slice(0, 10),
     summary: resource.note,
     attachment: resource.fileName,
+    attachmentUrl: resource.fileUrl,
+    attachmentMimeType: resource.mimeType,
     createdByUserId: actor.id,
     createdByName: actor.name,
     createdAt: now,

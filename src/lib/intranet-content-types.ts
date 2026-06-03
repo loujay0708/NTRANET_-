@@ -17,6 +17,8 @@ export type IntranetPostRecord = {
   due?: string;
   summary: string;
   attachment?: string;
+  attachmentUrl?: string;
+  attachmentMimeType?: string;
   required?: boolean;
   submitted?: boolean;
   createdByUserId?: string;
@@ -42,6 +44,9 @@ export type IntranetResourceRecord = {
   subject: string;
   title: string;
   fileName: string;
+  fileUrl?: string;
+  mimeType?: string;
+  size?: number;
   note: string;
   createdAt: string;
   teacher: string;

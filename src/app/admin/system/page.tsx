@@ -80,8 +80,8 @@ export default async function AdminSystemPage() {
         <BrandMark compact />
         <div className="flex flex-wrap items-center justify-end gap-2">
           {[
-            ["인트라넷", "/"],
             ["대표 콘솔", "/admin/representative"],
+            ["아카이브", "/archive?from=admin"],
             ["감사 기록", "/admin/archive-audit"],
             ["접근 권한", "/admin/access"],
           ].map(([label, href]) => (
@@ -294,6 +294,8 @@ export default async function AdminSystemPage() {
               ["ARCHIVE_SOURCE_NOTE", runtime.archiveSourceSummary],
               ["NODE_ENV", runtime.nodeEnv],
               ["VERCEL_ENV", runtime.vercelEnv],
+              ["LOCAL_LLM_URL", runtime.localLlmUrl],
+              ["COMFYUI_API_URL", runtime.comfyUrl],
             ].map(([label, value]) => (
               <div key={label} className="border border-zinc-200 bg-[#fbfcfe] p-3">
                 <div className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-500">

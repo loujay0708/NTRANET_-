@@ -245,6 +245,29 @@ export function getSystemStatuses() {
       "Vercel Cron이 대회/공모전 추천 갱신 API를 보호하기 위한 설정입니다.",
       "CRON_SECRET을 production에 유지하고 /api/contests/refresh 호출 헤더와 맞추세요.",
     ),
+    status(
+      "healthcheck",
+      "외부 상태 점검",
+      ["NTRANET_HEALTHCHECK_TOKEN"],
+      "재부팅/배포 이후 /api/system/health를 외부 모니터가 안전하게 확인하기 위한 토큰입니다.",
+      "외부 모니터링을 붙일 경우 NTRANET_HEALTHCHECK_TOKEN을 설정하고 Authorization Bearer로 호출하세요.",
+    ),
+    status(
+      "local-cardnews-ai",
+      "로컬 카드뉴스 AI",
+      ["LOCAL_LLM_URL", "LOCAL_LLM_MODEL"],
+      "Masterclass 카드뉴스 문구 생성을 위한 PC 로컬 LLM 설정입니다. 운영 인트라넷의 필수 의존성은 아닙니다.",
+      "재부팅 후 카드뉴스를 다시 생성해야 할 때만 Ollama/LM Studio를 켜고 npm run ops:check로 확인하세요.",
+      ["LOCAL_LLM_PROVIDER", "LOCAL_LLM_TIMEOUT_MS"],
+    ),
+    status(
+      "comfyui",
+      "ComfyUI 배경 생성",
+      ["COMFYUI_API_URL"],
+      "카드뉴스 배경 이미지를 로컬에서 생성하기 위한 선택 기능입니다. 꺼져 있어도 텍스트 카드뉴스는 동작합니다.",
+      "배경 생성이 필요할 때 COMFYUI_ENABLE=1, COMFYUI_WORKFLOW_PATH를 설정하고 ComfyUI를 켜세요.",
+      ["COMFYUI_ENABLE", "COMFYUI_WORKFLOW_PATH"],
+    ),
   ];
 }
 
@@ -259,5 +282,7 @@ export function getRuntimeHints() {
     archiveSourceSummary: archiveSourceCopy.summary,
     nodeEnv: process.env.NODE_ENV ?? "unknown",
     vercelEnv: process.env.VERCEL_ENV ?? "local",
+    localLlmUrl: process.env.LOCAL_LLM_URL ?? "http://127.0.0.1:11434",
+    comfyUrl: process.env.COMFYUI_API_URL ?? "http://127.0.0.1:8188",
   };
 }

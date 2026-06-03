@@ -80,6 +80,8 @@ type ArchiveWorkspaceProps = {
   initialDocuments: ArchiveDoc[];
   revisions: ArchiveRevisionRecord[];
   sourceApprovalPending: boolean;
+  returnHref?: string;
+  returnLabel?: string;
 };
 
 type AssistantMessage = {
@@ -318,6 +320,8 @@ export function ArchiveWorkspace({
   initialDocuments,
   revisions,
   sourceApprovalPending,
+  returnHref = "/",
+  returnLabel = "인트라넷으로 돌아가기",
 }: ArchiveWorkspaceProps) {
   const baseDocs = useMemo(
     () => (documentText ? splitSourceDocument(documentText) : initialDocuments),
@@ -752,6 +756,8 @@ export function ArchiveWorkspace({
       <ActivityHeartbeat page="/archive" />
       <ArchiveHeader
         levelLabel={archiveLevelLabel}
+        returnHref={returnHref}
+        returnLabel={returnLabel}
         subtle={!hasVisibleArchiveMaterial}
       />
 
@@ -1521,9 +1527,13 @@ function ArchiveProfileCard({
 
 function ArchiveHeader({
   levelLabel,
+  returnHref,
+  returnLabel,
   subtle = false,
 }: {
   levelLabel: string;
+  returnHref: string;
+  returnLabel: string;
   subtle?: boolean;
 }) {
   return (
@@ -1532,9 +1542,10 @@ function ArchiveHeader({
       <div className="flex h-16 items-center justify-between px-4 md:px-8">
         <div className="flex items-center gap-4">
           <Link
-            href="/"
+            href={returnHref}
             className="flex h-9 w-9 items-center justify-center border border-white/15 text-white/70 transition hover:bg-white hover:text-zinc-950"
-            aria-label="인트라넷으로 돌아가기"
+            aria-label={returnLabel}
+            title={returnLabel}
           >
             <ArrowLeft size={18} />
           </Link>

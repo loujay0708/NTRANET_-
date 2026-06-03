@@ -68,16 +68,16 @@ export default async function ArchiveAuditPage() {
         <BrandMark compact />
         <div className="flex items-center gap-2">
           <Link
-            href="/archive"
+            href="/archive?from=admin"
             className="brand-display border border-zinc-300 bg-white px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
           >
             Archive
           </Link>
           <Link
-            href="/"
+            href="/admin/representative"
             className="brand-display border border-zinc-300 bg-white px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
           >
-            Intranet
+            Console
           </Link>
         </div>
       </header>
@@ -95,7 +95,8 @@ export default async function ArchiveAuditPage() {
           </h1>
           <p className="mt-3 max-w-4xl text-sm leading-6 text-zinc-600">
             김안석 대표 관리자 전용 화면입니다. 접근자 이름, 이메일, IP, 위치
-            헤더, 문서 버전, 복원 기록을 함께 확인합니다.
+            헤더, 문서 버전, 복원 기록을 함께 확인합니다. 접속자 위치 지도는 이 화면 상단의
+            “지도 열기” 버튼으로 확인합니다.
           </p>
         </div>
 

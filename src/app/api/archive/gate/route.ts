@@ -1,9 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  expectedArchivePassphrase,
-  normalizeArchivePassphrase,
-  setArchiveGate,
-} from "@/lib/archive-gate";
+import { isArchivePassphraseValid, setArchiveGate } from "@/lib/archive-gate";
 import { recordArchiveAuditEvent } from "@/lib/archive-store";
 import { getRequestAuditContext } from "@/lib/request-context";
 import { getSession } from "@/lib/session";
@@ -29,10 +25,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as {
     passphrase?: string;
   };
-  const passphrase = normalizeArchivePassphrase(body.passphrase ?? "");
-  const expected = normalizeArchivePassphrase(expectedArchivePassphrase());
-
-  if (passphrase !== expected) {
+  if (!isArchivePassphraseValid(body.passphrase ?? "")) {
     await recordArchiveAuditEvent({
       eventType: "archive.gate.denied.passphrase",
       actor: user,

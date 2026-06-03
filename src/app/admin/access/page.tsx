@@ -23,10 +23,10 @@ export default async function AccessAdminPage() {
       <header className="mx-auto mb-6 flex w-full max-w-[1920px] items-center justify-between gap-4">
         <BrandMark compact />
         <Link
-          href="/"
+          href="/admin/representative"
           className="brand-display border border-zinc-300 bg-white px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
         >
-          Intranet
+          Console
         </Link>
       </header>
       <section className="mx-auto w-full max-w-[1920px] border border-zinc-200 bg-white shadow-[0_24px_70px_rgba(18,22,33,0.08)]">

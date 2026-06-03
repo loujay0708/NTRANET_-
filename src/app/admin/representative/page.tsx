@@ -112,8 +112,7 @@ export default async function RepresentativeConsolePage({
         <BrandMark compact />
         <div className="flex flex-wrap items-center justify-end gap-2">
           {[
-            ["Intranet", "/"],
-            ["Archive", "/archive"],
+            ["Archive", "/archive?from=admin"],
             ["Audit", "/admin/archive-audit"],
             ["Access", "/admin/access"],
             ["System", "/admin/system"],

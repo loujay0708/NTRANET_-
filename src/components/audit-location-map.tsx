@@ -1,11 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { geoMercator, geoPath, type GeoProjection } from "d3-geo";
-import { feature } from "topojson-client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import maplibregl, { type StyleSpecification } from "maplibre-gl";
 import { MapPin, Radar } from "lucide-react";
-import type { Feature, FeatureCollection, Geometry } from "geojson";
-import type { GeometryCollection, Topology } from "topojson-specification";
 
 type AuditLocationPoint = {
   id: string;
@@ -24,26 +21,29 @@ type ParsedPoint = AuditLocationPoint & {
   lng: number;
 };
 
-type ProvinceProperties = {
-  name?: string;
-  name_eng?: string;
-  code?: string;
-};
-
-type ProvinceTopology = Topology<{
-  skorea_provinces_2018_geo: GeometryCollection<ProvinceProperties>;
-}>;
-
 type AuditLocationMapProps = {
   points: AuditLocationPoint[];
 };
 
-const mapWidth = 760;
-const mapHeight = 560;
-const seoulFallbackProjection = geoMercator()
-  .center([127.8, 36.25])
-  .scale(5800)
-  .translate([mapWidth / 2, mapHeight / 2]);
+const seoulCenter: [number, number] = [126.978, 37.5665];
+const osmStyle: StyleSpecification = {
+  version: 8,
+  sources: {
+    osm: {
+      type: "raster",
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      tileSize: 256,
+      attribution: "© OpenStreetMap contributors",
+    },
+  },
+  layers: [
+    {
+      id: "osm",
+      type: "raster",
+      source: "osm",
+    },
+  ],
+};
 
 function parsePoint(point: AuditLocationPoint): ParsedPoint | null {
   const lat = Number(point.latitude);
@@ -53,7 +53,14 @@ function parsePoint(point: AuditLocationPoint): ParsedPoint | null {
     return null;
   }
 
-  if ((lat === 0 && lng === 0) || point.locationLabel.includes("unavailable")) {
+  if (
+    lat < -90 ||
+    lat > 90 ||
+    lng < -180 ||
+    lng > 180 ||
+    (lat === 0 && lng === 0) ||
+    point.locationLabel.toLowerCase().includes("unavailable")
+  ) {
     return null;
   }
 
@@ -67,33 +74,74 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
-function pointPosition(point: ParsedPoint, projection: GeoProjection) {
-  return projection([point.lng, point.lat]) ?? [mapWidth / 2, mapHeight / 2];
+function labelFor(point: AuditLocationPoint) {
+  return point.name && point.name !== "Unknown" ? point.name : "Unknown";
 }
 
-function clusterLabel(points: ParsedPoint[]) {
-  const knownNames = Array.from(
-    new Set(
-      points
-        .map((point) => point.name)
-        .filter((name) => name && name !== "Unknown"),
-    ),
-  );
+function createMarkerElement(point: ParsedPoint) {
+  const marker = document.createElement("button");
+  marker.type = "button";
+  marker.className =
+    "group flex translate-y-[-4px] items-center gap-2 rounded-full border border-zinc-950 bg-white/95 px-2.5 py-1.5 text-xs font-black text-zinc-950 shadow-[0_10px_24px_rgba(8,9,13,0.22)] transition hover:bg-zinc-950 hover:text-white";
+  marker.setAttribute("aria-label", `${labelFor(point)} 접속 위치`);
 
-  if (!knownNames.length) {
-    return "Unknown";
+  const dot = document.createElement("span");
+  dot.className = "block h-2.5 w-2.5 rounded-full bg-[#D6589F] ring-2 ring-[#85E4FF]";
+
+  const label = document.createElement("span");
+  label.className = "max-w-28 truncate";
+  label.textContent = labelFor(point);
+
+  marker.append(dot, label);
+  return marker;
+}
+
+function createPopupNode(point: ParsedPoint) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "min-w-[220px] max-w-[280px] text-sm text-zinc-800";
+
+  const title = document.createElement("div");
+  title.className = "text-base font-black text-zinc-950";
+  title.textContent = labelFor(point);
+
+  const email = document.createElement("div");
+  email.className = "mt-0.5 truncate text-xs text-zinc-500";
+  email.textContent = point.email;
+
+  const meta = document.createElement("dl");
+  meta.className = "mt-3 space-y-2";
+
+  const rows = [
+    ["Event", point.eventType],
+    ["IP", point.ipAddress],
+    ["Location", point.locationLabel],
+    ["Coordinates", `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`],
+    ["Time", formatDate(point.createdAt)],
+  ];
+
+  for (const [term, detail] of rows) {
+    const row = document.createElement("div");
+    const dt = document.createElement("dt");
+    const dd = document.createElement("dd");
+
+    dt.className = "text-[10px] font-black uppercase tracking-[0.12em] text-zinc-500";
+    dd.className = "mt-0.5 break-words font-semibold text-zinc-800";
+    dt.textContent = term;
+    dd.textContent = detail;
+    row.append(dt, dd);
+    meta.append(row);
   }
 
-  return knownNames.length > 2
-    ? `${knownNames.slice(0, 2).join(", ")} +${knownNames.length - 2}`
-    : knownNames.join(", ");
+  wrapper.append(title, email, meta);
+  return wrapper;
 }
 
 export function AuditLocationMap({ points }: AuditLocationMapProps) {
   const [open, setOpen] = useState(false);
-  const [provinces, setProvinces] =
-    useState<FeatureCollection<Geometry, ProvinceProperties> | null>(null);
   const [selectedPointId, setSelectedPointId] = useState("");
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<InstanceType<typeof maplibregl.Map> | null>(null);
+  const markersRef = useRef<InstanceType<typeof maplibregl.Marker>[]>([]);
   const parsedPoints = useMemo(
     () =>
       points
@@ -101,63 +149,119 @@ export function AuditLocationMap({ points }: AuditLocationMapProps) {
         .filter((point): point is ParsedPoint => Boolean(point)),
     [points],
   );
+  const missingPoints = useMemo(
+    () => points.filter((point) => !parsePoint(point)),
+    [points],
+  );
   const selectedPoint =
     parsedPoints.find((point) => point.id === selectedPointId) ??
-    parsedPoints[0];
-  const mapClusters = useMemo(() => {
-    const groups = new Map<string, ParsedPoint[]>();
-
-    for (const point of parsedPoints) {
-      const key = `${point.lat.toFixed(4)}:${point.lng.toFixed(4)}`;
-      groups.set(key, [...(groups.get(key) ?? []), point]);
-    }
-
-    return Array.from(groups.entries()).map(([id, group]) => ({
-      id,
-      lat: group[0].lat,
-      lng: group[0].lng,
-      label: clusterLabel(group),
-      points: group,
-    }));
-  }, [parsedPoints]);
+    parsedPoints[0] ??
+    null;
 
   useEffect(() => {
-    if (!open || provinces) {
+    if (!open || !mapContainerRef.current || mapRef.current) {
       return;
     }
 
-    let cancelled = false;
+    const firstPoint = parsedPoints[0];
+    const map = new maplibregl.Map({
+      container: mapContainerRef.current,
+      style: osmStyle,
+      center: firstPoint ? [firstPoint.lng, firstPoint.lat] : seoulCenter,
+      zoom: firstPoint ? 12 : 7,
+      minZoom: 5,
+      maxZoom: 18,
+      attributionControl: false,
+    });
 
-    async function loadMap() {
-      const response = await fetch(
-        "/maps/skorea-provinces-2018-topo-simple.json",
-      );
-      const topology = (await response.json()) as ProvinceTopology;
-      const collection = feature(
-        topology,
-        topology.objects.skorea_provinces_2018_geo,
-      ) as FeatureCollection<Geometry, ProvinceProperties>;
-
-      if (!cancelled) {
-        setProvinces(collection);
-      }
-    }
-
-    void loadMap();
+    map.addControl(
+      new maplibregl.NavigationControl({ visualizePitch: true }),
+      "top-right",
+    );
+    map.addControl(new maplibregl.FullscreenControl(), "top-right");
+    map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+    mapRef.current = map;
 
     return () => {
-      cancelled = true;
+      markersRef.current.forEach((marker) => marker.remove());
+      markersRef.current = [];
+      map.remove();
+      mapRef.current = null;
     };
-  }, [open, provinces]);
+  }, [open, parsedPoints]);
 
-  const projection = useMemo(() => {
-    if (!provinces) {
-      return seoulFallbackProjection;
+  useEffect(() => {
+    const map = mapRef.current;
+
+    if (!open || !map) {
+      return;
     }
 
-    return geoMercator().fitSize([mapWidth, mapHeight], provinces);
-  }, [provinces]);
-  const path = useMemo(() => geoPath(projection), [projection]);
+    markersRef.current.forEach((marker) => marker.remove());
+    markersRef.current = parsedPoints.map((point) => {
+      const marker = new maplibregl.Marker({
+        anchor: "bottom",
+        element: createMarkerElement(point),
+      })
+        .setLngLat([point.lng, point.lat])
+        .setPopup(
+          new maplibregl.Popup({
+            closeButton: true,
+            closeOnClick: false,
+            maxWidth: "320px",
+            offset: 18,
+          }).setDOMContent(createPopupNode(point)),
+        )
+        .addTo(map);
+
+      marker.getElement().addEventListener("click", () => {
+        setSelectedPointId(point.id);
+      });
+
+      return marker;
+    });
+
+    if (parsedPoints.length === 1) {
+      map.easeTo({
+        center: [parsedPoints[0].lng, parsedPoints[0].lat],
+        zoom: Math.max(map.getZoom(), 13),
+        duration: 500,
+      });
+    }
+
+    if (parsedPoints.length > 1) {
+      const bounds = parsedPoints.reduce(
+        (nextBounds, point) => nextBounds.extend([point.lng, point.lat]),
+        new maplibregl.LngLatBounds(
+          [parsedPoints[0].lng, parsedPoints[0].lat],
+          [parsedPoints[0].lng, parsedPoints[0].lat],
+        ),
+      );
+
+      map.fitBounds(bounds, {
+        duration: 600,
+        maxZoom: 14,
+        padding: 72,
+      });
+    }
+
+    map.resize();
+  }, [open, parsedPoints]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+
+    if (!open || !map || !selectedPoint) {
+      return;
+    }
+
+    map.flyTo({
+      center: [selectedPoint.lng, selectedPoint.lat],
+      zoom: Math.max(map.getZoom(), 13),
+      duration: 500,
+    });
+  }, [open, selectedPoint]);
 
   return (
     <section className="mx-auto mb-6 w-full max-w-[1920px] border border-zinc-200 bg-white shadow-sm">
@@ -167,8 +271,8 @@ export function AuditLocationMap({ points }: AuditLocationMapProps) {
             Location Trace
           </p>
           <h2 className="mt-2 text-2xl font-black">접속자 위치 지도</h2>
-          <p className="mt-2 text-sm text-zinc-500">
-            southkorea-maps 2018 시도 경계 위에 접속자 좌표와 이름을 표시합니다.
+          <p className="mt-2 text-sm leading-6 text-zinc-500">
+            MapLibre GL JS 기반 지도에 좌표가 기록된 감사 이벤트만 표시합니다.
           </p>
         </div>
         <button
@@ -182,214 +286,117 @@ export function AuditLocationMap({ points }: AuditLocationMapProps) {
       </div>
 
       {open ? (
-        parsedPoints.length ? (
-          <div className="grid gap-0 xl:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.65fr)]">
-            <div className="relative min-h-[420px] overflow-hidden bg-[#edf1f7] md:min-h-[560px]">
-              <svg
-                viewBox={`0 0 ${mapWidth} ${mapHeight}`}
-                role="img"
-                aria-label="대한민국 접속자 위치 지도"
-                className="h-full min-h-[420px] w-full md:min-h-[560px]"
-              >
-                <defs>
-                  <pattern
-                    id="mapGrid"
-                    width="28"
-                    height="28"
-                    patternUnits="userSpaceOnUse"
-                  >
-                    <path
-                      d="M 28 0 L 0 0 0 28"
-                      fill="none"
-                      stroke="rgba(8,9,13,0.08)"
-                      strokeWidth="1"
-                    />
-                  </pattern>
-                  <filter id="pinGlow" x="-70%" y="-70%" width="240%" height="240%">
-                    <feGaussianBlur stdDeviation="5" result="blur" />
-                    <feMerge>
-                      <feMergeNode in="blur" />
-                      <feMergeNode in="SourceGraphic" />
-                    </feMerge>
-                  </filter>
-                </defs>
-                <rect width={mapWidth} height={mapHeight} fill="url(#mapGrid)" />
-                <path
-                  d="M36 74 C190 150 230 214 318 256 S520 354 724 428"
-                  fill="none"
-                  stroke="rgba(8,9,13,0.13)"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M102 524 C232 438 316 332 374 224 S526 72 700 34"
-                  fill="none"
-                  stroke="rgba(214,88,159,0.18)"
-                  strokeWidth="4"
-                  strokeLinecap="round"
-                />
-                {provinces
-                  ? provinces.features.map((province, index) => (
-                      <path
-                        key={province.properties?.code ?? index}
-                        d={path(province as Feature<Geometry, ProvinceProperties>) ?? ""}
-                        fill={
-                          province.properties?.name_eng === "Seoul"
-                            ? "rgba(133,228,255,0.42)"
-                            : "rgba(255,255,255,0.74)"
-                        }
-                        stroke="rgba(8,9,13,0.34)"
-                        strokeWidth="1.2"
-                        vectorEffect="non-scaling-stroke"
-                      >
-                        <title>
-                          {province.properties?.name ??
-                            province.properties?.name_eng ??
-                            "Province"}
-                        </title>
-                      </path>
-                    ))
-                  : null}
-                {mapClusters.map((cluster) => {
-                  const anchor = cluster.points[0];
-                  const [x, y] = pointPosition(anchor, projection);
-                  const selected = cluster.points.some(
-                    (point) => point.id === selectedPoint?.id,
-                  );
-
-                  return (
-                    <g
-                      key={cluster.id}
-                      className="cursor-pointer"
-                      onClick={() =>
-                        setSelectedPointId(
-                          cluster.points.find((point) => point.name !== "Unknown")
-                            ?.id ?? cluster.points[0].id,
-                        )
-                      }
-                      transform={`translate(${x} ${y})`}
-                    >
-                      <circle
-                        r={selected ? 13 : 10}
-                        fill={selected ? "#85E4FF" : "#D6589F"}
-                        stroke="#08090d"
-                        strokeWidth="3"
-                        filter="url(#pinGlow)"
-                      />
-                      <circle r="3.5" fill="#08090d" />
-                      <text
-                        x="16"
-                        y="-12"
-                        className="fill-zinc-950 text-[13px] font-black"
-                        paintOrder="stroke"
-                        stroke="white"
-                        strokeWidth="4"
-                      >
-                        {cluster.label}
-                      </text>
-                    </g>
-                  );
-                })}
-                <g className="fill-zinc-500 text-[11px] font-black uppercase tracking-[0.16em]">
-                  <text x="28" y="38">
-                    South Korea Administrative Map
-                  </text>
-                  <text x="28" y="56">
-                    KOSTAT 2018 / southkorea-maps
-                  </text>
-                </g>
-              </svg>
+        <div className="grid gap-0 xl:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.65fr)]">
+          <div className="relative min-h-[420px] overflow-hidden bg-[#edf1f7] md:min-h-[560px]">
+            {parsedPoints.length ? (
+              <div ref={mapContainerRef} className="h-full min-h-[420px] w-full md:min-h-[560px]" />
+            ) : (
+              <div className="flex min-h-[420px] items-center justify-center p-6 text-center text-sm font-semibold text-zinc-500 md:min-h-[560px]">
+                좌표가 포함된 감사 이벤트가 아직 없습니다.
+              </div>
+            )}
+            <div className="pointer-events-none absolute left-4 top-4 border border-white/70 bg-white/90 px-3 py-2 text-xs font-black text-zinc-700 shadow-sm">
+              좌표 {parsedPoints.length}건 · 좌표 없음 {missingPoints.length}건
             </div>
-            <aside className="border-t border-zinc-200 bg-[#fbfcfe] p-5 xl:border-l xl:border-t-0">
-              {selectedPoint ? (
-                <div className="border border-zinc-200 bg-white p-4">
-                  <div className="flex items-start gap-3">
-                    <div className="brand-gradient flex h-10 w-10 shrink-0 items-center justify-center text-zinc-950">
-                      <MapPin size={18} />
+          </div>
+          <aside className="border-t border-zinc-200 bg-[#fbfcfe] p-5 xl:border-l xl:border-t-0">
+            {selectedPoint ? (
+              <div className="border border-zinc-200 bg-white p-4">
+                <div className="flex items-start gap-3">
+                  <div className="brand-gradient flex h-10 w-10 shrink-0 items-center justify-center text-zinc-950">
+                    <MapPin size={18} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-lg font-black">
+                      {labelFor(selectedPoint)}
                     </div>
-                    <div className="min-w-0">
-                      <div className="truncate text-lg font-black">
-                        {selectedPoint.name}
-                      </div>
-                      <div className="truncate text-xs text-zinc-500">
-                        {selectedPoint.email}
-                      </div>
+                    <div className="truncate text-xs text-zinc-500">
+                      {selectedPoint.email}
                     </div>
                   </div>
-                  <dl className="mt-4 space-y-3 text-sm">
-                    <div>
-                      <dt className="text-xs font-black uppercase tracking-[0.14em] text-zinc-500">
-                        Event
-                      </dt>
-                      <dd className="mt-1 font-semibold">
-                        {selectedPoint.eventType}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs font-black uppercase tracking-[0.14em] text-zinc-500">
-                        Location
-                      </dt>
-                      <dd className="mt-1 leading-6">
-                        {selectedPoint.locationLabel}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs font-black uppercase tracking-[0.14em] text-zinc-500">
-                        Coordinates
-                      </dt>
-                      <dd className="mt-1 font-mono text-xs">
-                        {selectedPoint.lat.toFixed(5)},{" "}
-                        {selectedPoint.lng.toFixed(5)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs font-black uppercase tracking-[0.14em] text-zinc-500">
-                        IP / Time
-                      </dt>
-                      <dd className="mt-1 font-mono text-xs">
-                        {selectedPoint.ipAddress}
-                      </dd>
-                      <dd className="mt-1 text-xs text-zinc-500">
-                        {formatDate(selectedPoint.createdAt)}
-                      </dd>
-                    </div>
-                  </dl>
-                  <a
-                    href={`https://www.openstreetmap.org/?mlat=${selectedPoint.lat}&mlon=${selectedPoint.lng}#map=15/${selectedPoint.lat}/${selectedPoint.lng}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-4 flex h-10 items-center justify-center border border-zinc-300 text-xs font-black uppercase tracking-[0.14em] transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
-                  >
-                    OpenStreetMap
-                  </a>
                 </div>
-              ) : null}
-              <div className="mt-4 max-h-64 space-y-2 overflow-auto thin-scrollbar">
-                {parsedPoints.map((point) => (
-                  <button
-                    key={point.id}
-                    type="button"
-                    onClick={() => setSelectedPointId(point.id)}
-                    className={`w-full border p-3 text-left transition ${
-                      point.id === selectedPoint?.id
-                        ? "border-zinc-950 bg-zinc-950 text-white"
-                        : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-950"
-                    }`}
-                  >
-                    <div className="font-bold">{point.name}</div>
-                    <div className="mt-1 truncate text-xs opacity-70">
-                      {point.locationLabel}
-                    </div>
-                  </button>
-                ))}
+                <dl className="mt-4 space-y-3 text-sm">
+                  <div>
+                    <dt className="text-xs font-black uppercase tracking-[0.14em] text-zinc-500">
+                      Event
+                    </dt>
+                    <dd className="mt-1 font-semibold">{selectedPoint.eventType}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-black uppercase tracking-[0.14em] text-zinc-500">
+                      Location
+                    </dt>
+                    <dd className="mt-1 leading-6">{selectedPoint.locationLabel}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-black uppercase tracking-[0.14em] text-zinc-500">
+                      Coordinates
+                    </dt>
+                    <dd className="mt-1 font-mono text-xs">
+                      {selectedPoint.lat.toFixed(5)}, {selectedPoint.lng.toFixed(5)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-black uppercase tracking-[0.14em] text-zinc-500">
+                      IP / Time
+                    </dt>
+                    <dd className="mt-1 font-mono text-xs">{selectedPoint.ipAddress}</dd>
+                    <dd className="mt-1 text-xs text-zinc-500">
+                      {formatDate(selectedPoint.createdAt)}
+                    </dd>
+                  </div>
+                </dl>
+                <a
+                  href={`https://www.openstreetmap.org/?mlat=${selectedPoint.lat}&mlon=${selectedPoint.lng}#map=15/${selectedPoint.lat}/${selectedPoint.lng}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-4 flex h-10 items-center justify-center border border-zinc-300 text-xs font-black uppercase tracking-[0.14em] transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+                >
+                  OpenStreetMap
+                </a>
               </div>
-            </aside>
-          </div>
-        ) : (
-          <div className="p-6 text-sm text-zinc-500">
-            좌표가 포함된 감사 이벤트가 아직 없습니다.
-          </div>
-        )
+            ) : null}
+
+            <div className="mt-4 max-h-64 space-y-2 overflow-auto thin-scrollbar">
+              {parsedPoints.map((point) => (
+                <button
+                  key={point.id}
+                  type="button"
+                  onClick={() => setSelectedPointId(point.id)}
+                  className={`w-full border p-3 text-left transition ${
+                    point.id === selectedPoint?.id
+                      ? "border-zinc-950 bg-zinc-950 text-white"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-950"
+                  }`}
+                >
+                  <div className="font-bold">{labelFor(point)}</div>
+                  <div className="mt-1 truncate text-xs opacity-70">
+                    {point.locationLabel}
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            {missingPoints.length ? (
+              <div className="mt-5 border border-dashed border-zinc-300 bg-white p-4">
+                <div className="text-xs font-black uppercase tracking-[0.16em] text-zinc-500">
+                  좌표 없음
+                </div>
+                <div className="mt-3 max-h-44 space-y-2 overflow-auto thin-scrollbar">
+                  {missingPoints.slice(0, 30).map((point) => (
+                    <div key={point.id} className="text-xs leading-5 text-zinc-500">
+                      <span className="font-bold text-zinc-700">{labelFor(point)}</span>
+                      {" · "}
+                      {point.ipAddress}
+                      {" · "}
+                      {formatDate(point.createdAt)}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </aside>
+        </div>
       ) : null}
     </section>
   );

@@ -1,8 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent, MouseEvent, ReactNode } from "react";
+import { prepare, layout } from "@chenglou/pretext";
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   Award,
   Bell,
   BookOpen,
@@ -15,10 +19,12 @@ import {
   FileText,
   FolderOpen,
   Globe2,
+  ImageIcon,
   LayoutDashboard,
   LockKeyhole,
   Megaphone,
   Search,
+  Sparkles,
   Trophy,
   UserCircle,
   Users,
@@ -112,6 +118,15 @@ type FeedbackItem = {
 
 type TeacherResourceUpload = IntranetResourceRecord;
 
+type FilePreview = {
+  id: string;
+  title: string;
+  fileName: string;
+  url?: string;
+  mimeType?: string;
+  note?: string;
+};
+
 type CourseCatalogItem = {
   id: string;
   subject: string;
@@ -131,7 +146,52 @@ type MasterclassItem = {
   location: string;
   posterUrl: string;
   summary: string;
+  sourceUrl: string;
   links: { label: string; url: string }[];
+};
+
+type TextFit = {
+  className: string;
+  lineClamp: string;
+};
+
+type CellAlignment = "left" | "center" | "right";
+
+type CellStyle = {
+  fill?: string;
+  color?: string;
+  size?: string;
+  align?: CellAlignment;
+  bold?: boolean;
+};
+
+type CardNewsSlide = {
+  id: string;
+  eyebrow: string;
+  title: string;
+  body: string;
+  bullets: string[];
+  footer: string;
+  accent: string;
+  backgroundPrompt: string;
+  backgroundImageUrl?: string;
+};
+
+type CardNewsSpec = {
+  id: string;
+  sessionId: string;
+  provider: "local-llm" | "fallback";
+  providerLabel: string;
+  generatedAt: string;
+  slides: CardNewsSlide[];
+  notes: string[];
+  comfy: {
+    enabled: boolean;
+    endpoint: string;
+    workflowQueued: boolean;
+    promptIds: string[];
+    message: string;
+  };
 };
 
 const navBase = [
@@ -504,7 +564,7 @@ const contests: Contest[] = [
     organizer: "부산광역시 / 부산기술창업투자원",
     source: "Contest Korea",
     url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=031410001&Txt_gbn=1&str_no=202605130071",
-    posterUrl: "https://www.contestkorea.com/admincenter/files/meet/202605131650450022116.png",
+    posterUrl: "/contests/busan-startup-idea.png",
     deadline: "2026-06-07",
     category: "창업",
     audience: "전국 17~39세 고등학생 및 대학(원)생, 2~6명 팀",
@@ -518,7 +578,7 @@ const contests: Contest[] = [
     organizer: "인천광역시 외 / 인천광역시",
     source: "Contest Korea",
     url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=031410001&Txt_gbn=1&str_no=202604230046",
-    posterUrl: "https://www.contestkorea.com/admincenter/files/meet/202604231309117736320.png",
+    posterUrl: "/contests/incheon-publicdata-ai.png",
     deadline: "2026-06-12",
     category: "공공데이터·AI",
     audience: "대한민국 국민 누구나, 개인 또는 팀",
@@ -532,7 +592,7 @@ const contests: Contest[] = [
     organizer: "국립광주과학관",
     source: "Contest Korea",
     url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=030310001&int_gbn=1&str_no=202603230018",
-    posterUrl: "https://www.contestkorea.com/admincenter/files/meet/202604030918009696078.png",
+    posterUrl: "/contests/ai-creative-2026.png",
     deadline: "2026-06-30",
     category: "AI 창작",
     audience: "11세 이상 대한민국 국민 누구나, 음악분야 중고등부 14~19세",
@@ -546,7 +606,7 @@ const contests: Contest[] = [
     organizer: "과학기술정보통신부 / 정보통신산업진흥원, 한국전파진흥협회",
     source: "Contest Korea",
     url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=031410001&Txt_gbn=1&str_no=202605130067",
-    posterUrl: "https://www.contestkorea.com/admincenter/files/meet/202605141024468582459.png",
+    posterUrl: "/contests/ai-xr-service-2026.png",
     deadline: "2026-06-26",
     category: "AI·XR",
     audience: "AI·가상융합 서비스 개발에 관심 있는 누구나, 19세 미만 학생 부문 포함",
@@ -560,13 +620,83 @@ const contests: Contest[] = [
     organizer: "한국정보기술진흥원",
     source: "Contest Korea",
     url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=030310001&int_gbn=1&str_no=202605020002",
-    posterUrl: "https://www.contestkorea.com/admincenter/files/meet/202605021330204734116.png",
+    posterUrl: "/contests/koai-2026.png",
     deadline: "2026-06-07",
     category: "AI/SW",
     audience: "중학생, 고등학생",
     tags: ["AI", "올림피아드", "중학생", "고등학생"],
     summary: "AI/SW 관심 학생에게 직접 맞는 기술 역량 대회입니다. 창업형 대회와 별도로 포트폴리오에 넣기 좋은 역량 검증형 대회로 표시했습니다.",
     verifiedBy: "Contest Korea 목록 및 상세 공고 참가대상",
+  },
+  {
+    id: "tourism-souvenir-2026",
+    title: "2026 대한민국 관광공모전 기념품 부문",
+    organizer: "문화체육관광부 / 한국관광공사",
+    source: "Contest Korea",
+    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=031410001&Txt_gbn=1&str_no=202605070001",
+    posterUrl: "/contests/tourism-souvenir-2026.jpeg",
+    deadline: "2026-05-28",
+    category: "창업·상품",
+    audience: "누구나, 중학생, 고등학생 포함",
+    tags: ["관광기념품", "상품기획", "창업", "고등학생 가능"],
+    summary: "관광 기념품 아이디어와 실물 상품성을 평가하는 공모전입니다. 브랜드, 디자인, 상품화 관점을 익히는 팀 프로젝트와 연결하기 좋습니다.",
+    verifiedBy: "Contest Korea 참가대상: 누구나, 중학생, 고등학생 포함",
+  },
+  {
+    id: "weather-bigdata-ai-2026",
+    title: "2026 날씨 빅데이터·AI 활용 창업경진대회",
+    organizer: "기상청",
+    source: "Contest Korea",
+    url: "https://contestkorea.com/sub/view.php?Txt_bcode=030310001&Txt_gbn=1&str_no=202604240042",
+    posterUrl: "/contests/weather-bigdata-ai-2026.jpg",
+    deadline: "2026-05-31",
+    category: "공공데이터·AI",
+    audience: "고등학생, 대학생, 대학원생, 일반인",
+    tags: ["날씨데이터", "AI", "창업경진대회", "고등학생 가능"],
+    summary: "기상 데이터와 AI를 활용해 서비스 아이디어를 검증하는 대회입니다. 데이터 기반 스타트업 아이디어를 발전시키는 데 적합합니다.",
+    verifiedBy: "Contest Korea 참가대상: 고등학생 포함, 일정 공고 확인",
+  },
+  {
+    id: "engineering-2026",
+    title: "2026 엔지니어링 경진대회",
+    organizer: "한국엔지니어링협회 등",
+    source: "Contest Korea",
+    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=030310001&Txt_gbn=1&str_no=202603030036",
+    posterUrl: "/contests/engineering-2026.jpg",
+    deadline: "2026-06-30",
+    category: "공학·IT",
+    audience: "중학생, 고등학생, 대학생, 대학원생",
+    tags: ["엔지니어링", "기술기획", "중학생", "고등학생"],
+    summary: "공학적 문제 해결과 기술 제안을 다루는 경진대회입니다. NCS의 AI/SW·제조·기술 프로젝트 학생에게 맞습니다.",
+    verifiedBy: "Contest Korea 참가대상: 중학생, 고등학생 포함",
+  },
+  {
+    id: "highschool-ai-sw-2026",
+    title: "2026년 고교 AI·SW 챌린지 대회",
+    organizer: "AI·SW 교육 주관기관",
+    source: "Contest Korea",
+    url: "https://www.contestkorea.com/sub/view.php?Txt_aarea=&Txt_area=&Txt_code1=&Txt_key=all&Txt_sGn=21&Txt_sortkey=a.int_sort&Txt_sortword=desc&Txt_word=&Txt_year=2026&displayrow=20&int_gbn=1&str_no=202605140064",
+    posterUrl: "/contests/highschool-ai-sw-2026.jpg",
+    deadline: "2026-06-30",
+    category: "AI/SW",
+    audience: "고등학생",
+    tags: ["AI", "SW", "고등학생", "챌린지"],
+    summary: "고등학생 대상 AI·SW 챌린지로, 알고리즘과 실전 문제 해결 경험을 포트폴리오로 남기기 좋습니다.",
+    verifiedBy: "Contest Korea 참가대상: 고등학생",
+  },
+  {
+    id: "ansan-startup-2026",
+    title: "2026 안산 스타트업 청년창업 경진대회",
+    organizer: "경기도 안산시",
+    source: "Contest Korea",
+    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=030310001&Txt_gbn=1&str_no=202604270082",
+    posterUrl: "/contests/ansan-startup-2026.jpg",
+    deadline: "2026-05-13",
+    category: "스타트업",
+    audience: "중학생, 고등학생, 대학생, 대학원생, 일반인",
+    tags: ["스타트업", "청년창업", "중학생", "고등학생"],
+    summary: "지역 기반 청년창업 경진대회입니다. 사업계획, 시장성, 실행력을 점검하는 팀에게 추천합니다.",
+    verifiedBy: "Contest Korea 참가대상: 중학생, 고등학생 포함",
   },
 ];
 
@@ -578,12 +708,69 @@ const masterclassItems: MasterclassItem[] = [
     role: "인텔 코리아 부사장",
     date: "2026-06-04",
     location: "넥스트챌린지스쿨 캠퍼스, 이화여대길 59 2층",
-    posterUrl: "/masterclass/song-yuri-masterclass.svg",
+    posterUrl: "/masterclass/song-yuri-masterclass.jpg",
     summary:
-      "사용자 제공 포스터의 일정과 주제를 기준으로 등록했습니다. 송유리 부사장의 인텔 코리아 직책은 넥스트챌린지 관련 보도에서 교차 확인했습니다.",
+      "NCS Media ALL EVENT의 Master Class 공지와 공식 카드뉴스를 기준으로 등록했습니다.",
+    sourceUrl: "https://www.ncschool.ai/media/?q=YToyOntzOjQ6InBhZ2UiO2k6MTtzOjEyOiJrZXl3b3JkX3R5cGUiO3M6MzoiYWxsIjt9&bmode=view&idx=171569140&t=board",
     links: [
-      { label: "NCS 공식 Master Class 섹션", url: "https://www.ncschool.ai/" },
-      { label: "송유리 부사장 관련 보도", url: "https://dbr.donga.com/kfocus/view/article_no/764" },
+      { label: "NCS 공식 공지", url: "https://www.ncschool.ai/media/?q=YToyOntzOjQ6InBhZ2UiO2k6MTtzOjEyOiJrZXl3b3JkX3R5cGUiO3M6MzoiYWxsIjt9&bmode=view&idx=171569140&t=board" },
+      { label: "참가 신청", url: "https://docs.google.com/forms/d/e/1FAIpQLSdjI6TdnWPAImvA7Hk8IX9uRJr2H_E7nhvT-mlPZfeUe3FNlw/viewform" },
+    ],
+  },
+  {
+    id: "byeon-juyoung-igc",
+    title: "글로벌 대학 진학과 국내 해외교육 시스템",
+    speaker: "변주영",
+    role: "인천글로벌캠퍼스운영재단 대표이사",
+    date: "2026-04-16",
+    location: "넥스트챌린지스쿨 캠퍼스",
+    posterUrl: "/masterclass/byeon-juyoung-masterclass.jpg",
+    summary: "인천글로벌캠퍼스와 글로벌 대학 진학 구조를 다룬 학부모 초청 Master Class입니다.",
+    sourceUrl: "https://www.ncschool.ai/media/?q=YToyOntzOjQ6InBhZ2UiO2k6MTtzOjEyOiJrZXl3b3JkX3R5cGUiO3M6MzoiYWxsIjt9&bmode=view&idx=170649664&t=board",
+    links: [
+      { label: "NCS 공식 공지", url: "https://www.ncschool.ai/media/?q=YToyOntzOjQ6InBhZ2UiO2k6MTtzOjEyOiJrZXl3b3JkX3R5cGUiO3M6MzoiYWxsIjt9&bmode=view&idx=170649664&t=board" },
+    ],
+  },
+  {
+    id: "yoo-hee-dong-climate",
+    title: "기후위기 시대, 알아야 할 사실들",
+    speaker: "유희동",
+    role: "전 대한민국 기상청장, 연세대학교 특임교수",
+    date: "2026-03-10",
+    location: "넥스트챌린지스쿨 캠퍼스",
+    posterUrl: "/masterclass/yoo-hee-dong-masterclass.png",
+    summary: "기후위기를 과학과 정책 관점에서 이해하는 NCS Master Class입니다.",
+    sourceUrl: "https://www.ncschool.ai/media/?q=YToyOntzOjQ6InBhZ2UiO2k6MTtzOjEyOiJrZXl3b3JkX3R5cGUiO3M6MzoiYWxsIjt9&bmode=view&idx=170281112&t=board",
+    links: [
+      { label: "NCS 공식 공지", url: "https://www.ncschool.ai/media/?q=YToyOntzOjQ6InBhZ2UiO2k6MTtzOjEyOiJrZXl3b3JkX3R5cGUiO3M6MzoiYWxsIjt9&bmode=view&idx=170281112&t=board" },
+    ],
+  },
+  {
+    id: "geneva-stein-thinking",
+    title: "How to Think Clearly: 세계가 주목하는 사고의 기술",
+    speaker: "Geneva Stein",
+    role: "Minerva University 교수",
+    date: "2025-11-06",
+    location: "넥스트챌린지스쿨 캠퍼스",
+    posterUrl: "/masterclass/geneva-stein-masterclass.png",
+    summary: "생각하는 방법을 훈련하는 NCS Master Class로, 문제 정의와 사고 구조화를 다룹니다.",
+    sourceUrl: "https://www.ncschool.ai/Media/?bmode=view&idx=168492508",
+    links: [
+      { label: "NCS 공식 공지", url: "https://www.ncschool.ai/Media/?bmode=view&idx=168492508" },
+    ],
+  },
+  {
+    id: "jonathan-powers-context",
+    title: "Reading Beneath the Surface: Using Context to Communicate Effectively",
+    speaker: "Jonathan Powers",
+    role: "Minerva University 교수",
+    date: "2025-09-18",
+    location: "넥스트챌린지스쿨 대강당",
+    posterUrl: "/masterclass/jonathan-powers-masterclass.png",
+    summary: "맥락을 읽고 해석하는 힘, 그리고 더 효과적으로 소통하는 방법을 다룬 특강입니다.",
+    sourceUrl: "https://www.ncschool.ai/Media/?bmode=view&idx=167531140",
+    links: [
+      { label: "NCS 공식 공지", url: "https://www.ncschool.ai/Media/?bmode=view&idx=167531140" },
     ],
   },
 ];
@@ -639,6 +826,88 @@ function dDay(deadline: string) {
 
   if (diff === 0) return "D-DAY";
   return diff > 0 ? `D-${diff}` : `D+${Math.abs(diff)}`;
+}
+
+function fitText(text: string, width: number, font = "800 16px Inter, sans-serif", lineHeight = 22): TextFit {
+  try {
+    const measured = layout(prepare(text, font, { wordBreak: "keep-all" }), width, lineHeight);
+    if (measured.lineCount <= 2) return { className: "text-base", lineClamp: "line-clamp-2" };
+    if (measured.lineCount <= 3) return { className: "text-[15px]", lineClamp: "line-clamp-3" };
+    return { className: "text-sm", lineClamp: "line-clamp-3" };
+  } catch {
+    return { className: "text-base", lineClamp: "line-clamp-3" };
+  }
+}
+
+function defaultCardNews(session: MasterclassItem): CardNewsSpec {
+  const date = formatDate(session.date);
+  return {
+    id: `default-${session.id}`,
+    sessionId: session.id,
+    provider: "fallback",
+    providerLabel: "ready-made overlay",
+    generatedAt: session.date,
+    notes: ["로컬 LLM 생성 전 기본 카드뉴스 스펙입니다."],
+    comfy: {
+      enabled: false,
+      endpoint: "local",
+      workflowQueued: false,
+      promptIds: [],
+      message: "로컬 LLM 생성 버튼을 누르면 ComfyUI 배경 프롬프트도 함께 준비됩니다.",
+    },
+    slides: [
+      {
+        id: "cover",
+        eyebrow: "NCS MASTERCLASS",
+        title: session.title,
+        body: `${session.speaker} · ${session.role}`,
+        bullets: [date, session.location],
+        footer: "NEXT CHALLENGE SCHOOL",
+        accent: "#85E4FF",
+        backgroundPrompt: "NCS masterclass premium abstract background, no text, no letters",
+      },
+      {
+        id: "speaker",
+        eyebrow: "SPEAKER",
+        title: session.speaker,
+        body: session.role,
+        bullets: ["공식 포스터 기준 연사 정보", "강연 전 빠르게 보는 핵심 프로필"],
+        footer: "연사 소개",
+        accent: "#D6589F",
+        backgroundPrompt: "Speaker profile abstract background, no text, no letters",
+      },
+      {
+        id: "topic",
+        eyebrow: "THEME",
+        title: "강연 핵심",
+        body: session.summary,
+        bullets: ["왜 중요한가", "무엇을 질문할까", "프로젝트와 어떻게 연결할까"],
+        footer: "핵심 질문",
+        accent: "#111827",
+        backgroundPrompt: "Modern learning theme background, no text, no letters",
+      },
+      {
+        id: "ncs",
+        eyebrow: "NCS CONNECTION",
+        title: "NCS 학습 연결",
+        body: "강연 내용을 창업, 기술, 글로벌 관점의 프로젝트 언어로 정리합니다.",
+        bullets: ["팀 토론", "프로젝트 아이디어", "포트폴리오 기록"],
+        footer: "수업 연계",
+        accent: "#0f766e",
+        backgroundPrompt: "Project learning background, no text, no letters",
+      },
+      {
+        id: "info",
+        eyebrow: "INFO",
+        title: "일정 안내",
+        body: `${date} · ${session.location}`,
+        bullets: ["공식 공지 확인", "참석 전 질문 준비"],
+        footer: "공식 출처 기반",
+        accent: "#7c3aed",
+        backgroundPrompt: "Calendar event background, no text, no letters",
+      },
+    ],
+  };
 }
 
 function buildMonth(year: number, month: number) {
@@ -729,6 +998,12 @@ export function IntranetDashboard({
     tone: "success" | "error";
     text: string;
   } | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [filePreview, setFilePreview] = useState<FilePreview | null>(null);
+  const [activeMasterclassId, setActiveMasterclassId] = useState(masterclassItems[0]?.id ?? "");
+  const [activeCardNewsIndex, setActiveCardNewsIndex] = useState(0);
+  const [cardNewsSpecs, setCardNewsSpecs] = useState<Record<string, CardNewsSpec>>({});
+  const [cardNewsPending, setCardNewsPending] = useState(false);
 
   const navItems = navBase.filter((item) => item.id !== "manage" || teacher);
   const allBoardItems = [...teacherPosts, ...boardItems];
@@ -756,6 +1031,16 @@ export function IntranetDashboard({
     allBoardItems[0];
   const archiveEntryTargetId = archiveEntryTarget?.id ?? "system-check-dot";
   const archiveEntryClickCount = archiveEntryTarget?.clickCount ?? 5;
+  const activeMasterclass =
+    masterclassItems.find((session) => session.id === activeMasterclassId) ??
+    masterclassItems[0];
+  const activeCardNews = activeMasterclass
+    ? cardNewsSpecs[activeMasterclass.id] ?? defaultCardNews(activeMasterclass)
+    : null;
+  const activeSlide =
+    activeCardNews?.slides[
+      Math.min(activeCardNewsIndex, Math.max(activeCardNews.slides.length - 1, 0))
+    ];
 
   function openAssignment(item: BoardItem) {
     setSelectedSubject(item.subject);
@@ -763,8 +1048,48 @@ export function IntranetDashboard({
     openView("assignments");
   }
 
+  function notify(message: string) {
+    setActionNotice(message);
+  }
+
+  async function generateCardNews(session: MasterclassItem) {
+    setCardNewsPending(true);
+    try {
+      const response = await fetch("/api/masterclass/cardnews/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session, force: true }),
+      });
+
+      if (!response.ok) {
+        throw new Error("카드뉴스 자동화 API 호출에 실패했습니다.");
+      }
+
+      const data = (await response.json()) as { cardNews?: CardNewsSpec };
+      if (!data.cardNews) {
+        throw new Error("카드뉴스 응답이 비어 있습니다.");
+      }
+
+      setCardNewsSpecs((current) => ({
+        ...current,
+        [session.id]: data.cardNews!,
+      }));
+      setActiveCardNewsIndex(0);
+      notify(
+        data.cardNews.provider === "local-llm"
+          ? "로컬 LLM 기반 카드뉴스 문구를 생성했습니다."
+          : "로컬 LLM 연결이 없어 기본 스펙으로 카드뉴스를 구성했습니다.",
+      );
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "카드뉴스 생성 중 오류가 발생했습니다.");
+    } finally {
+      setCardNewsPending(false);
+    }
+  }
+
   function openView(view: ViewId) {
     if (view === "manage" && !teacher) {
+      notify("교사용 운영 화면은 교사 계정에서만 열 수 있습니다.");
       setActiveView("home");
       return;
     }
@@ -837,7 +1162,6 @@ export function IntranetDashboard({
 
     if (!title) return;
 
-    form.delete("resourceFile");
     form.set("resourceFileName", fileName);
 
     setTeacherSavePending(true);
@@ -1189,6 +1513,8 @@ export function IntranetDashboard({
                 item={selectedAssignment}
                 items={selectedSubjectItems.length ? selectedSubjectItems : allBoardItems.slice(0, 6)}
                 onOpen={openAssignment}
+                onPreview={(file) => setFilePreview(file)}
+                onNotice={notify}
               />
             </div>
           </section>
@@ -1199,18 +1525,25 @@ export function IntranetDashboard({
             <ViewHeader title="프로젝트" description="수업 과제를 실제 프로젝트 산출물과 포트폴리오 흐름으로 묶어 봅니다." />
             <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {[
-                ["스타트업 빌드업", "고객 문제, MVP, 비즈니스모델 검증 과제를 한 보드로 정리합니다.", "startup"],
-                ["AI·데이터 실험", "AI 기술산업생태계, AI윤리, 데이터 활용 과제를 프로젝트 로그로 묶습니다.", "tech"],
-                ["글로벌 벤처 리서치", "영어, 글로벌벤처, 해외진출방법 수업의 조사와 발표 자료를 연결합니다.", "global"],
-                ["Masterclass 질문 저장소", "초청 연사 사전 질문과 후기, 기사 링크를 축적합니다.", "master"],
-                ["현장체험학습 포트폴리오", "방문 전 조사와 현장 기록, 회고를 하나의 산출물로 정리합니다.", "external"],
-                ["개인 성장 기록", "Go Getter, 독서토론, 생각의그릇 기록을 개인 포트폴리오로 모읍니다.", "common"],
-              ].map(([title, description, category]) => (
+                ["스타트업 빌드업", "고객 문제, MVP, 비즈니스모델 검증 과제를 한 보드로 정리합니다.", "startup", "스타트업 생태계의 이해 1"],
+                ["AI·데이터 실험", "AI 기술산업생태계, AI윤리, 데이터 활용 과제를 프로젝트 로그로 묶습니다.", "tech", "AI 기술산업생태계 1"],
+                ["글로벌 벤처 리서치", "영어, 글로벌벤처, 해외진출방법 수업의 조사와 발표 자료를 연결합니다.", "global", "Global Venture Ecosystem"],
+                ["Masterclass 질문 저장소", "초청 연사 사전 질문과 후기, 기사 링크를 축적합니다.", "master", "CEO/Masterclass"],
+                ["현장체험학습 포트폴리오", "방문 전 조사와 현장 기록, 회고를 하나의 산출물로 정리합니다.", "external", "현장체험학습"],
+                ["개인 성장 기록", "Go Getter, 독서토론, 생각의그릇 기록을 개인 포트폴리오로 모읍니다.", "common", "혁신가 스토리"],
+              ].map(([title, description, category, subject]) => (
                 <article key={title} className="border border-zinc-200 bg-white p-5">
                   <div className={`h-2 w-14 ${cellTone[category as keyof typeof cellTone]}`} />
                   <h3 className="mt-4 text-xl font-black">{title}</h3>
                   <p className="mt-3 text-sm leading-6 text-zinc-600">{description}</p>
-                  <button className="mt-5 h-10 border border-zinc-300 px-4 text-xs font-black transition hover:border-zinc-950">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedSubject(subject);
+                      openView("assignments");
+                    }}
+                    className="mt-5 h-10 border border-zinc-300 px-4 text-xs font-black transition hover:border-zinc-950"
+                  >
                     프로젝트 보드 열기
                   </button>
                 </article>
@@ -1246,6 +1579,15 @@ export function IntranetDashboard({
                 folder={allResourceFolders.find((folder) => folder.subject === selectedSubject) ?? allResourceFolders[0]}
                 boardItems={allBoardItems.filter((item) => item.subject === selectedSubject)}
                 resources={teacherResources.filter((item) => item.subject === selectedSubject)}
+                onOpenFile={(file) => setFilePreview(file)}
+                onUpload={() => {
+                  if (teacher) {
+                    openView("manage");
+                  } else {
+                    notify("자료 업로드는 교사 계정에서 사용할 수 있습니다.");
+                  }
+                }}
+                onPermission={() => notify("폴더 권한은 관리자 콘솔의 접근 권한 정책과 연결됩니다.")}
               />
             </div>
           </section>
@@ -1253,122 +1595,232 @@ export function IntranetDashboard({
 
         {activeView === "masterclass" ? (
           <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
-            <ViewHeader title="Masterclass" description="NCS 공식 Master Class 흐름에 맞춰 강연자 포스터, 일정, 검증 링크를 함께 정리합니다." />
-            <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)]">
-              {masterclassItems.map((session) => (
-                <article key={session.id} className="contents">
-                  <div className="overflow-hidden border border-zinc-200 bg-white">
-                    <div
-                      role="img"
-                      aria-label={`${session.speaker} Masterclass 포스터`}
-                      className="aspect-[3/4] w-full bg-cover bg-center"
-                      style={{ backgroundImage: `url(${session.posterUrl})` }}
-                    />
+            <ViewHeader title="Masterclass" description="공식 포스터를 기반으로 로컬 LLM 카드뉴스 문구를 만들고, 한글 텍스트는 앱에서 직접 오버레이합니다." />
+            {activeMasterclass && activeCardNews && activeSlide ? (
+              <div className="mt-5 grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)] 2xl:grid-cols-[380px_minmax(0,1fr)]">
+                <aside className="min-w-0 space-y-4">
+                  <div className="border border-zinc-200 bg-zinc-950 p-3">
+                    <div className="aspect-[3/4] overflow-hidden bg-black">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={activeMasterclass.posterUrl}
+                        alt={`${activeMasterclass.speaker} Masterclass 포스터`}
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
                   </div>
-                  <div className="border border-zinc-200 bg-white p-5 md:p-7">
-                    <div className="brand-gradient mb-5 h-1.5 w-20" />
-                    <div className="text-xs font-black uppercase tracking-[0.18em] text-zinc-500">공개강좌 · Masterclass</div>
-                    <h2 className="mt-3 text-3xl font-black leading-tight">{session.title}</h2>
-                    <div className="mt-5 grid gap-3 text-sm md:grid-cols-2">
+                  <div className="grid max-h-[360px] gap-2 overflow-auto thin-scrollbar">
+                    {masterclassItems.map((session) => (
+                      <button
+                        key={session.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveMasterclassId(session.id);
+                          setActiveCardNewsIndex(0);
+                        }}
+                        className={`grid grid-cols-[56px_minmax(0,1fr)] gap-3 border p-2 text-left transition ${
+                          session.id === activeMasterclass.id
+                            ? "border-zinc-950 bg-zinc-950 text-white"
+                            : "border-zinc-200 bg-white hover:border-zinc-950"
+                        }`}
+                      >
+                        <div className="aspect-[3/4] overflow-hidden bg-zinc-100">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={session.posterUrl} alt="" className="h-full w-full object-cover" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-black">{session.speaker}</div>
+                          <div className={`mt-1 line-clamp-2 text-xs leading-5 ${session.id === activeMasterclass.id ? "text-white/70" : "text-zinc-500"}`}>
+                            {session.title}
+                          </div>
+                          <div className="mt-2 text-[11px] font-bold">{formatDate(session.date)}</div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </aside>
+
+                <div className="min-w-0 space-y-4">
+                  <div className="border border-zinc-200 bg-white p-4 md:p-5">
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                      <div className="min-w-0">
+                        <div className="brand-gradient mb-4 h-1.5 w-20" />
+                        <div className="text-xs font-black uppercase tracking-[0.16em] text-zinc-500">
+                          Cardnews Automation
+                        </div>
+                        <h2 className="mt-2 break-keep text-2xl font-black leading-tight md:text-3xl">
+                          {activeMasterclass.title}
+                        </h2>
+                        <p className="mt-2 text-sm leading-6 text-zinc-500">
+                          {activeMasterclass.speaker} · {activeMasterclass.role} · {formatDate(activeMasterclass.date)}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={cardNewsPending}
+                        onClick={() => generateCardNews(activeMasterclass)}
+                        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 bg-zinc-950 px-4 text-sm font-black text-white disabled:cursor-wait disabled:opacity-60"
+                      >
+                        <Sparkles size={17} />
+                        {cardNewsPending ? "생성 중" : "로컬 LLM으로 재구성"}
+                      </button>
+                    </div>
+                    <div className="mt-4 grid gap-2 text-xs md:grid-cols-3">
                       <div className="border border-zinc-200 bg-zinc-50 p-3">
-                        <div className="text-xs font-black text-zinc-500">강연자</div>
-                        <div className="mt-1 font-black">{session.speaker} · {session.role}</div>
+                        <div className="font-black text-zinc-500">문구 엔진</div>
+                        <div className="mt-1 truncate font-black">{activeCardNews.providerLabel}</div>
                       </div>
                       <div className="border border-zinc-200 bg-zinc-50 p-3">
-                        <div className="text-xs font-black text-zinc-500">일시</div>
-                        <div className="mt-1 font-black">{formatDate(session.date)} 오후 3시</div>
+                        <div className="font-black text-zinc-500">ComfyUI</div>
+                        <div className="mt-1 truncate font-black">{activeCardNews.comfy.message}</div>
                       </div>
-                      <div className="border border-zinc-200 bg-zinc-50 p-3 md:col-span-2">
-                        <div className="text-xs font-black text-zinc-500">장소</div>
-                        <div className="mt-1 font-black">{session.location}</div>
+                      <div className="border border-zinc-200 bg-zinc-50 p-3">
+                        <div className="font-black text-zinc-500">텍스트 렌더링</div>
+                        <div className="mt-1 font-black">웹 오버레이 · 한글 고정</div>
                       </div>
                     </div>
-                    <p className="mt-5 text-sm leading-7 text-zinc-600">{session.summary}</p>
-                    <div className="mt-5 flex flex-wrap gap-2">
-                      {session.links.map((link) => (
-                        <a
-                          key={link.url}
-                          href={link.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex h-10 items-center gap-2 border border-zinc-300 px-3 text-xs font-black transition hover:border-zinc-950"
+                  </div>
+
+                  <div className="grid gap-5 2xl:grid-cols-[minmax(420px,560px)_minmax(0,1fr)]">
+                    <div className="min-w-0">
+                      <div className="relative mx-auto aspect-[4/5] max-w-[560px] overflow-hidden border border-zinc-200 bg-zinc-950 text-white shadow-[0_24px_80px_rgba(18,22,33,0.22)]">
+                        <div
+                          className="absolute inset-0 opacity-70"
+                          style={{
+                            background:
+                              activeSlide.backgroundImageUrl
+                                ? `center / cover no-repeat url(${activeSlide.backgroundImageUrl})`
+                                : `radial-gradient(circle at 20% 15%, ${activeSlide.accent}66, transparent 32%), linear-gradient(135deg, #10131f, #111827 55%, #020617)`,
+                          }}
+                        />
+                        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.16),rgba(0,0,0,0.78))]" />
+                        <div className="relative flex h-full flex-col justify-between p-6 md:p-8">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="text-xs font-black uppercase tracking-[0.22em] text-white/74">
+                              {activeSlide.eyebrow}
+                            </div>
+                            <div className="border border-white/20 bg-white/10 px-2 py-1 text-[11px] font-black">
+                              {activeCardNewsIndex + 1}/{activeCardNews.slides.length}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="mb-5 h-1.5 w-16" style={{ backgroundColor: activeSlide.accent }} />
+                            <h3 className="break-keep text-2xl font-black leading-[1.16] md:text-4xl">
+                              {activeSlide.title}
+                            </h3>
+                            <p className="mt-4 break-keep text-sm font-bold leading-6 text-white/86 md:text-base md:leading-7">
+                              {activeSlide.body}
+                            </p>
+                            <div className="mt-5 space-y-2">
+                              {activeSlide.bullets.map((bullet) => (
+                                <div key={bullet} className="border-l-2 border-white/40 pl-3 text-sm font-bold leading-6 text-white/82">
+                                  {bullet}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="flex items-end justify-between gap-4">
+                            <div className="text-xs font-black uppercase tracking-[0.18em] text-white/60">
+                              {activeSlide.footer}
+                            </div>
+                            <BrandMark compact dark className="justify-end" />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-3 flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setActiveCardNewsIndex((index) => Math.max(index - 1, 0))}
+                          className="flex h-10 w-10 items-center justify-center border border-zinc-300 bg-white"
+                          aria-label="이전 카드"
                         >
-                          {link.label}
-                          <ExternalLink size={14} />
-                        </a>
-                      ))}
+                          <ChevronLeft size={18} />
+                        </button>
+                        {activeCardNews.slides.map((slide, index) => (
+                          <button
+                            key={slide.id}
+                            type="button"
+                            onClick={() => setActiveCardNewsIndex(index)}
+                            aria-label={`${index + 1}번 카드`}
+                            className={`h-2.5 w-8 border ${index === activeCardNewsIndex ? "border-zinc-950 bg-zinc-950" : "border-zinc-300 bg-white"}`}
+                          />
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => setActiveCardNewsIndex((index) => Math.min(index + 1, activeCardNews.slides.length - 1))}
+                          className="flex h-10 w-10 items-center justify-center border border-zinc-300 bg-white"
+                          aria-label="다음 카드"
+                        >
+                          <ChevronRight size={18} />
+                        </button>
+                      </div>
                     </div>
+
+                    <aside className="min-w-0 space-y-3">
+                      <Panel title="생성 원칙">
+                        <div className="space-y-3 text-sm leading-6 text-zinc-600">
+                          <p>이미지 AI에는 한글을 굽지 않고 배경 프롬프트만 보냅니다.</p>
+                          <p>로컬 LLM은 제목, 본문, bullet만 JSON으로 만들고 앱이 직접 렌더링합니다.</p>
+                          <p className="break-all text-xs text-zinc-400">{activeSlide.backgroundPrompt}</p>
+                        </div>
+                      </Panel>
+                      <Panel title="공식 링크">
+                        <div className="flex flex-wrap gap-2">
+                          {activeMasterclass.links.map((link) => (
+                            <a
+                              key={link.url}
+                              href={link.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex h-10 items-center gap-2 border border-zinc-300 px-3 text-xs font-black transition hover:border-zinc-950"
+                            >
+                              {link.label}
+                              <ExternalLink size={14} />
+                            </a>
+                          ))}
+                        </div>
+                      </Panel>
+                    </aside>
                   </div>
-                </article>
-              ))}
-            </div>
+                </div>
+              </div>
+            ) : null}
           </section>
         ) : null}
 
         {activeView === "contests" ? (
-          <section className="mx-auto grid max-w-[1920px] gap-5 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_360px] 2xl:p-8">
+          <section className="mx-auto grid max-w-[1920px] gap-4 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_220px] 2xl:p-8">
             <div>
               <ViewHeader title="대회·공모전" description="창업, 스타트업, AI/SW, 올림피아드 중심으로 매일 갱신되는 추천 피드입니다." />
-              <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {contests.map((contest) => (
-                  <article key={contest.id} className="overflow-hidden border border-zinc-200 bg-white">
-                    {contest.posterUrl ? (
-                      <div
-                        role="img"
-                        aria-label={`${contest.title} 포스터`}
-                        className="aspect-[16/9] w-full bg-cover bg-center"
-                        style={{ backgroundImage: `url(${contest.posterUrl})` }}
-                      />
-                    ) : (
-                      <div className="grid-field-dark flex aspect-[16/9] items-center justify-center p-5 text-center text-white">
-                        <div>
-                          <div className="brand-gradient mx-auto mb-4 h-1.5 w-16" />
-                          <div className="text-xs font-black text-cyan-200">Contest Korea</div>
-                          <div className="mt-2 text-2xl font-black">{contest.category}</div>
-                        </div>
-                      </div>
-                    )}
-                    <div className="p-5">
-                      <div className="flex items-center gap-2">
-                        <span className="bg-zinc-950 px-2.5 py-1 text-xs font-black text-white">{contest.category}</span>
-                        <span className="border border-zinc-200 px-2.5 py-1 text-xs font-black text-zinc-500">{contest.source}</span>
-                        <span className="ml-auto text-lg font-black text-rose-600">{dDay(contest.deadline)}</span>
-                      </div>
-                      <h3 className="mt-4 text-xl font-black">{contest.title}</h3>
-                      <p className="mt-2 text-sm font-bold text-zinc-500">{contest.organizer} · {formatDate(contest.deadline)} 마감</p>
-                      <div className="mt-4 border border-blue-100 bg-blue-50 p-3 text-sm font-bold leading-6 text-blue-900">
-                        대상: {contest.audience}
-                      </div>
-                      <p className="mt-4 text-sm leading-6 text-zinc-600">{contest.summary}</p>
-                      <p className="mt-3 text-xs leading-5 text-zinc-500">검증: {contest.verifiedBy}</p>
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {contest.tags.map((tag) => (
-                          <span key={tag} className="border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-bold">#{tag}</span>
-                        ))}
-                      </div>
-                      <a href={contest.url} target="_blank" rel="noreferrer" className="mt-5 inline-flex h-10 items-center gap-2 border border-zinc-300 px-3 text-xs font-black transition hover:border-zinc-950">
-                        공고 확인
-                        <ExternalLink size={14} />
-                      </a>
-                    </div>
-                  </article>
+                  <ContestCard key={contest.id} contest={contest} />
                 ))}
               </div>
             </div>
-            <Panel title="자동화 설정">
-              <div className="space-y-3 text-sm leading-6 text-zinc-600">
-                <p>매일 07:00 기준으로 /api/contests/refresh가 Contest Korea 중심의 기회 데이터를 정규화합니다.</p>
-                <p>외부 참고 사이트는 수집 대상에서 제외했고, 필터 기준은 중·고등학생 가능 여부, 창업, 스타트업, AI/SW, 올림피아드입니다.</p>
-                <div className="border border-emerald-200 bg-emerald-50 p-3 font-bold text-emerald-800">Vercel Cron 자동 추천 활성화</div>
-              </div>
-            </Panel>
+            <aside className="space-y-3">
+              <Panel title="자동화">
+                <div className="space-y-2 text-xs leading-5 text-zinc-600">
+                  <p>매일 07:00 KST에 /api/contests/refresh가 Contest Korea 중심 데이터를 정규화합니다.</p>
+                  <p>필터는 중·고등학생 가능, 창업, 스타트업, AI/SW, 올림피아드입니다.</p>
+                  <div className="border border-emerald-200 bg-emerald-50 p-2 font-black text-emerald-800">Vercel Cron 활성</div>
+                </div>
+              </Panel>
+              <Panel title="수집 기준">
+                <div className="flex flex-wrap gap-1.5 text-[11px] font-black text-zinc-600">
+                  {["Contest Korea", "학생 가능", "포스터 저장", "D-day", "공식 링크"].map((item) => (
+                    <span key={item} className="border border-zinc-200 bg-zinc-50 px-2 py-1">{item}</span>
+                  ))}
+                </div>
+              </Panel>
+            </aside>
           </section>
         ) : null}
 
         {activeView === "people" ? (
-          <section className="mx-auto grid max-w-[1920px] gap-5 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_380px_380px] 2xl:p-8">
+          <section className="mx-auto grid max-w-[1440px] gap-5 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_minmax(380px,480px)] 2xl:p-8">
             <Panel title="연락처">
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {[
                   ["Academic Ops", "공지, 출결, 학사 일정 운영", "ops@ntranet.local"],
                   ["Project Lab", "프로젝트 제출, 팀별 검증계획 관리", "project@ntranet.local"],
@@ -1378,9 +1830,9 @@ export function IntranetDashboard({
                   <div key={name} className="border border-zinc-200 p-4">
                     <div className="font-black">{name}</div>
                     <div className="mt-2 text-sm text-zinc-500">{role}</div>
-                    <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-zinc-600">
-                      <Globe2 size={15} />
-                      {email}
+                    <div className="mt-4 flex min-w-0 items-center gap-2 text-xs font-semibold text-zinc-600">
+                      <Globe2 size={15} className="shrink-0" />
+                      <span className="truncate">{email}</span>
                     </div>
                   </div>
                 ))}
@@ -1403,15 +1855,16 @@ export function IntranetDashboard({
                   ]);
                   setFeedback("");
                 }}
+                className="rounded-none border border-zinc-200 bg-zinc-50 p-3"
               >
                 <textarea
                   aria-label="건의 내용"
                   value={feedback}
                   onChange={(event) => setFeedback(event.target.value)}
-                  className="min-h-28 w-full resize-none border border-zinc-300 p-3 text-sm outline-none focus:border-zinc-950"
+                  className="min-h-32 w-full resize-none border border-zinc-300 bg-white p-3 text-sm leading-6 outline-none focus:border-zinc-950"
                   placeholder="개선 제안, 수업 피드백, 운영 건의를 남겨주세요."
                 />
-                <div className="mt-3 grid grid-cols-2 gap-2">
+                <div className="mt-3 grid grid-cols-[1fr_1fr_auto] gap-2">
                   {[
                     { label: "익명", value: true },
                     { label: "실명", value: false },
@@ -1420,19 +1873,19 @@ export function IntranetDashboard({
                       key={option.label}
                       type="button"
                       onClick={() => setFeedbackAnonymous(option.value)}
-                      className={`h-10 border text-xs font-black ${feedbackAnonymous === option.value ? "border-zinc-950 bg-zinc-950 text-white" : "border-zinc-200"}`}
+                      className={`h-10 border text-xs font-black ${feedbackAnonymous === option.value ? "border-zinc-950 bg-zinc-950 text-white" : "border-zinc-200 bg-white"}`}
                     >
                       {option.label}
                     </button>
                   ))}
+                  <button className="h-10 bg-zinc-950 px-4 text-sm font-black text-white">등록</button>
                 </div>
-                <button className="mt-3 h-11 w-full bg-zinc-950 text-sm font-black text-white">등록</button>
               </form>
-              <div className="mt-4 max-h-56 space-y-2 overflow-auto thin-scrollbar">
+              <div className="mt-4 max-h-[420px] space-y-2 overflow-auto thin-scrollbar">
                 {feedbackItems.length ? feedbackItems.map((item) => (
-                  <div key={item.id} className="bg-zinc-50 p-3 text-sm">
+                  <div key={item.id} className="border border-zinc-200 bg-white p-3 text-sm">
                     <div className="flex items-start justify-between gap-3 text-xs text-zinc-500">
-                      <div>{item.author} · {item.createdAt}</div>
+                      <div className="min-w-0 truncate">{item.author} · {item.createdAt}</div>
                       {item.ownerId === user.id ? (
                         <button
                           type="button"
@@ -1444,9 +1897,9 @@ export function IntranetDashboard({
                         </button>
                       ) : null}
                     </div>
-                    <div className="mt-2 leading-6">{item.text}</div>
+                    <div className="mt-2 break-keep leading-6">{item.text}</div>
                   </div>
-                )) : <div className="bg-zinc-50 p-4 text-sm text-zinc-500">아직 등록된 건의가 없습니다.</div>}
+                )) : <div className="border border-dashed border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-500">아직 등록된 건의가 없습니다.</div>}
               </div>
             </Panel>
           </section>
@@ -1608,7 +2061,9 @@ export function IntranetDashboard({
 
                 <form onSubmit={createTeacherResource} className="border border-zinc-200 bg-white p-5">
                   <h3 className="text-xl font-black">자료 업로드</h3>
-                  <p className="mt-2 text-sm text-zinc-500">PDF, 이미지, 문서, 압축파일 등 모든 자료를 과목 폴더에 연결합니다.</p>
+                  <p className="mt-2 text-sm leading-6 text-zinc-500">
+                    PDF, 이미지, 문서, 압축파일 등 모든 자료를 과목 폴더에 연결합니다. 5MB 이하는 직접 저장하고, 큰 파일은 URL로 등록합니다.
+                  </p>
                   <select name="resourceSubject" className="mt-4 h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950">
                       {subjectFolders.map((folder) => (
                         <option key={folder.id} value={folder.subject}>
@@ -1618,6 +2073,7 @@ export function IntranetDashboard({
                   </select>
                   <input name="resourceTitle" placeholder="자료 제목" className="mt-3 h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950" />
                   <input name="resourceFile" type="file" className="mt-3 w-full border border-dashed border-zinc-300 bg-zinc-50 p-3 text-sm file:mr-3 file:border-0 file:bg-zinc-950 file:px-3 file:py-2 file:text-xs file:font-black file:text-white" />
+                  <input name="resourceUrl" type="url" placeholder="파일 URL 또는 /hiclass/... 경로" className="mt-3 h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950" />
                   <textarea name="resourceNote" placeholder="자료 설명과 사용 차시" className="mt-3 min-h-24 w-full resize-none border border-zinc-300 p-3 text-sm outline-none focus:border-zinc-950" />
                   <button
                     disabled={teacherSavePending}
@@ -1691,6 +2147,25 @@ export function IntranetDashboard({
             <div>Next Challenge School operational intranet. Indexing disabled.</div>
           </div>
         </footer>
+        {actionNotice ? (
+          <div className="fixed bottom-20 right-4 z-40 max-w-sm border border-zinc-200 bg-white p-4 text-sm font-bold text-zinc-800 shadow-[0_16px_50px_rgba(18,22,33,0.14)] md:right-8">
+            <div className="flex items-start gap-3">
+              <Bell size={18} className="mt-0.5 shrink-0 text-zinc-500" />
+              <div className="min-w-0 flex-1 leading-6">{actionNotice}</div>
+              <button
+                type="button"
+                aria-label="알림 닫기"
+                onClick={() => setActionNotice(null)}
+                className="shrink-0 text-zinc-400 hover:text-zinc-950"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {filePreview ? (
+          <FilePreviewDialog file={filePreview} onClose={() => setFilePreview(null)} />
+        ) : null}
       </div>
     </main>
   );
@@ -1711,6 +2186,200 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="text-xl font-black">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
+  );
+}
+
+function ContestCard({ contest }: { contest: Contest }) {
+  const titleFit = fitText(contest.title, 310, "900 16px Inter, sans-serif", 22);
+  const deadlineText = dDay(contest.deadline);
+
+  return (
+    <article className="flex min-h-[430px] flex-col overflow-hidden border border-zinc-200 bg-white transition hover:border-zinc-950 hover:shadow-[0_16px_48px_rgba(18,22,33,0.12)]">
+      <div className="relative aspect-[16/10] border-b border-zinc-100 bg-zinc-100">
+        {contest.posterUrl ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={contest.posterUrl}
+              alt={`${contest.title} 포스터`}
+              className="h-full w-full object-contain"
+              loading="lazy"
+            />
+          </>
+        ) : (
+          <div className="grid h-full place-items-center text-zinc-400">
+            <ImageIcon size={34} />
+          </div>
+        )}
+        <div className="absolute left-3 top-3 bg-zinc-950 px-2.5 py-1 text-xs font-black text-white">
+          {deadlineText}
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex items-center gap-2 text-[11px] font-black text-zinc-500">
+          <span className="border border-zinc-200 bg-zinc-50 px-2 py-1">{contest.source}</span>
+          <span className="border border-zinc-200 bg-zinc-50 px-2 py-1">{contest.category}</span>
+        </div>
+        <h3 className={`mt-3 break-keep font-black leading-snug ${titleFit.className} ${titleFit.lineClamp}`}>
+          {contest.title}
+        </h3>
+        <p className="mt-2 line-clamp-1 text-xs font-bold text-zinc-500">{contest.organizer}</p>
+        <p className="mt-3 line-clamp-3 break-keep text-sm leading-6 text-zinc-600">{contest.summary}</p>
+        <div className="mt-3 text-xs font-black text-blue-700">{contest.audience}</div>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {contest.tags.slice(0, 4).map((tag) => (
+            <span key={tag} className="border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-bold text-zinc-600">
+              {tag}
+            </span>
+          ))}
+        </div>
+        <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+          <span className="text-xs font-bold text-zinc-500">마감 {formatDate(contest.deadline)}</span>
+          <a
+            href={contest.url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-9 items-center gap-2 border border-zinc-300 px-3 text-xs font-black transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+          >
+            보기
+            <ExternalLink size={13} />
+          </a>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function fileFromBoardItem(item: BoardItem): FilePreview | null {
+  if (!item.attachment) {
+    return null;
+  }
+
+  return {
+    id: item.id,
+    title: item.title,
+    fileName: item.attachment,
+    url: item.attachmentUrl,
+    mimeType: item.attachmentMimeType,
+    note: item.summary,
+  };
+}
+
+function fileKind(file: FilePreview) {
+  const name = file.fileName.toLowerCase();
+  const mime = file.mimeType?.toLowerCase() ?? "";
+
+  if (mime.includes("presentation") || /\.(ppt|pptx)$/.test(name)) {
+    return "presentation";
+  }
+
+  if (mime.includes("pdf") || name.endsWith(".pdf")) {
+    return "pdf";
+  }
+
+  if (mime.startsWith("image/") || /\.(png|jpe?g|gif|webp|svg)$/.test(name)) {
+    return "image";
+  }
+
+  return "file";
+}
+
+function publicFileUrl(url: string) {
+  if (/^https?:\/\//i.test(url)) {
+    return url;
+  }
+
+  if (typeof window === "undefined") {
+    return url;
+  }
+
+  return new URL(url, window.location.origin).toString();
+}
+
+function FilePreviewDialog({
+  file,
+  onClose,
+}: {
+  file: FilePreview;
+  onClose: () => void;
+}) {
+  const kind = fileKind(file);
+  const absoluteUrl = file.url ? publicFileUrl(file.url) : "";
+  const officeViewerUrl =
+    kind === "presentation" && absoluteUrl
+      ? `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(absoluteUrl)}`
+      : "";
+
+  return (
+    <div className="fixed inset-0 z-50 bg-zinc-950/62 p-3 backdrop-blur-sm md:p-6" role="dialog" aria-modal="true">
+      <section className="mx-auto flex h-full max-w-6xl flex-col border border-zinc-200 bg-white shadow-[0_24px_90px_rgba(0,0,0,0.28)]">
+        <header className="flex items-start justify-between gap-4 border-b border-zinc-200 p-4 md:p-5">
+          <div className="min-w-0">
+            <div className="text-xs font-black uppercase tracking-[0.16em] text-zinc-500">
+              자료 미리보기
+            </div>
+            <h2 className="mt-2 truncate text-xl font-black">{file.title}</h2>
+            <p className="mt-1 truncate text-sm text-zinc-500">{file.fileName}</p>
+          </div>
+          <button
+            type="button"
+            aria-label="미리보기 닫기"
+            onClick={onClose}
+            className="flex h-10 w-10 shrink-0 items-center justify-center border border-zinc-300 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+          >
+            <X size={18} />
+          </button>
+        </header>
+        <div className="min-h-0 flex-1 bg-[#f4f6fa] p-3 md:p-5">
+          {absoluteUrl ? (
+            kind === "image" ? (
+              <div className="flex h-full items-center justify-center overflow-auto bg-white">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={file.url} alt={file.title} className="max-h-full max-w-full object-contain" />
+              </div>
+            ) : kind === "pdf" ? (
+              <iframe title={file.title} src={file.url} className="h-full min-h-[68vh] w-full border border-zinc-200 bg-white" />
+            ) : kind === "presentation" ? (
+              <iframe title={file.title} src={officeViewerUrl} className="h-full min-h-[68vh] w-full border border-zinc-200 bg-white" />
+            ) : (
+              <div className="grid h-full min-h-[58vh] place-items-center border border-zinc-200 bg-white p-8 text-center">
+                <div>
+                  <FileText className="mx-auto text-zinc-400" size={44} />
+                  <h3 className="mt-4 text-xl font-black">브라우저 미리보기가 제한된 파일입니다.</h3>
+                  <p className="mt-3 max-w-xl text-sm leading-6 text-zinc-500">
+                    이 형식은 바로 열기 대신 원본 파일 링크로 확인합니다.
+                  </p>
+                </div>
+              </div>
+            )
+          ) : (
+            <div className="grid h-full min-h-[58vh] place-items-center border border-dashed border-zinc-300 bg-white p-8 text-center">
+              <div>
+                <FileText className="mx-auto text-zinc-400" size={44} />
+                <h3 className="mt-4 text-xl font-black">원본 파일 URL이 아직 연결되지 않았습니다.</h3>
+                <p className="mt-3 max-w-xl text-sm leading-6 text-zinc-500">
+                  하이클래스에서 내려받은 파일을 public/hiclass 폴더에 넣거나 교사용 운영에서 파일 URL을 등록하면 여기서 바로 열립니다.
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+        <footer className="flex flex-col gap-3 border-t border-zinc-200 p-4 text-sm md:flex-row md:items-center md:justify-between">
+          <p className="min-w-0 leading-6 text-zinc-500">{file.note ?? "자료 설명이 없습니다."}</p>
+          {absoluteUrl ? (
+            <a
+              href={file.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 border border-zinc-300 px-3 text-xs font-black transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+            >
+              원본 열기
+              <ExternalLink size={14} />
+            </a>
+          ) : null}
+        </footer>
+      </section>
+    </div>
   );
 }
 
@@ -1752,11 +2421,17 @@ function AssignmentClassroom({
   item,
   items,
   onOpen,
+  onPreview,
+  onNotice,
 }: {
   item: BoardItem;
   items: BoardItem[];
   onOpen: (item: BoardItem) => void;
+  onPreview: (file: FilePreview) => void;
+  onNotice: (message: string) => void;
 }) {
+  const itemFile = fileFromBoardItem(item);
+
   return (
     <div className="space-y-5">
       <section className="overflow-hidden border border-zinc-200 bg-white">
@@ -1793,7 +2468,11 @@ function AssignmentClassroom({
             <p className="mt-3 text-sm leading-6 text-zinc-600">
               {item.due ? `${formatDate(item.due)}까지 제출` : "마감일이 지정되지 않았습니다."}
             </p>
-            <button className="mt-4 h-10 w-full border border-zinc-300 text-xs font-black text-blue-700">
+            <button
+              type="button"
+              onClick={() => onNotice("제출 상태 패널은 현재 과제별 제출 로그와 연결됩니다.")}
+              className="mt-4 h-10 w-full border border-zinc-300 text-xs font-black text-blue-700"
+            >
               제출 상태 보기
             </button>
           </div>
@@ -1838,7 +2517,23 @@ function AssignmentClassroom({
             ) : null}
             <div className="mt-6 grid gap-3 md:grid-cols-3">
               {["내 제출물", "댓글", "자료"].map((label) => (
-                <button key={label} className="h-11 border border-zinc-300 text-xs font-black hover:border-zinc-950">
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    if (label === "자료") {
+                      if (itemFile) {
+                        onPreview(itemFile);
+                      } else {
+                        onNotice("이 과제에는 아직 연결된 자료 파일이 없습니다.");
+                      }
+                      return;
+                    }
+
+                    onNotice(label === "내 제출물" ? "제출물 작성/업로드 패널을 열 준비가 됐습니다." : "댓글 스레드 패널을 열 준비가 됐습니다.");
+                  }}
+                  className="h-11 border border-zinc-300 text-xs font-black hover:border-zinc-950"
+                >
                   {label}
                 </button>
               ))}
@@ -1872,10 +2567,16 @@ function ResourceFolderWorkspace({
   folder,
   boardItems,
   resources,
+  onOpenFile,
+  onUpload,
+  onPermission,
 }: {
   folder?: ResourceFolder;
   boardItems: BoardItem[];
   resources: TeacherResourceUpload[];
+  onOpenFile: (file: FilePreview) => void;
+  onUpload: () => void;
+  onPermission: () => void;
 }) {
   if (!folder) {
     return null;
@@ -1887,6 +2588,9 @@ function ResourceFolderWorkspace({
       title: resource.title,
       meta: resource.fileName,
       note: resource.note,
+      fileName: resource.fileName,
+      url: resource.fileUrl,
+      mimeType: resource.mimeType,
     })),
     ...boardItems
       .filter((item) => item.attachment)
@@ -1895,6 +2599,9 @@ function ResourceFolderWorkspace({
         title: item.title,
         meta: item.attachment ?? "첨부자료",
         note: item.summary,
+        fileName: item.attachment ?? "첨부자료",
+        url: item.attachmentUrl,
+        mimeType: item.attachmentMimeType,
       })),
   ];
 
@@ -1908,7 +2615,7 @@ function ResourceFolderWorkspace({
       </div>
       <div className="grid gap-4 p-5 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div className="space-y-3">
-          {(files.length ? files : [{ id: "empty", title: "등록된 자료가 없습니다", meta: "교사용 운영에서 업로드하면 여기에 표시됩니다.", note: "" }]).map((file) => (
+          {(files.length ? files : [{ id: "empty", title: "등록된 자료가 없습니다", meta: "교사용 운영에서 업로드하면 여기에 표시됩니다.", note: "", fileName: "첨부 파일 없음", url: undefined, mimeType: undefined }]).map((file) => (
             <article key={file.id} className="flex items-start gap-4 border border-zinc-200 bg-zinc-50 p-4">
               <FileText size={20} className="mt-1 shrink-0 text-zinc-700" />
               <div className="min-w-0 flex-1">
@@ -1916,17 +2623,30 @@ function ResourceFolderWorkspace({
                 <p className="mt-1 truncate text-xs font-bold text-zinc-500">{file.meta}</p>
                 {file.note ? <p className="mt-2 line-clamp-2 text-xs leading-5 text-zinc-600">{file.note}</p> : null}
               </div>
-              <button className="shrink-0 border border-zinc-300 px-3 py-2 text-xs font-black hover:border-zinc-950">
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenFile({
+                    id: file.id,
+                    title: file.title,
+                    fileName: file.fileName ?? file.meta,
+                    url: file.url,
+                    mimeType: file.mimeType,
+                    note: file.note,
+                  })
+                }
+                className="shrink-0 border border-zinc-300 px-3 py-2 text-xs font-black hover:border-zinc-950"
+              >
                 열기
               </button>
             </article>
           ))}
         </div>
         <aside className="space-y-3">
-          <button className="h-11 w-full bg-zinc-950 text-sm font-black text-white">자료 업로드</button>
-          <button className="h-11 w-full border border-zinc-300 text-sm font-black">폴더 권한</button>
+          <button type="button" onClick={onUpload} className="h-11 w-full bg-zinc-950 text-sm font-black text-white">자료 업로드</button>
+          <button type="button" onClick={onPermission} className="h-11 w-full border border-zinc-300 text-sm font-black">폴더 권한</button>
           <div className="border border-zinc-200 bg-zinc-50 p-4 text-xs leading-5 text-zinc-500">
-            PDF, 이미지, 문서, 압축파일 메타데이터를 과목 폴더에 연결합니다. 실제 파일 저장은 Blob/R2 연결 후 URL 필드로 확장됩니다.
+            5MB 이하 파일은 바로 등록되고, 더 큰 파일이나 PPTX 뷰어가 필요한 자료는 공개 URL을 등록하면 미리보기로 연결됩니다.
           </div>
         </aside>
       </div>
@@ -1936,60 +2656,186 @@ function ResourceFolderWorkspace({
 
 function ExcelSchedule() {
   const [selectedCell, setSelectedCell] = useState("0-0");
-  const [mergedCells, setMergedCells] = useState<Set<string>>(new Set());
+  const [selectedCells, setSelectedCells] = useState<Set<string>>(new Set(["0-0"]));
+  const [editingCell, setEditingCell] = useState<string | null>(null);
+  const [mergedCells, setMergedCells] = useState<Record<string, number>>({});
   const [hiddenCells, setHiddenCells] = useState<Set<string>>(new Set());
-  const [cellStyles, setCellStyles] = useState<Record<string, { fill?: string; color?: string; size?: string }>>({});
+  const [cellStyles, setCellStyles] = useState<Record<string, CellStyle>>({});
+  const [cellTexts, setCellTexts] = useState<Record<string, string>>({});
+  const activeAlign = cellStyles[selectedCell]?.align ?? "center";
+  const AlignIcon = activeAlign === "left" ? AlignLeft : activeAlign === "center" ? AlignCenter : AlignRight;
 
-  function exec(command: string, value?: string) {
-    document.execCommand(command, false, value);
+  function defaultCellText(cell: ScheduleCell) {
+    return [cell.subject, cell.teacher].filter(Boolean).join("\n");
   }
 
-  function setSelectedStyle(style: { fill?: string; color?: string; size?: string }) {
+  function setSelectedStyle(style: Partial<CellStyle>) {
     setCellStyles((current) => ({
       ...current,
-      [selectedCell]: {
-        ...current[selectedCell],
-        ...style,
-      },
+      ...Array.from(selectedCells).reduce<Record<string, CellStyle>>(
+        (next, key) => {
+          next[key] = {
+            ...current[key],
+            ...style,
+          };
+          return next;
+        },
+        {},
+      ),
     }));
   }
 
-  function toggleMerge() {
-    const [row, col] = selectedCell.split("-").map(Number);
+  function cycleAlign() {
+    const order: CellAlignment[] = ["left", "center", "right"];
+    const next = order[(order.indexOf(activeAlign) + 1) % order.length];
+    setSelectedStyle({ align: next });
+  }
 
-    if (Number.isNaN(row) || Number.isNaN(col) || col >= classDays.length - 1) {
+  function parseCellKey(key: string) {
+    const [row, col] = key.split("-").map(Number);
+    return { row, col };
+  }
+
+  function rangeSelection(fromKey: string, toKey: string) {
+    const from = parseCellKey(fromKey);
+    const to = parseCellKey(toKey);
+    const next = new Set<string>();
+    const rowStart = Math.min(from.row, to.row);
+    const rowEnd = Math.max(from.row, to.row);
+    const colStart = Math.min(from.col, to.col);
+    const colEnd = Math.max(from.col, to.col);
+
+    for (let row = rowStart; row <= rowEnd; row += 1) {
+      for (let col = colStart; col <= colEnd; col += 1) {
+        const key = `${row}-${col}`;
+        if (!hiddenCells.has(key)) {
+          next.add(key);
+        }
+      }
+    }
+
+    return next;
+  }
+
+  function selectCell(cellKey: string, event: MouseEvent<HTMLDivElement>) {
+    if (event.shiftKey) {
+      setSelectedCells(rangeSelection(selectedCell, cellKey));
+      setSelectedCell(cellKey);
       return;
     }
 
-    const nextKey = `${row}-${col + 1}`;
+    if (event.ctrlKey || event.metaKey) {
+      setSelectedCells((current) => {
+        const next = new Set(current);
+        if (next.has(cellKey) && next.size > 1) {
+          next.delete(cellKey);
+        } else {
+          next.add(cellKey);
+        }
+        return next;
+      });
+      setSelectedCell(cellKey);
+      return;
+    }
+
+    setSelectedCell(cellKey);
+    setSelectedCells(new Set([cellKey]));
+  }
+
+  function beginEdit(cellKey: string, event: MouseEvent<HTMLDivElement>) {
+    setSelectedCell(cellKey);
+    setSelectedCells(new Set([cellKey]));
+    setEditingCell(cellKey);
+    window.setTimeout(() => event.currentTarget.focus(), 0);
+  }
+
+  function toggleMerge() {
+    const selected = Array.from(selectedCells)
+      .map(parseCellKey)
+      .sort((a, b) => a.row - b.row || a.col - b.col);
+
+    if (!selected.length) {
+      return;
+    }
+
+    const [first] = selected;
+    const sameRow = selected.every((cell) => cell.row === first.row);
+    const cols = selected.map((cell) => cell.col);
+    const minCol = Math.min(...cols);
+    const maxCol = Math.max(...cols);
+    const contiguous = cols.length > 1 && maxCol - minCol + 1 === cols.length;
+    const masterKey = `${first.row}-${minCol}`;
+    const existingSpan = mergedCells[masterKey];
+
+    if (existingSpan && selected.length === 1) {
+      setMergedCells((current) => {
+        const next = { ...current };
+        delete next[masterKey];
+        return next;
+      });
+      setHiddenCells((current) => {
+        const next = new Set(current);
+        for (let col = minCol + 1; col < minCol + existingSpan; col += 1) {
+          next.delete(`${first.row}-${col}`);
+        }
+        return next;
+      });
+      return;
+    }
+
+    if (!sameRow || !contiguous) {
+      return;
+    }
+
     setMergedCells((current) => {
-      const next = new Set(current);
-      if (next.has(selectedCell)) {
-        next.delete(selectedCell);
+      const next = { ...current };
+      if (next[masterKey]) {
+        delete next[masterKey];
       } else {
-        next.add(selectedCell);
+        next[masterKey] = cols.length;
       }
       return next;
     });
     setHiddenCells((current) => {
       const next = new Set(current);
-      if (next.has(nextKey)) {
-        next.delete(nextKey);
-      } else {
-        next.add(nextKey);
+      for (let col = minCol + 1; col <= maxCol; col += 1) {
+        const key = `${first.row}-${col}`;
+        if (next.has(key)) {
+          next.delete(key);
+        } else {
+          next.add(key);
+        }
       }
       return next;
     });
+    setSelectedCell(masterKey);
+    setSelectedCells(new Set([masterKey]));
   }
 
   return (
     <div className="min-w-[1040px] text-[12px]">
       <div className="sticky left-0 top-0 z-10 mb-3 flex flex-wrap items-center gap-2 border border-zinc-300 bg-white p-2">
-        <button type="button" onClick={() => exec("bold")} className="h-8 border border-zinc-300 px-3 font-black">B</button>
-        <button type="button" onClick={() => exec("justifyLeft")} className="h-8 border border-zinc-300 px-3 font-black">좌</button>
-        <button type="button" onClick={() => exec("justifyCenter")} className="h-8 border border-zinc-300 px-3 font-black">중</button>
-        <button type="button" onClick={() => exec("justifyRight")} className="h-8 border border-zinc-300 px-3 font-black">우</button>
+        <button
+          type="button"
+          onClick={() => setSelectedStyle({ bold: !cellStyles[selectedCell]?.bold })}
+          className={`h-8 border px-3 font-black ${cellStyles[selectedCell]?.bold ? "border-zinc-950 bg-zinc-950 text-white" : "border-zinc-300"}`}
+          title="굵게"
+        >
+          B
+        </button>
+        <button
+          type="button"
+          onClick={cycleAlign}
+          className="flex h-8 w-9 items-center justify-center border border-zinc-300"
+          title={`정렬: ${activeAlign === "left" ? "왼쪽" : activeAlign === "center" ? "가운데" : "오른쪽"}`}
+          aria-label="정렬 순환"
+        >
+          <AlignIcon size={15} />
+        </button>
         <button type="button" onClick={toggleMerge} className="h-8 border border-zinc-300 px-3 font-black">병합</button>
+        <span className="border-l border-zinc-200 pl-2 text-xs font-bold text-zinc-500">
+          {selectedCells.size}칸 선택 · 더블클릭 편집
+        </span>
         <select onChange={(event) => setSelectedStyle({ size: event.target.value })} className="h-8 border border-zinc-300 px-2 text-xs font-bold">
           <option value="12px">12px</option>
           <option value="13px">13px</option>
@@ -2033,27 +2879,46 @@ function ExcelSchedule() {
             const cell = classSchedule[rowIndex][colIndex];
             const cellKey = `${rowIndex}-${colIndex}`;
             const style = cellStyles[cellKey];
+            const editing = editingCell === cellKey;
             if (hiddenCells.has(cellKey)) {
               return null;
             }
             return (
               <div
                 key={`${day}-${row.label}`}
-                contentEditable
+                contentEditable={editing}
                 suppressContentEditableWarning
-                onFocus={() => setSelectedCell(cellKey)}
-                onClick={() => setSelectedCell(cellKey)}
+                onMouseDown={(event) => {
+                  if (!editing) {
+                    event.preventDefault();
+                    selectCell(cellKey, event);
+                  }
+                }}
+                onDoubleClick={(event) => beginEdit(cellKey, event)}
+                onBlur={() => setEditingCell(null)}
+                onInput={(event) =>
+                  setCellTexts((current) => ({
+                    ...current,
+                    [cellKey]: event.currentTarget.innerText,
+                  }))
+                }
                 style={{
                   backgroundColor: style?.fill,
                   color: style?.color,
                   fontSize: style?.size,
+                  textAlign: style?.align ?? "center",
+                  gridColumn: mergedCells[cellKey]
+                    ? `span ${mergedCells[cellKey]} / span ${mergedCells[cellKey]}`
+                    : undefined,
+                  whiteSpace: "pre-line",
                 }}
-                className={`min-h-[42px] border-b border-r border-zinc-300 p-1.5 text-center font-bold leading-tight outline-none transition focus:bg-white focus:shadow-[inset_0_0_0_2px_#18181b] ${
+                className={`min-h-[42px] border-b border-r border-zinc-300 p-1.5 leading-tight outline-none transition ${
+                  editing ? "cursor-text select-text bg-white shadow-[inset_0_0_0_2px_#2563eb]" : "cursor-cell select-none"
+                } ${style?.bold === false ? "font-semibold" : "font-bold"} ${
                   style?.fill ? "" : cellTone[cell.category ?? "common"]
-                } ${mergedCells.has(cellKey) ? "col-span-2" : ""}`}
+                } ${selectedCells.has(cellKey) ? "shadow-[inset_0_0_0_2px_#18181b]" : ""}`}
               >
-                <div>{cell.subject}</div>
-                {cell.teacher ? <div className="mt-1 text-[11px] font-semibold">{cell.teacher}</div> : null}
+                {cellTexts[cellKey] ?? defaultCellText(cell)}
               </div>
             );
           }),
@@ -2079,14 +2944,52 @@ function WeeklyPlanner() {
 }
 
 function MonthlyPlanner() {
+  const today = new Date();
+  const monthDays = buildMonth(today.getFullYear(), today.getMonth());
+  const todayIso = isoDate(today);
+  const monthLabel = new Intl.DateTimeFormat("ko-KR", {
+    year: "numeric",
+    month: "long",
+  }).format(today);
+
   return (
-    <div className="grid min-w-[900px] grid-cols-7 border-l border-t border-zinc-300 text-sm">
-      {Array.from({ length: 35 }, (_, index) => (
-        <div key={index} className="min-h-24 border-b border-r border-zinc-300 bg-white p-2">
-          <div className="text-xs font-black text-zinc-400">{index + 1}</div>
-          <div contentEditable suppressContentEditableWarning className="mt-2 min-h-12 text-xs outline-none focus:bg-zinc-50" />
+    <div className="min-w-[900px] text-sm">
+      <div className="flex items-center justify-between border border-b-0 border-zinc-300 bg-white p-3">
+        <div>
+          <div className="text-xs font-black uppercase tracking-[0.16em] text-zinc-500">Monthly Planner</div>
+          <div className="mt-1 text-xl font-black">{monthLabel}</div>
         </div>
-      ))}
+        <div className="border border-zinc-950 bg-zinc-950 px-3 py-2 text-xs font-black text-white">
+          오늘 {formatDate(todayIso)}
+        </div>
+      </div>
+      <div className="grid grid-cols-7 border-l border-t border-zinc-300">
+        {["일", "월", "화", "수", "목", "금", "토"].map((day) => (
+          <div key={day} className="border-b border-r border-zinc-300 bg-zinc-100 p-2 text-center text-xs font-black text-zinc-500">
+            {day}
+          </div>
+        ))}
+        {monthDays.map((date) => {
+          const dateIso = isoDate(date);
+          const isToday = dateIso === todayIso;
+          const muted = date.getMonth() !== today.getMonth();
+
+          return (
+            <div
+              key={dateIso}
+              className={`min-h-24 border-b border-r border-zinc-300 bg-white p-2 ${
+                isToday ? "shadow-[inset_0_0_0_2px_#18181b]" : ""
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-xs font-black ${muted ? "text-zinc-300" : "text-zinc-500"}`}>{date.getDate()}</span>
+                {isToday ? <span className="bg-zinc-950 px-1.5 py-0.5 text-[10px] font-black text-white">오늘</span> : null}
+              </div>
+              <div contentEditable suppressContentEditableWarning className="mt-2 min-h-12 text-xs leading-5 outline-none focus:bg-zinc-50" />
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

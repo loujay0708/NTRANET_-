@@ -18,9 +18,14 @@ import { getRequestAuditContext } from "@/lib/request-context";
 import { getSession } from "@/lib/session";
 import { readConfidentialDocumentWithMetadata } from "@/server/vault";
 
-export default async function ArchivePage() {
+export default async function ArchivePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string }>;
+}) {
   const user = await getSession();
   const requestContext = await getRequestAuditContext();
+  const params = await searchParams;
 
   if (!user) {
     await recordArchiveAuditEvent({
@@ -36,6 +41,7 @@ export default async function ArchivePage() {
 
   const isRoot = await isRepresentativeRoot(user);
   const gateAccepted = isRoot || (await hasValidArchiveGate(user));
+  const returnToAdmin = params.from === "admin" && isRoot;
 
   if (!gateAccepted) {
     await recordArchiveAuditEvent({
@@ -123,6 +129,8 @@ export default async function ArchivePage() {
       sourceApprovalPending={sourceApprovalPending}
       policies={visiblePolicies}
       revisions={revisions}
+      returnHref={returnToAdmin ? "/admin/representative" : "/"}
+      returnLabel={returnToAdmin ? "관리자 콘솔로 돌아가기" : "인트라넷으로 돌아가기"}
       user={user}
     />
   );

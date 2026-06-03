@@ -14,6 +14,7 @@ import type {
 import { getSession } from "@/lib/session";
 
 const postTypes = new Set<IntranetPostType>(["과제", "공지", "수업", "자료"]);
+const maxInlineUploadBytes = 5 * 1024 * 1024;
 const eventCategories = new Set<IntranetEventCategory>([
   "내부행사",
   "외부행사",
@@ -101,16 +102,34 @@ export async function createTeacherResourceAction(formData: FormData) {
 
   const subject = field(formData, "resourceSubject", "학사관리");
   const title = field(formData, "resourceTitle");
+  const upload = formData.get("resourceFile");
+  const uploadedFile = upload instanceof File && upload.size > 0 ? upload : null;
+  let resourceUrl = field(formData, "resourceUrl");
 
   if (!title) {
     throw new Error("자료 제목을 입력해야 합니다.");
+  }
+
+  if (uploadedFile && !resourceUrl) {
+    if (uploadedFile.size > maxInlineUploadBytes) {
+      throw new Error("5MB가 넘는 자료는 파일 URL을 함께 등록해야 합니다.");
+    }
+
+    const buffer = Buffer.from(await uploadedFile.arrayBuffer());
+    const mimeType = uploadedFile.type || "application/octet-stream";
+    resourceUrl = `data:${mimeType};base64,${buffer.toString("base64")}`;
   }
 
   const result = await createIntranetResource(
     {
       subject,
       title,
-      fileName: field(formData, "resourceFileName", "첨부 파일 없음"),
+      fileName:
+        uploadedFile?.name ??
+        field(formData, "resourceFileName", resourceUrl ? resourceUrl.split("/").at(-1) ?? resourceUrl : "첨부 파일 없음"),
+      fileUrl: resourceUrl || undefined,
+      mimeType: uploadedFile?.type || field(formData, "resourceMimeType") || undefined,
+      size: uploadedFile?.size,
       note: field(formData, "resourceNote", "자료 설명이 입력되지 않았습니다."),
     },
     user,

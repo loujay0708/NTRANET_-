@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { IntranetDashboard } from "@/components/intranet-dashboard";
+import { isRepresentativeRoot } from "@/lib/admin-policy";
 import { getCurrentArchiveEntryTarget } from "@/lib/archive-entry-target";
 import { listIntranetContent } from "@/lib/intranet-store";
 import { getSession } from "@/lib/session";
@@ -9,6 +10,10 @@ export default async function Home() {
 
   if (!user) {
     redirect("/login");
+  }
+
+  if (await isRepresentativeRoot(user)) {
+    redirect("/admin/representative");
   }
 
   const archiveEntry = getCurrentArchiveEntryTarget();

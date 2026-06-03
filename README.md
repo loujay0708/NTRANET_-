@@ -20,6 +20,17 @@ npm run dev
 
 `.env.local`에는 로컬 테스트 계정과 `NTRANET_VAULT_KEY`가 들어 있습니다. 이 파일은 git에 커밋되지 않습니다.
 
+## Reboot Recovery
+
+PC 재부팅 전후에는 아래 명령으로 로컬 운영 상태를 점검하고 백업합니다.
+
+```bash
+npm run ops:check
+npm run ops:backup
+```
+
+복구 절차는 `docs/reboot-recovery.md`에 정리되어 있습니다. 로컬 LLM/ComfyUI는 카드뉴스 생성용 선택 기능이며, 배포 운영은 Vercel과 영구 저장소를 기준으로 유지합니다.
+
 ## Deployment Notes
 
 Vercel 배포 전 환경변수 3개를 등록해야 합니다.
