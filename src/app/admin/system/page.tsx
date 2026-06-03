@@ -14,15 +14,15 @@ import { getSession } from "@/lib/session";
 
 const stateCopy = {
   ready: {
-    label: "Ready",
+    label: "정상",
     className: "border-emerald-200 bg-emerald-50 text-emerald-800",
   },
   partial: {
-    label: "Partial",
+    label: "부분",
     className: "border-amber-200 bg-amber-50 text-amber-800",
   },
   missing: {
-    label: "Missing",
+    label: "없음",
     className: "border-rose-200 bg-rose-50 text-rose-800",
   },
 } satisfies Record<IntegrationStatus["state"], { label: string; className: string }>;
@@ -59,10 +59,10 @@ export default async function AdminSystemPage() {
         <BrandMark compact />
         <div className="flex flex-wrap items-center justify-end gap-2">
           {[
-            ["Intranet", "/"],
-            ["Representative", "/admin/representative"],
-            ["Audit", "/admin/archive-audit"],
-            ["Access", "/admin/access"],
+            ["인트라넷", "/"],
+            ["대표 콘솔", "/admin/representative"],
+            ["감사 기록", "/admin/archive-audit"],
+            ["접근 권한", "/admin/access"],
           ].map(([label, href]) => (
             <Link
               key={href}
@@ -93,10 +93,10 @@ export default async function AdminSystemPage() {
 
         <div className="grid gap-4 border-b border-zinc-200 p-5 md:grid-cols-4">
           {[
-            ["Ready", statusCount(statuses, "ready")],
-            ["Partial", statusCount(statuses, "partial")],
-            ["Missing", statusCount(statuses, "missing")],
-            ["Runtime", runtime.vercelEnv],
+            ["정상", statusCount(statuses, "ready")],
+            ["부분", statusCount(statuses, "partial")],
+            ["미설정", statusCount(statuses, "missing")],
+            ["배포 환경", runtime.vercelEnv],
           ].map(([label, value]) => (
             <div key={label} className="border border-zinc-200 bg-[#fbfcfe] p-4">
               <div className="text-xs font-bold uppercase tracking-[0.18em] text-zinc-500">
@@ -185,6 +185,8 @@ export default async function AdminSystemPage() {
             {[
               ["NTRANET_PUBLIC_URL", runtime.publicUrl],
               ["GOOGLE_REDIRECT_URI", runtime.googleRedirectUri],
+              ["ARCHIVE_SOURCE_MODE", runtime.archiveSourceMode],
+              ["ARCHIVE_SOURCE_NOTE", runtime.archiveSourceSummary],
               ["NODE_ENV", runtime.nodeEnv],
               ["VERCEL_ENV", runtime.vercelEnv],
             ].map(([label, value]) => (

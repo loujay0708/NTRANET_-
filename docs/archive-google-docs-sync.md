@@ -11,6 +11,18 @@ The API path preserves document tabs, headings, bold/italic/underline, font
 size, font family, text color, tables, horizontal rules, and fixed-width tree
 diagrams much better than plain export.
 
+## Current production state
+
+As of 2026-06-03, production has:
+
+- `NTRANET_GOOGLE_DOCS_HTML_EXPORT_URL`
+- `NTRANET_VAULT_KEY`
+
+Production is therefore expected to show `archive-source` as `partial` with
+`HTML export fallback` as the active source mode. The encrypted vault remains
+available as a final fallback. To make the archive source `ready`, add the
+service account env values below and redeploy.
+
 ## Required env
 
 ```env
@@ -20,6 +32,10 @@ GOOGLE_SERVICE_ACCOUNT_JSON_B64=base64-encoded-google-service-account-json
 
 Keep `NTRANET_GOOGLE_DOCS_HTML_EXPORT_URL` as a fallback if the document can be
 exported publicly or through a controlled share link.
+
+`GOOGLE_SERVICE_ACCOUNT_JSON` is also accepted by the server, but
+`GOOGLE_SERVICE_ACCOUNT_JSON_B64` is preferred for Vercel env input because it
+avoids newline and escaping mistakes.
 
 ## Service account setup
 
@@ -46,3 +62,7 @@ Redeploy after adding or rotating the service account key.
 Google login OAuth credentials and the Google Docs service account are separate.
 The login OAuth client signs users into NTRANET. The service account only reads
 the private archive source document on the server.
+
+After service-account import is verified, remove public document export access
+if it is no longer needed. Keep the encrypted vault and `NTRANET_VAULT_KEY`
+configured so the archive can still render during temporary Google API outages.

@@ -1,6 +1,11 @@
 import "server-only";
 
 type IntegrationState = "ready" | "partial" | "missing";
+type ArchiveSourceMode =
+  | "google-docs-api"
+  | "html-export-fallback"
+  | "encrypted-vault-fallback"
+  | "unavailable";
 
 export type IntegrationStatus = {
   id: string;
@@ -22,6 +27,10 @@ function envList(keys: string[]) {
 
 function missingList(keys: string[]) {
   return keys.filter((key) => !hasEnv(key));
+}
+
+function hasAnyEnv(keys: string[]) {
+  return keys.some(hasEnv);
 }
 
 function stateFor(required: string[], optionalReady: string[] = []): IntegrationState {
@@ -57,13 +66,64 @@ function status(
   };
 }
 
-export function getSystemStatuses() {
-  const docsApiRequired = [
+function getArchiveSourceMode(): ArchiveSourceMode {
+  const hasDocsDocumentRef = hasAnyEnv([
     "NTRANET_GOOGLE_DOCS_DOCUMENT_ID",
+    "NTRANET_GOOGLE_DOCS_HTML_EXPORT_URL",
+  ]);
+  const hasDocsServiceAccount = hasAnyEnv([
     "GOOGLE_SERVICE_ACCOUNT_JSON_B64",
-  ];
-  const hasDocsApi = docsApiRequired.every(hasEnv);
-  const hasDocsFallback = hasEnv("NTRANET_GOOGLE_DOCS_HTML_EXPORT_URL");
+    "GOOGLE_SERVICE_ACCOUNT_JSON",
+  ]);
+
+  if (hasDocsDocumentRef && hasDocsServiceAccount) {
+    return "google-docs-api";
+  }
+
+  if (hasEnv("NTRANET_GOOGLE_DOCS_HTML_EXPORT_URL")) {
+    return "html-export-fallback";
+  }
+
+  if (hasEnv("NTRANET_VAULT_KEY")) {
+    return "encrypted-vault-fallback";
+  }
+
+  return "unavailable";
+}
+
+function archiveSourceModeCopy(mode: ArchiveSourceMode) {
+  switch (mode) {
+    case "google-docs-api":
+      return {
+        label: "Google Docs API",
+        summary:
+          "서비스 계정으로 원본 Google Docs를 서버에서 직접 읽습니다. 탭과 서식 보존에 가장 적합한 모드입니다.",
+      };
+    case "html-export-fallback":
+      return {
+        label: "HTML export fallback",
+        summary:
+          "Google Docs HTML export URL로 원문을 읽습니다. 서비스 계정 API보다 제어와 서식 보존이 제한됩니다.",
+      };
+    case "encrypted-vault-fallback":
+      return {
+        label: "Encrypted vault fallback",
+        summary:
+          "repo 안의 암호화 vault를 서버 키로 복호화합니다. 네트워크 장애 시 최후 fallback입니다.",
+      };
+    case "unavailable":
+      return {
+        label: "Unavailable",
+        summary: "원문 import 경로가 아직 구성되지 않았습니다.",
+      };
+  }
+}
+
+export function getSystemStatuses() {
+  const archiveSourceMode = getArchiveSourceMode();
+  const archiveSourceCopy = archiveSourceModeCopy(archiveSourceMode);
+  const hasDocsApi = archiveSourceMode === "google-docs-api";
+  const hasArchiveSource = archiveSourceMode !== "unavailable";
   const hasConfiguredUsers =
     hasEnv("NTRANET_USERS_B64") || hasEnv("NTRANET_USERS_JSON");
   const hasCoreAuth =
@@ -103,15 +163,31 @@ export function getSystemStatuses() {
     {
       id: "archive-source",
       title: "Google Docs 아카이브 원문",
-      state: hasDocsApi ? "ready" : hasDocsFallback ? "partial" : "missing",
-      summary:
-        "대외비 원문을 repo에 평문 저장하지 않고 서버에서 불러오는 경로입니다.",
+      state: hasDocsApi ? "ready" : hasArchiveSource ? "partial" : "missing",
+      summary: `현재 원문 경로는 ${archiveSourceCopy.label}입니다. ${archiveSourceCopy.summary}`,
       present: envList([
-        ...docsApiRequired,
+        "NTRANET_GOOGLE_DOCS_DOCUMENT_ID",
+        "GOOGLE_SERVICE_ACCOUNT_JSON_B64",
+        "GOOGLE_SERVICE_ACCOUNT_JSON",
         "NTRANET_GOOGLE_DOCS_HTML_EXPORT_URL",
         "NTRANET_VAULT_KEY",
       ]),
-      missing: hasDocsApi ? [] : missingList(docsApiRequired),
+      missing: hasDocsApi
+        ? []
+        : [
+            ...(hasAnyEnv([
+              "NTRANET_GOOGLE_DOCS_DOCUMENT_ID",
+              "NTRANET_GOOGLE_DOCS_HTML_EXPORT_URL",
+            ])
+              ? []
+              : ["NTRANET_GOOGLE_DOCS_DOCUMENT_ID or NTRANET_GOOGLE_DOCS_HTML_EXPORT_URL"]),
+            ...(hasAnyEnv([
+              "GOOGLE_SERVICE_ACCOUNT_JSON_B64",
+              "GOOGLE_SERVICE_ACCOUNT_JSON",
+            ])
+              ? []
+              : ["GOOGLE_SERVICE_ACCOUNT_JSON_B64 or GOOGLE_SERVICE_ACCOUNT_JSON"]),
+          ],
       nextAction:
         "서식 보존을 위해 서비스 계정 JSON을 GOOGLE_SERVICE_ACCOUNT_JSON_B64로 넣고, 원본 Google Doc을 서비스 계정 이메일에 Viewer로 공유하세요.",
     } satisfies IntegrationStatus,
@@ -166,9 +242,14 @@ export function getSystemStatuses() {
 }
 
 export function getRuntimeHints() {
+  const archiveSourceMode = getArchiveSourceMode();
+  const archiveSourceCopy = archiveSourceModeCopy(archiveSourceMode);
+
   return {
     publicUrl: process.env.NTRANET_PUBLIC_URL ?? "missing",
     googleRedirectUri: process.env.GOOGLE_REDIRECT_URI ?? "missing",
+    archiveSourceMode: archiveSourceCopy.label,
+    archiveSourceSummary: archiveSourceCopy.summary,
     nodeEnv: process.env.NODE_ENV ?? "unknown",
     vercelEnv: process.env.VERCEL_ENV ?? "local",
   };
