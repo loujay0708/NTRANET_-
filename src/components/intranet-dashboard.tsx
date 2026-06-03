@@ -49,6 +49,7 @@ import { ActivityHeartbeat } from "./activity-heartbeat";
 import { BrandMark } from "./brand-mark";
 import { EasterEggTrigger } from "./easter-egg-trigger";
 import { RepresentativeConsoleTrigger } from "./representative-console-trigger";
+import { WolfModelScene } from "./wolf-model-scene";
 
 type IntranetDashboardProps = {
   user: SessionUser;
@@ -1761,6 +1762,9 @@ export function IntranetDashboard({
                       <span className="h-2.5 w-2.5 bg-emerald-400 transition group-hover:bg-cyan-300" />
                     </button>
                   )}
+                </div>
+                <div className="mt-2 border-t border-zinc-100 pt-2">
+                  <WolfModelScene className="h-[128px] md:h-[138px]" />
                 </div>
               </Panel>
             </aside>

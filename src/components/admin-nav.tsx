@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { LockKeyhole } from "lucide-react";
+import { logoutAction } from "@/app/login/actions";
 import { BrandMark } from "./brand-mark";
 
 type AdminNavKey = "archive" | "audit" | "access" | "system";
@@ -36,6 +38,15 @@ export function AdminNav({ active }: { active?: AdminNavKey }) {
             </Link>
           );
         })}
+        <form action={logoutAction}>
+          <button
+            type="submit"
+            className="brand-display inline-flex h-[34px] items-center gap-2 border border-zinc-300 bg-white px-3 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+          >
+            <LockKeyhole size={14} />
+            Logout
+          </button>
+        </form>
       </nav>
     </header>
   );

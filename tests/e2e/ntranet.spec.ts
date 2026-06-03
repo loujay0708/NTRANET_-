@@ -230,6 +230,7 @@ test.describe("NTRANET access control", () => {
     await expect(adminNav.getByRole("link", { name: "Audit" })).toHaveCount(1);
     await expect(adminNav.getByRole("link", { name: "Access" })).toHaveCount(1);
     await expect(adminNav.getByRole("link", { name: "System" })).toHaveCount(1);
+    await expect(adminNav.getByRole("button", { name: "Logout" })).toBeVisible();
 
     await adminNav.getByRole("link", { name: "Archive" }).click();
     await expect(page).toHaveURL(/\/archive/);
@@ -292,6 +293,21 @@ test.describe("NTRANET access control", () => {
       { data: {} },
     );
     expect(teacher.status()).toBe(400);
+  });
+
+  test("root admin can sign out from the admin topbar", async ({
+    context,
+    page,
+  }) => {
+    await setSession(context, rootAdminUser);
+
+    await page.goto("/admin/access");
+    await page
+      .getByRole("navigation", { name: "Admin navigation" })
+      .getByRole("button", { name: "Logout" })
+      .click();
+
+    await expect(page).toHaveURL(/\/login$/);
   });
 });
 
@@ -447,6 +463,67 @@ test.describe("student intranet workspace", () => {
     await nextRow.click();
     await expect(first).toHaveAttribute("data-editing", "false");
     await expect(nextRow).toHaveAttribute("data-selected", "true");
+  });
+
+  test("home renders a nonblank animated wolf model", async ({ page }) => {
+    test.setTimeout(45_000);
+
+    await expect(page.getByTestId("wolf-model-scene")).toBeVisible();
+    const canvas = page.getByTestId("wolf-model-canvas");
+
+    async function sampleCanvas() {
+      return canvas.evaluate((node) => {
+        const target = node as HTMLCanvasElement;
+
+        if (target.width < 10 || target.height < 10) {
+          return { active: 0, checksum: 0 };
+        }
+
+        const probe = document.createElement("canvas");
+        probe.width = target.width;
+        probe.height = target.height;
+        const context = probe.getContext("2d");
+
+        if (!context) {
+          return { active: 0, checksum: 0 };
+        }
+
+        const width = target.width;
+        const height = target.height;
+        context.drawImage(target, 0, 0, width, height);
+        const pixels = context.getImageData(0, 0, width, height).data;
+
+        let active = 0;
+        let checksum = 0;
+        const stride = 64;
+
+        for (let index = 0; index < pixels.length; index += stride) {
+          const value =
+            pixels[index] + pixels[index + 1] + pixels[index + 2] + pixels[index + 3];
+
+          if (value > 12) {
+            active += 1;
+            checksum = (checksum + value * (index + 1)) % 1_000_000_007;
+          }
+        }
+
+        return { active, checksum };
+      });
+    }
+
+    await expect
+      .poll(async () => (await sampleCanvas()).active, {
+        timeout: 25_000,
+        message: "wolf WebGL canvas should draw visible pixels",
+      })
+      .toBeGreaterThan(20);
+
+    const first = await sampleCanvas();
+    expect(first.active).toBeGreaterThan(20);
+    await page.waitForTimeout(900);
+    const second = await sampleCanvas();
+    expect(second.active).toBeGreaterThan(20);
+    expect(second.checksum).not.toBe(first.checksum);
   });
 
   test("assignment tabs, subject switching, and profile save work", async ({
