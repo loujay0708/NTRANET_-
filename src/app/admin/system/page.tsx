@@ -29,6 +29,21 @@ const stateCopy = {
   },
 } satisfies Record<IntegrationStatus["state"], { label: string; className: string }>;
 
+const impactCopy = {
+  critical: {
+    label: "필수",
+    className: "border-zinc-950 bg-zinc-950 text-white",
+  },
+  recommended: {
+    label: "권장",
+    className: "border-sky-200 bg-sky-50 text-sky-800",
+  },
+  optional: {
+    label: "선택",
+    className: "border-zinc-200 bg-zinc-50 text-zinc-600",
+  },
+} satisfies Record<IntegrationStatus["impact"], { label: string; className: string }>;
+
 function statusCount(
   statuses: IntegrationStatus[],
   state: IntegrationStatus["state"],
@@ -131,6 +146,7 @@ export default async function AdminSystemPage() {
         <section className="grid gap-4 border-b border-zinc-200 p-5 xl:grid-cols-2">
           {statuses.map((item) => {
             const tone = stateCopy[item.state];
+            const impact = impactCopy[item.impact];
 
             return (
               <article key={item.id} className="border border-zinc-200 bg-white p-5">
@@ -141,11 +157,18 @@ export default async function AdminSystemPage() {
                     </div>
                     <h2 className="mt-2 text-2xl font-black">{item.title}</h2>
                   </div>
-                  <span
-                    className={`shrink-0 border px-3 py-2 text-xs font-black uppercase tracking-[0.14em] ${tone.className}`}
-                  >
-                    {tone.label}
-                  </span>
+                  <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                    <span
+                      className={`border px-3 py-2 text-xs font-black uppercase tracking-[0.14em] ${impact.className}`}
+                    >
+                      {impact.label}
+                    </span>
+                    <span
+                      className={`border px-3 py-2 text-xs font-black uppercase tracking-[0.14em] ${tone.className}`}
+                    >
+                      {tone.label}
+                    </span>
+                  </div>
                 </div>
                 <p className="mt-4 text-sm leading-6 text-zinc-600">
                   {item.summary}

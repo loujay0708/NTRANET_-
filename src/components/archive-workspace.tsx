@@ -1566,11 +1566,12 @@ function ArchiveHeader({
         <div className="flex items-center gap-4">
           <Link
             href={returnHref}
-            className="flex h-9 w-9 items-center justify-center border border-white/15 text-white/70 transition hover:bg-white hover:text-zinc-950"
+            className="inline-flex h-9 items-center justify-center gap-2 border border-white/15 px-3 text-white/70 transition hover:bg-white hover:text-zinc-950"
             aria-label={returnLabel}
             title={returnLabel}
           >
             <ArrowLeft size={18} />
+            <span className="text-xs font-black">{returnLabel}</span>
           </Link>
           <BrandMark compact dark className="hidden sm:flex" />
           <div>

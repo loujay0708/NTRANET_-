@@ -288,13 +288,12 @@ export function AuditLocationMap({ points }: AuditLocationMapProps) {
       {open ? (
         <div className="grid gap-0 xl:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.65fr)]">
           <div className="relative min-h-[420px] overflow-hidden bg-[#edf1f7] md:min-h-[560px]">
-            {parsedPoints.length ? (
-              <div ref={mapContainerRef} className="h-full min-h-[420px] w-full md:min-h-[560px]" />
-            ) : (
-              <div className="flex min-h-[420px] items-center justify-center p-6 text-center text-sm font-semibold text-zinc-500 md:min-h-[560px]">
+            <div ref={mapContainerRef} className="h-full min-h-[420px] w-full md:min-h-[560px]" />
+            {!parsedPoints.length ? (
+              <div className="pointer-events-none absolute inset-x-4 top-1/2 mx-auto max-w-md -translate-y-1/2 border border-white/80 bg-white/90 p-5 text-center text-sm font-semibold text-zinc-600 shadow-[0_18px_50px_rgba(18,22,33,0.14)] backdrop-blur">
                 좌표가 포함된 감사 이벤트가 아직 없습니다.
               </div>
-            )}
+            ) : null}
             <div className="pointer-events-none absolute left-4 top-4 border border-white/70 bg-white/90 px-3 py-2 text-xs font-black text-zinc-700 shadow-sm">
               좌표 {parsedPoints.length}건 · 좌표 없음 {missingPoints.length}건
             </div>
