@@ -816,7 +816,7 @@ function isTeacherAccount(user: SessionUser) {
 }
 
 function isRepresentative(user: SessionUser) {
-  return user.role === "Representative root admin" || user.scopes.includes("admin:manage");
+  return user.role === "Representative root admin" && user.scopes.includes("admin:manage");
 }
 
 function formatDate(value: string) {

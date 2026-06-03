@@ -32,6 +32,13 @@ export async function withRepresentativeOverride<T extends SessionUser | null>(
   user: T,
 ): Promise<T> {
   if (!(await isRepresentativeRoot(user))) {
+    if (user?.scopes.includes("admin:manage")) {
+      return {
+        ...user,
+        scopes: user.scopes.filter((scope) => scope !== "admin:manage"),
+      } as T;
+    }
+
     return user;
   }
 

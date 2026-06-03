@@ -35,7 +35,7 @@ function isTeacherLike(user: AuthenticatedGoogleUser) {
 }
 
 function isRootLike(user: AuthenticatedGoogleUser) {
-  return user.role === "Representative root admin" || user.scopes.includes("admin:manage");
+  return user.role === "Representative root admin" && user.scopes.includes("admin:manage");
 }
 
 export async function GET(request: Request) {

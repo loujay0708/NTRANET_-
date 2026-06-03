@@ -16,7 +16,7 @@ function isTeacherLike(user: NonNullable<Awaited<ReturnType<typeof authenticateU
 }
 
 function isRootLike(user: NonNullable<Awaited<ReturnType<typeof authenticateUser>>>) {
-  return user.role === "Representative root admin" || user.scopes.includes("admin:manage");
+  return user.role === "Representative root admin" && user.scopes.includes("admin:manage");
 }
 
 export async function loginAction(
