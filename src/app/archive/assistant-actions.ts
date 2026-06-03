@@ -7,6 +7,7 @@ import {
   hasApprovedArchiveAccess,
   saveArchiveRevision,
 } from "@/lib/archive-store";
+import { callArchiveAssistantProvider } from "@/lib/archive-assistant-provider";
 import { getRequestAuditContext } from "@/lib/request-context";
 import { getSession } from "@/lib/session";
 
@@ -133,27 +134,6 @@ function parseAssistantJson(text: string): AssistantResponseShape {
   };
 }
 
-function extractTextFromClaudeResponse(payload: unknown) {
-  const content = (payload as { content?: unknown }).content;
-
-  if (!Array.isArray(content)) {
-    return "";
-  }
-
-  return content
-    .map((item) =>
-      typeof item === "object" &&
-      item &&
-      "type" in item &&
-      (item as { type: string }).type === "text" &&
-      "text" in item
-        ? String((item as { text: unknown }).text)
-        : "",
-    )
-    .join("\n")
-    .trim();
-}
-
 export async function runArchiveAssistantAction(
   input: ArchiveAssistantActionInput,
 ) {
@@ -168,12 +148,6 @@ export async function runArchiveAssistantAction(
     throw new Error("AI가 수정할 아카이브 문서가 없습니다.");
   }
 
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-
-  if (!apiKey) {
-    throw new Error("ANTHROPIC_API_KEY 환경변수가 설정되어 있지 않습니다.");
-  }
-
   const archiveBundle = buildArchivePayload(input);
   const recentMessages = input.messages
     .slice(-6)
@@ -182,20 +156,8 @@ export async function runArchiveAssistantAction(
       content: clipText(message.content, 1600),
     }));
   const requestContext = await getRequestAuditContext();
-  const model = process.env.ANTHROPIC_MODEL ?? "claude-sonnet-4-20250514";
-
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: Number(process.env.ANTHROPIC_MAX_TOKENS ?? 2200),
-      temperature: 0.2,
-      system: [
+  const providerResponse = await callArchiveAssistantProvider({
+    system: [
         "You are the archive editor for NTRANET.",
         "Return only strict JSON with this shape:",
         '{"reply":"short Korean explanation","operations":[{"type":"replace_document","documentId":"id","title":"optional title","content":"full replacement content"}]}',
@@ -208,26 +170,18 @@ export async function runArchiveAssistantAction(
         "Do not invent facts. Preserve names, dates, and sensitive claims unless the user explicitly asks to edit them.",
         "For token efficiency, use the active document as the main target unless the user explicitly asks for whole-archive work.",
       ].join("\n"),
-      messages: [
-        ...recentMessages,
-        {
-          role: "user",
-          content: JSON.stringify({
-            userRequest: input.prompt,
-            archiveBundle,
-          }),
-        },
-      ],
-    }),
+    messages: [
+      ...recentMessages,
+      {
+        role: "user",
+        content: JSON.stringify({
+          userRequest: input.prompt,
+          archiveBundle,
+        }),
+      },
+    ],
   });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(`Claude API 호출 실패: ${response.status} ${detail.slice(0, 240)}`);
-  }
-
-  const payload = await response.json();
-  const parsed = parseAssistantJson(extractTextFromClaudeResponse(payload));
+  const parsed = parseAssistantJson(providerResponse.text);
   const documentMap = new Map(input.documents.map((doc) => [doc.id, doc]));
   const operations = (parsed.operations ?? []).filter(
     (operation) =>
@@ -267,6 +221,7 @@ export async function runArchiveAssistantAction(
   return {
     reply: parsed.reply || "요청을 처리했습니다.",
     revisions,
-    usage: (payload as { usage?: unknown }).usage ?? null,
+    usage: providerResponse.usage,
+    provider: providerResponse.providerLabel,
   };
 }

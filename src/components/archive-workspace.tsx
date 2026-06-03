@@ -81,6 +81,8 @@ type ArchiveWorkspaceProps = {
   revisions: ArchiveRevisionRecord[];
   sourceApprovalPending: boolean;
   assistantAvailable: boolean;
+  assistantProviderLabel: string;
+  assistantUnavailableReason?: string;
   returnHref?: string;
   returnLabel?: string;
 };
@@ -322,6 +324,8 @@ export function ArchiveWorkspace({
   revisions,
   sourceApprovalPending,
   assistantAvailable,
+  assistantProviderLabel,
+  assistantUnavailableReason,
   returnHref = "/",
   returnLabel = "인트라넷으로 돌아가기",
 }: ArchiveWorkspaceProps) {
@@ -359,8 +363,9 @@ export function ArchiveWorkspace({
       role: "assistant",
       content:
         assistantAvailable
-          ? "아카이브 전체를 하나의 번들로 보고 있습니다. 현재 문서를 중심으로 수정하고, 전체 작업이 필요할 때만 전체 번들을 사용합니다."
-          : "Claude 편집 키가 아직 서버에 설정되지 않았습니다. ANTHROPIC_API_KEY를 production env에 넣고 재배포하면 문서 수정 지시를 사용할 수 있습니다.",
+          ? `${assistantProviderLabel}가 아카이브 전체를 하나의 번들로 보고 있습니다. 현재 문서를 중심으로 수정하고, 전체 작업이 필요할 때만 전체 번들을 사용합니다.`
+          : (assistantUnavailableReason ??
+              "Archive AI provider가 아직 설정되지 않았습니다. Anthropic 또는 로컬 LLM env를 설정하면 문서 수정 지시를 사용할 수 있습니다."),
     },
   ]);
   const [assistantBusy, setAssistantBusy] = useState(false);
@@ -748,7 +753,7 @@ export function ArchiveWorkspace({
           content:
             error instanceof Error
               ? error.message
-              : "Claude 연결 중 알 수 없는 오류가 발생했습니다.",
+              : "Archive AI 연결 중 알 수 없는 오류가 발생했습니다.",
         },
       ]);
     } finally {
@@ -1243,6 +1248,8 @@ export function ArchiveWorkspace({
         busy={assistantBusy}
         canEdit={canEdit}
         available={assistantAvailable}
+        providerLabel={assistantProviderLabel}
+        unavailableReason={assistantUnavailableReason}
         input={assistantInput}
         messages={assistantMessages}
         open={assistantOpen}
@@ -1368,6 +1375,8 @@ export function ArchiveWorkspace({
 
 function ArchiveAssistantDock({
   available,
+  providerLabel,
+  unavailableReason,
   busy,
   canEdit,
   input,
@@ -1378,6 +1387,8 @@ function ArchiveAssistantDock({
   onSubmit,
 }: {
   available: boolean;
+  providerLabel: string;
+  unavailableReason?: string;
   busy: boolean;
   canEdit: boolean;
   input: string;
@@ -1390,10 +1401,10 @@ function ArchiveAssistantDock({
   const visibleMessages = messages.slice(-4);
   const disabled = !available || !canEdit || busy;
   const placeholder = !available
-    ? "Claude 서버 키가 설정되면 문서 수정 지시를 사용할 수 있습니다."
+    ? (unavailableReason ?? "AI provider가 설정되면 문서 수정 지시를 사용할 수 있습니다.")
     : canEdit
-      ? "Claude에게 문서 수정 지시하기..."
-      : "아카이브 편집 권한이 있어야 Claude 수정 기능을 사용할 수 있습니다.";
+      ? "AI에게 문서 수정 지시하기..."
+      : "아카이브 편집 권한이 있어야 AI 수정 기능을 사용할 수 있습니다.";
 
   return (
     <section className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-3 md:px-8 md:pb-5">
@@ -1406,11 +1417,11 @@ function ArchiveAssistantDock({
                   <Bot size={17} />
                 </div>
                 <div>
-                  <div className="text-sm font-black">Claude Archive Editor</div>
+                  <div className="text-sm font-black">Archive AI Editor</div>
                   <div className="text-xs text-zinc-500">
                     {available
-                      ? "단일 호출 · 활성 문서 우선 · 수정은 버전 기록으로 저장"
-                      : "서버 키 미설정 · 입력 잠금 · env 설정 후 사용 가능"}
+                      ? `${providerLabel} · 활성 문서 우선 · 수정은 버전 기록으로 저장`
+                      : "provider 미설정 · 입력 잠금 · env 설정 후 사용 가능"}
                   </div>
                 </div>
               </div>
@@ -1450,7 +1461,7 @@ function ArchiveAssistantDock({
             type="button"
             onClick={() => onOpenChange(!open)}
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/70 bg-white/72 text-zinc-800 shadow-sm transition hover:bg-white"
-            aria-label="Claude 아카이브 챗봇 열기"
+            aria-label="Archive AI 챗봇 열기"
           >
             <Bot size={20} />
           </button>
@@ -1472,7 +1483,7 @@ function ArchiveAssistantDock({
             type="submit"
             disabled={disabled || !input.trim()}
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-white shadow-sm transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-400"
-            aria-label="Claude에게 보내기"
+            aria-label="AI에게 보내기"
           >
             {busy ? (
               <Loader2 size={18} className="animate-spin" />

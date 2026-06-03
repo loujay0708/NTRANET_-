@@ -72,7 +72,8 @@ Invoke-RestMethod "https://your-domain.example/api/system/health"
 
 ## 선택 기능
 
-- `LOCAL_LLM_URL`, `LOCAL_LLM_MODEL`: Masterclass 카드뉴스 문구 생성
+- `LOCAL_LLM_URL`, `LOCAL_LLM_MODEL`: Masterclass 카드뉴스 문구 생성 및
+  Anthropic 키가 없을 때 로컬 아카이브 AI 편집 fallback
 - `COMFYUI_ENABLE`, `COMFYUI_API_URL`, `COMFYUI_WORKFLOW_PATH`: 카드뉴스 배경 생성
 
 선택 기능은 꺼져 있어도 운영 인트라넷을 막지 않습니다.

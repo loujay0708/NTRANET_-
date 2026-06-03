@@ -14,6 +14,7 @@ import {
   listArchiveRevisions,
   recordArchiveAuditEvent,
 } from "@/lib/archive-store";
+import { getArchiveAssistantProvider } from "@/lib/archive-assistant-provider";
 import { getRequestAuditContext } from "@/lib/request-context";
 import { getSession } from "@/lib/session";
 import { readConfidentialDocumentWithMetadata } from "@/server/vault";
@@ -107,6 +108,7 @@ export default async function ArchivePage({
     : [];
   const documentText = canReadSource ? sourceText : null;
   const revisions = canReadSource ? await listArchiveRevisions() : [];
+  const assistantProvider = getArchiveAssistantProvider();
 
   await recordArchiveAuditEvent({
     eventType: canReadSource ? "archive.access.source" : "archive.access.gateway",
@@ -129,7 +131,9 @@ export default async function ArchivePage({
       sourceApprovalPending={sourceApprovalPending}
       policies={visiblePolicies}
       revisions={revisions}
-      assistantAvailable={Boolean(process.env.ANTHROPIC_API_KEY?.trim())}
+      assistantAvailable={assistantProvider.available}
+      assistantProviderLabel={assistantProvider.label}
+      assistantUnavailableReason={assistantProvider.unavailableReason}
       returnHref={returnToAdmin ? "/admin/representative" : "/"}
       returnLabel={returnToAdmin ? "관리자 콘솔로 돌아가기" : "인트라넷으로 돌아가기"}
       user={user}
