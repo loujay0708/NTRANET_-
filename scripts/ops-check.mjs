@@ -1,5 +1,11 @@
 import path from "node:path";
-import { exists, readEnvFile, root, safeFetch } from "./ops-common.mjs";
+import {
+  exists,
+  readEnvFile,
+  root,
+  safeFetch,
+  safeJsonFetch,
+} from "./ops-common.mjs";
 
 const env = {
   ...process.env,
@@ -75,6 +81,22 @@ checks.push(
 );
 
 const app = await safeFetch("http://localhost:3456", 2500);
+const publicUrl = String(
+  env.NTRANET_PUBLIC_URL || env.SMOKE_BASE_URL || "https://ntranet.vercel.app",
+).replace(/\/$/, "");
+const healthHeaders = {};
+
+if (present("NTRANET_HEALTHCHECK_TOKEN")) {
+  healthHeaders.Authorization = `Bearer ${String(env.NTRANET_HEALTHCHECK_TOKEN).trim()}`;
+}
+
+const productionHealth = await safeJsonFetch(
+  `${publicUrl}/api/system/health`,
+  {
+    headers: healthHeaders,
+  },
+  5000,
+);
 const ollamaUrl = env.LOCAL_LLM_URL || "http://127.0.0.1:11434";
 const ollama = await safeFetch(
   `${String(ollamaUrl).replace(/\/$/, "")}/api/tags`,
@@ -94,6 +116,18 @@ checks.push(
       ? "http://localhost:3456 is responding."
       : "Run npm run dev -- -p 3456 after reboot if you need the local UI.",
     "info",
+  ),
+);
+checks.push(
+  status(
+    productionHealth.ok &&
+      productionHealth.body?.ok === true &&
+      Number(productionHealth.body?.summary?.criticalIssues ?? 1) === 0,
+    "production health",
+    productionHealth.ok
+      ? `${publicUrl} reports ${productionHealth.body?.state ?? "unknown"} with ${productionHealth.body?.summary?.criticalIssues ?? "?"} critical issue(s).`
+      : `${publicUrl}/api/system/health is not reachable (${productionHealth.status}).`,
+    "critical",
   ),
 );
 checks.push(

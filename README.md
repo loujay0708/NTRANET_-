@@ -50,6 +50,8 @@ npm run smoke:prod
 - `/api/system/health`에 critical issue가 없는지
 - CSP와 referrer-policy가 적용되어 있는지
 
+`ops:check`는 로컬 복구 상태와 함께 `https://ntranet.vercel.app/api/system/health`도 확인합니다. `NTRANET_HEALTHCHECK_TOKEN`이 `.env.local`에 있으면 Authorization Bearer 헤더로 자동 첨부합니다.
+
 ## 재부팅 복구
 
 PC 재부팅 또는 로컬 개발 서버 종료 후에는 다음 순서로 확인합니다.
@@ -60,6 +62,8 @@ npm install
 npm run ops:check
 npm run dev -- -p 3456
 ```
+
+`ops:check`에서 production health가 `OK`이면 PC가 꺼져 있어도 Vercel 운영본의 핵심 경로는 살아 있는 상태입니다. 로컬 LLM/ComfyUI 경고는 카드뉴스 재생성용 선택 기능이라 운영 인트라넷 자체의 장애로 보지 않습니다.
 
 로컬 상태를 백업하려면:
 

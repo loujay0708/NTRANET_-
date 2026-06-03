@@ -63,3 +63,29 @@ export async function safeFetch(url, timeoutMs = 2500) {
     };
   }
 }
+
+export async function safeJsonFetch(url, init = {}, timeoutMs = 4000) {
+  try {
+    const response = await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const contentType = response.headers.get("content-type") ?? "";
+    const body = contentType.includes("application/json")
+      ? await response.json()
+      : null;
+
+    return {
+      ok: response.ok,
+      status: response.status,
+      body,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      status: "offline",
+      body: null,
+      message: error instanceof Error ? error.message : "unknown",
+    };
+  }
+}
