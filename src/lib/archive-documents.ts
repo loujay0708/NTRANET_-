@@ -88,6 +88,12 @@ const selfExclusionSignals = [
   "접근 차단",
 ];
 
+const selfExclusionFolderIds = new Set<ArchiveFolderId>([
+  "people",
+  "operations",
+  "election",
+]);
+
 function normalizeSubjectName(value: string) {
   return value.replace(/\s+/g, "").trim().toLowerCase();
 }
@@ -439,6 +445,25 @@ export function extractExcludedSubjectNames(content: string) {
   return [...names];
 }
 
+function hasSelfExclusionContext(plainContent: string, normalizedUserName: string) {
+  const lines = plainContent
+    .split(/\r?\n/g)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  return lines.some((line, index) => {
+    if (!normalizeSubjectName(line).includes(normalizedUserName)) {
+      return false;
+    }
+
+    const context = lines
+      .slice(Math.max(0, index - 1), Math.min(lines.length, index + 2))
+      .join("\n");
+
+    return selfExclusionSignals.some((signal) => context.includes(signal));
+  });
+}
+
 export function splitSourceDocument(documentText: string): ArchiveDoc[] {
   const normalized = documentText
     .replace(/^\uFEFF/, "")
@@ -501,13 +526,11 @@ export function isArchiveDocExcludedForUser(doc: ArchiveDoc, user: SessionUser) 
   }
 
   const plainContent = plainArchiveText(doc.content);
-  const normalizedContent = normalizeSubjectName(plainContent);
-  const contentMentionsUser = normalizedContent.includes(userName);
-  const hasSelfExclusionSignal = selfExclusionSignals.some((signal) =>
-    plainContent.includes(signal),
-  );
 
-  return doc.folderId === "people" && contentMentionsUser && hasSelfExclusionSignal;
+  return (
+    selfExclusionFolderIds.has(doc.folderId) &&
+    hasSelfExclusionContext(plainContent, userName)
+  );
 }
 
 export function filterArchiveDocsForPoliciesAndUser(
