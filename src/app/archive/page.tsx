@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { ArchiveWorkspace } from "@/components/archive-workspace";
 import { archivePolicy, canAccess } from "@/lib/access-policy";
 import { isRepresentativeRoot } from "@/lib/admin-policy";
-import { recordSessionActivity } from "@/lib/activity-store";
+import { listSessionActivity, recordSessionActivity } from "@/lib/activity-store";
 import { hasValidArchiveGate } from "@/lib/archive-gate";
 import {
   filterArchiveDocsForPoliciesAndUser,
@@ -18,6 +18,17 @@ import { getArchiveAssistantProvider } from "@/lib/archive-assistant-provider";
 import { getRequestAuditContext } from "@/lib/request-context";
 import { getSession } from "@/lib/session";
 import { readConfidentialDocumentWithMetadata } from "@/server/vault";
+
+function isActiveArchiveActivity(
+  activity: { email: string; page: string; lastSeenAt: string },
+  userEmail: string,
+) {
+  const isSelf = activity.email.toLowerCase() === userEmail.toLowerCase();
+  const isArchivePage = activity.page.startsWith("/archive");
+  const activeMs = Date.now() - new Date(activity.lastSeenAt).getTime();
+
+  return !isSelf && isArchivePage && activeMs >= 0 && activeMs <= 120_000;
+}
 
 export default async function ArchivePage() {
   const user = await getSession();
@@ -102,7 +113,20 @@ export default async function ArchivePage() {
       )
     : [];
   const documentText = canReadSource ? sourceText : null;
-  const revisions = canReadSource ? await listArchiveRevisions() : [];
+  const [revisions, activityRecords] = await Promise.all([
+    canReadSource ? listArchiveRevisions() : Promise.resolve([]),
+    listSessionActivity(80),
+  ]);
+  const activeArchiveUsers = activityRecords
+    .filter((activity) => isActiveArchiveActivity(activity, user.email))
+    .map((activity) => ({
+      userId: activity.userId,
+      name: activity.name,
+      email: activity.email,
+      role: activity.role,
+      page: activity.page,
+      lastSeenAt: activity.lastSeenAt,
+    }));
   const assistantProvider = getArchiveAssistantProvider();
 
   await recordArchiveAuditEvent({
@@ -126,6 +150,7 @@ export default async function ArchivePage() {
       sourceApprovalPending={sourceApprovalPending}
       policies={visiblePolicies}
       revisions={revisions}
+      activeUsers={activeArchiveUsers}
       assistantAvailable={assistantProvider.available}
       assistantProviderLabel={assistantProvider.label}
       assistantUnavailableReason={assistantProvider.unavailableReason}

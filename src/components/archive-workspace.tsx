@@ -42,8 +42,10 @@ import {
   ShieldCheck,
   Sparkles,
   Table,
+  Trash2,
   Underline,
   UserCircle,
+  UsersRound,
 } from "lucide-react";
 import {
   hasScope,
@@ -80,6 +82,7 @@ type ArchiveWorkspaceProps = {
   documentText: string | null;
   initialDocuments: ArchiveDoc[];
   revisions: ArchiveRevisionRecord[];
+  activeUsers: ArchiveActiveUser[];
   sourceApprovalPending: boolean;
   assistantAvailable: boolean;
   assistantProviderLabel: string;
@@ -92,6 +95,15 @@ type AssistantMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
+};
+
+type ArchiveActiveUser = {
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+  page: string;
+  lastSeenAt: string;
 };
 
 declare module "@tiptap/core" {
@@ -323,6 +335,7 @@ export function ArchiveWorkspace({
   documentText,
   initialDocuments,
   revisions,
+  activeUsers,
   sourceApprovalPending,
   assistantAvailable,
   assistantProviderLabel,
@@ -388,6 +401,7 @@ export function ArchiveWorkspace({
   const canUseAssistant = canEdit && assistantAvailable;
   const activeDocIdRef = useRef(activeDoc?.id ?? "");
   const canEditRef = useRef(canEdit);
+  const activeDocIsDraft = Boolean(activeDoc?.id.startsWith("draft-"));
   const visibleFolders = useMemo(
     () => visibleFoldersForDocs(docs, policies, canEdit),
     [canEdit, docs, policies],
@@ -618,9 +632,12 @@ export function ArchiveWorkspace({
     }
 
     const now = new Date().toISOString();
-    const draftCount = docs.filter((doc) => doc.id.startsWith("draft-")).length;
+    const draftId =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? `draft-${crypto.randomUUID()}`
+        : `draft-${Date.now()}`;
     const newDoc = {
-      id: `draft-${draftCount + 1}`,
+      id: draftId,
       folderId,
       title: "새 기록",
       content: "새 기록\n\n- 작성일:\n- 관련 인물:\n- 확인 상태:\n\n본문을 입력하세요.",
@@ -632,6 +649,33 @@ export function ArchiveWorkspace({
     setDocs(nextDocs);
     setActiveDocId(newDoc.id);
     setDirty(true);
+  }
+
+  function deleteActiveDraftDoc() {
+    if (!activeDoc || !canEdit || !activeDoc.id.startsWith("draft-")) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "새로 만든 문서를 삭제할까요? 서버에 저장된 기존 문서는 삭제하지 않습니다.",
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    const nextDocs = docs.filter((doc) => doc.id !== activeDoc.id);
+    const nextActiveDoc =
+      nextDocs.find((doc) => doc.folderId === activeDoc.folderId) ?? nextDocs[0];
+
+    setDocs(nextDocs);
+    setActiveDocId(nextActiveDoc?.id ?? "");
+    editor?.commands.setContent(
+      plainTextToRichHtml(nextActiveDoc?.content ?? ""),
+      { emitUpdate: false },
+    );
+    setDirty(false);
+    setLastSavedAt(null);
   }
 
   function runEditorCommand(command: () => void) {
@@ -796,6 +840,7 @@ export function ArchiveWorkspace({
               level={archiveProfileLevel}
               status={archiveProfileStatus}
             />
+            <ArchivePresenceCard users={activeUsers} />
             {sourceApprovalPending ? <ArchiveApprovalNotice /> : null}
           </div>
 
@@ -1076,6 +1121,18 @@ export function ArchiveWorkspace({
                 >
                   <Save size={16} />
                 </button>
+                {activeDocIsDraft ? (
+                  <button
+                    type="button"
+                    onClick={deleteActiveDraftDoc}
+                    disabled={!canEdit || saving}
+                    className="tool-button text-rose-600"
+                    title="새 문서 삭제"
+                    aria-label="새 문서 삭제"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={downloadActiveDoc}
@@ -1557,6 +1614,59 @@ function ArchiveProfileCard({
   );
 }
 
+function formatPresenceTime(value: string) {
+  const seconds = Math.max(
+    0,
+    Math.round((Date.now() - new Date(value).getTime()) / 1000),
+  );
+
+  if (seconds < 60) {
+    return "방금";
+  }
+
+  return `${Math.round(seconds / 60)}분 전`;
+}
+
+function ArchivePresenceCard({ users }: { users: ArchiveActiveUser[] }) {
+  return (
+    <section className="mt-3 border border-zinc-200 bg-white p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs font-black text-zinc-700">
+          <UsersRound size={14} />
+          동시 접속
+        </div>
+        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.12em] text-emerald-700">
+          {users.length} active
+        </span>
+      </div>
+      <div className="mt-3 space-y-2">
+        {users.length ? (
+          users.slice(0, 5).map((activeUser) => (
+            <div
+              key={`${activeUser.userId}-${activeUser.lastSeenAt}`}
+              className="flex items-center gap-2 text-xs"
+            >
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.14)]" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-black text-zinc-800">
+                  {activeUser.name}
+                </div>
+                <div className="truncate text-[11px] text-zinc-500">
+                  {activeUser.role} · {formatPresenceTime(activeUser.lastSeenAt)}
+                </div>
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="text-xs leading-5 text-zinc-500">
+            지금 이 아카이브를 함께 열어둔 다른 사용자는 없습니다.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function ArchiveHeader({
   levelLabel,
   returnHref,
@@ -1571,6 +1681,7 @@ function ArchiveHeader({
   subtle?: boolean;
 }) {
   const adminNavItems = [
+    ["Console", "/admin/representative"],
     ["Archive", "/archive?from=admin"],
     ["Audit", "/admin/archive-audit"],
     ["Access", "/admin/access"],

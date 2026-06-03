@@ -225,7 +225,8 @@ test.describe("NTRANET access control", () => {
 
     await page.goto("/admin/access");
     const adminNav = page.getByRole("navigation", { name: "Admin navigation" });
-    await expect(adminNav.getByRole("link")).toHaveCount(4);
+    await expect(adminNav.getByRole("link")).toHaveCount(5);
+    await expect(adminNav.getByRole("link", { name: "Console" })).toHaveCount(1);
     await expect(adminNav.getByRole("link", { name: "Archive" })).toHaveCount(1);
     await expect(adminNav.getByRole("link", { name: "Audit" })).toHaveCount(1);
     await expect(adminNav.getByRole("link", { name: "Access" })).toHaveCount(1);
@@ -235,7 +236,7 @@ test.describe("NTRANET access control", () => {
     await adminNav.getByRole("link", { name: "Archive" }).click();
     await expect(page).toHaveURL(/\/archive/);
     await expect(page).not.toHaveURL(/\/$/);
-    await expect(page.getByRole("navigation", { name: "Admin navigation" }).getByRole("link")).toHaveCount(4);
+    await expect(page.getByRole("navigation", { name: "Admin navigation" }).getByRole("link")).toHaveCount(5);
     await expect(page.getByRole("link", { name: /관리자 콘솔로 돌아가기/ })).toBeVisible();
   });
 

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import maplibregl, { type StyleSpecification } from "maplibre-gl";
-import { MapPin, Radar } from "lucide-react";
+import { MapPin, Radar, RefreshCw } from "lucide-react";
 
 type AuditLocationPoint = {
   id: string;
@@ -241,8 +242,10 @@ function createPopupNode(point: ParsedPoint) {
 }
 
 export function AuditLocationMap({ points }: AuditLocationMapProps) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [selectedPointId, setSelectedPointId] = useState("");
+  const [refreshing, startRefresh] = useTransition();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<InstanceType<typeof maplibregl.Map> | null>(null);
   const markersRef = useRef<InstanceType<typeof maplibregl.Marker>[]>([]);
@@ -268,6 +271,13 @@ export function AuditLocationMap({ points }: AuditLocationMapProps) {
     parsedPoints.find((point) => point.id === selectedPointId) ??
     parsedPoints[0] ??
     null;
+
+  function refreshMapData() {
+    startRefresh(() => {
+      router.refresh();
+      window.setTimeout(() => mapRef.current?.resize(), 120);
+    });
+  }
 
   useEffect(() => {
     if (!open || !mapContainerRef.current || mapRef.current) {
@@ -386,14 +396,25 @@ export function AuditLocationMap({ points }: AuditLocationMapProps) {
             사용자별 마지막 접속 위치만 표시합니다. 최근 접속자는 초록색 active 상태로 표시됩니다.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-          className="brand-display flex h-11 items-center justify-center gap-2 bg-zinc-950 px-4 text-xs font-black uppercase tracking-[0.14em] text-white transition hover:bg-zinc-800"
-        >
-          <Radar size={16} />
-          {open ? "지도 닫기" : "지도 열기"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={refreshMapData}
+            disabled={refreshing}
+            className="brand-display flex h-11 items-center justify-center gap-2 border border-zinc-300 bg-white px-4 text-xs font-black uppercase tracking-[0.14em] text-zinc-700 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:cursor-wait disabled:opacity-60"
+          >
+            <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
+            Refresh
+          </button>
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            className="brand-display flex h-11 items-center justify-center gap-2 bg-zinc-950 px-4 text-xs font-black uppercase tracking-[0.14em] text-white transition hover:bg-zinc-800"
+          >
+            <Radar size={16} />
+            {open ? "지도 닫기" : "지도 열기"}
+          </button>
+        </div>
       </div>
 
       {open ? (

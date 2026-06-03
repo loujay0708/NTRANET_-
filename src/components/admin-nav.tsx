@@ -3,9 +3,10 @@ import { LockKeyhole } from "lucide-react";
 import { logoutAction } from "@/app/login/actions";
 import { BrandMark } from "./brand-mark";
 
-type AdminNavKey = "archive" | "audit" | "access" | "system";
+type AdminNavKey = "console" | "archive" | "audit" | "access" | "system";
 
 const adminNavItems = [
+  { key: "console", label: "Console", href: "/admin/representative" },
   { key: "archive", label: "Archive", href: "/archive?from=admin" },
   { key: "audit", label: "Audit", href: "/admin/archive-audit" },
   { key: "access", label: "Access", href: "/admin/access" },
