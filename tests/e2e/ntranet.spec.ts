@@ -225,6 +225,27 @@ test.describe("archive gate", () => {
       await expect(await response.json()).toEqual({ ok: true });
     }
   });
+
+  test("source document sections stay in their semantic archive folders", async ({
+    context,
+    page,
+  }) => {
+    await setSession(context, rootAdminUser);
+    await page.goto("/archive?from=admin");
+    await expect(page.getByText("Confidential tree")).toBeVisible();
+
+    const operationsFolder = page.getByTestId("archive-folder-operations");
+    const electionFolder = page.getByTestId("archive-folder-election");
+
+    await expect(operationsFolder.getByText(/시나리오 분석/)).toBeVisible();
+    await expect(electionFolder.getByText(/시나리오 분석/)).toHaveCount(0);
+    await expect(electionFolder.getByText(/재투표 결과/)).toBeVisible();
+    await expect(
+      page.locator('[data-testid^="archive-doc-"]').filter({
+        hasText: /&mdash|&ndash/i,
+      }),
+    ).toHaveCount(0);
+  });
 });
 
 test.describe("student intranet workspace", () => {

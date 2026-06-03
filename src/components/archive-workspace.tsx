@@ -806,7 +806,11 @@ export function ArchiveWorkspace({
               );
 
               return (
-                <div key={folder.id} className="mb-2">
+                <div
+                  key={folder.id}
+                  className="mb-2"
+                  data-testid={`archive-folder-${folder.id}`}
+                >
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
@@ -850,6 +854,7 @@ export function ArchiveWorkspace({
                           <button
                             key={doc.id}
                             type="button"
+                            data-testid={`archive-doc-${doc.id}`}
                             onClick={() => setActiveDocId(doc.id)}
                             className={`flex w-full items-start gap-2 px-2 py-2 text-left text-sm transition ${
                               doc.id === activeDoc?.id

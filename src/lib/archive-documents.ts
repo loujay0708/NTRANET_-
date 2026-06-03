@@ -105,7 +105,9 @@ function decodeArchiveEntities(value: string) {
     apos: "'",
     gt: ">",
     lt: "<",
+    mdash: "—",
     nbsp: " ",
+    ndash: "–",
     quot: "\"",
   };
 
@@ -132,6 +134,99 @@ export function plainArchiveText(content: string) {
     .replace(/\u00a0/g, " ")
     .replace(/[ \t]+\n/g, "\n")
     .trim();
+}
+
+function firstMeaningfulArchiveLine(content: string) {
+  return (
+    plainArchiveText(content)
+      .split("\n")
+      .map((line) => line.trim())
+      .find(
+        (line) =>
+          line &&
+          !line.includes("________________") &&
+          !line.includes("문서개요"),
+      ) ?? ""
+  );
+}
+
+function normalizeArchiveTitle(value: string, fallback: string) {
+  const normalized =
+    decodeArchiveEntities(value)
+      .replace(/^\d+\.\s*/, "")
+      .replace(/[`*_]+/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 72) || fallback;
+
+  return normalized.replace(/&mdash;?/gi, "—").replace(/&ndash;?/gi, "–");
+}
+
+function isMajorArchiveAnchor(line: string) {
+  const text = plainArchiveText(line).trim();
+
+  return (
+    /^NCS\s+행정구조\s+분석안/i.test(text) ||
+    /^NCS\s+교원분석/i.test(text) ||
+    /^사건\s+및\s+사안들$/i.test(text) ||
+    /^\d+\.\s*2026\s+NCS\s+베트남\s+스타트업위크/i.test(text) ||
+    /^\d+\.\s*2026\s+NCS\s+1학기\s+학생회장\s+보궐선거/i.test(text)
+  );
+}
+
+function splitPartAtMajorAnchors(content: string) {
+  const lines = content.split("\n");
+  const parts: string[] = [];
+  let startIndex = 0;
+
+  for (let index = 1; index < lines.length; index += 1) {
+    if (!isMajorArchiveAnchor(lines[index])) {
+      continue;
+    }
+
+    const previous = lines.slice(startIndex, index).join("\n").trim();
+
+    if (previous) {
+      parts.push(previous);
+    }
+
+    startIndex = index;
+  }
+
+  const last = lines.slice(startIndex).join("\n").trim();
+
+  if (last) {
+    parts.push(last);
+  }
+
+  return parts;
+}
+
+function splitArchiveSourceParts(normalized: string) {
+  const underscoreParts = normalized
+    .split(/\n_{8,}\n+/g)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const htmlRuleParts = normalized
+    .split(/<hr\b[^>]*>/gi)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const headingParts = normalized
+    .split(/(?=<h[12]\b[^>]*>)/gi)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const parts =
+    htmlRuleParts.length > 1
+      ? htmlRuleParts
+      : underscoreParts.length > 1
+        ? underscoreParts
+        : headingParts.length > 1
+          ? headingParts
+          : normalized
+            ? [normalized]
+            : [];
+
+  return parts.flatMap(splitPartAtMajorAnchors);
 }
 
 function grantedPolicyIds(policies: PolicyWithGrant[]) {
@@ -177,8 +272,82 @@ export function approvalRequiredForLevel(level: ArchiveAccessLevel) {
   return level >= 6;
 }
 
-export function folderForArchiveContent(content: string): ArchiveFolderId {
+function semanticFolderForArchiveContent(
+  content: string,
+  previousFolder?: ArchiveFolderId,
+): ArchiveFolderId | null {
   const plainText = plainArchiveText(content);
+  const title = normalizeArchiveTitle(firstMeaningfulArchiveLine(content), "");
+
+  if (!title) {
+    return previousFolder ?? "source";
+  }
+
+  if (/^문서개요$|^학생목록\s+및\s+신상/.test(title)) {
+    return "source";
+  }
+
+  if (
+    /^NCS\s+행정구조\s+분석안/i.test(title) ||
+    /^(공식 행정 구조|5월 핵심 구조 변화|실질 권력 구조|정보 독점 및 통제 패턴|이사장의 행동 패턴 분석|학생 자치 구조)/.test(
+      title,
+    )
+  ) {
+    return "governance";
+  }
+
+  if (/^(인사 구조의 문제점|교사-학생 경계 문제|학부모 구조)/.test(title)) {
+    return "people";
+  }
+
+  if (/^재정·운영 구조 추정/.test(title)) {
+    return "operations";
+  }
+
+  if (/^종합 평가/.test(title)) {
+    return previousFolder === "people" ? "people" : "operations";
+  }
+
+  if (
+    /^NCS\s+교원분석/i.test(title) ||
+    /^(김영록|이성우|남지수|김민지|변문주|정효진|문성준|임소연|Jannat|Mohammed)\b/i.test(
+      title,
+    ) ||
+    /교사진\s+신뢰도|교사\s+\(상주|교사\s+\(비상주|교사\s+명목|교무부장|교수부장|교감/.test(
+      title,
+    )
+  ) {
+    return "people";
+  }
+
+  if (
+    /^사건\s+및\s+사안들$/i.test(title) ||
+    /베트남\s+스타트업위크|집단음주|집단 음주|사건 전말 종합 분석 보고서/.test(
+      title,
+    ) ||
+    /^(사건 개요|등장인물|전체 타임라인|학교 확보 증거|주요 분석|시나리오 분석|현재 진행 상황|잔여 불확실 변수)/.test(
+      title,
+    )
+  ) {
+    return "operations";
+  }
+
+  if (
+    /학생회장\s+보궐선거|학생회장\s+선거|선거 비리 기록/.test(title) ||
+    /^(배경|선거 과정|선거 당일 이상 징후|1차 투표 결과|재투표 강행|재투표 결과|공교육 표준과의 비교|구조적 맥락|미확인)/.test(
+      title,
+    )
+  ) {
+    return "election";
+  }
+
+  if (
+    /^최종 업데이트/.test(title) ||
+    /^문서 끝/.test(title) ||
+    /^이 문서는 학교 운영의 투명성 확보/.test(title)
+  ) {
+    return previousFolder ?? "source";
+  }
 
   if (plainText.includes("선거") || plainText.includes("투표")) {
     return "election";
@@ -214,19 +383,17 @@ export function folderForArchiveContent(content: string): ArchiveFolderId {
   return "source";
 }
 
+export function folderForArchiveContent(
+  content: string,
+  previousFolder?: ArchiveFolderId,
+): ArchiveFolderId {
+  return semanticFolderForArchiveContent(content, previousFolder) ?? "source";
+}
+
 export function titleForArchiveContent(content: string, index: number) {
-  return (
-    plainArchiveText(content)
-      .split("\n")
-      .map((line) => line.trim())
-      .find(
-        (line) =>
-          line &&
-          !line.includes("문서개요") &&
-          !line.includes("________________"),
-      )
-      ?.replace(/^\d+\.\s*/, "")
-      .slice(0, 64) || `Archive Note ${index + 1}`
+  return normalizeArchiveTitle(
+    firstMeaningfulArchiveLine(content),
+    `Archive Note ${index + 1}`,
   );
 }
 
@@ -261,32 +428,13 @@ export function splitSourceDocument(documentText: string): ArchiveDoc[] {
     .replace(/\r\n/g, "\n")
     .trim();
   const now = new Date().toISOString();
-  const underscoreParts = normalized
-    .split(/\n_{8,}\n+/g)
-    .map((part) => part.trim())
-    .filter(Boolean);
-  const htmlRuleParts = normalized
-    .split(/<hr\b[^>]*>/gi)
-    .map((part) => part.trim())
-    .filter(Boolean);
-  const headingParts = normalized
-    .split(/(?=<h[12]\b[^>]*>)/gi)
-    .map((part) => part.trim())
-    .filter(Boolean);
-  const parts =
-    htmlRuleParts.length > 1
-      ? htmlRuleParts
-      : underscoreParts.length > 1
-        ? underscoreParts
-        : headingParts.length > 1
-          ? headingParts
-          : normalized
-            ? [normalized]
-            : [];
+  const parts = splitArchiveSourceParts(normalized);
+  let previousFolder: ArchiveFolderId | undefined;
 
   const docs = parts.map((content, index) => {
-    const folderId = folderForArchiveContent(content);
+    const folderId = folderForArchiveContent(content, previousFolder);
     const archiveLevel = archiveLevelForFolder(folderId);
+    previousFolder = folderId;
 
     return {
       id: `source-${index + 1}`,
