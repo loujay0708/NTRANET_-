@@ -78,6 +78,7 @@ type ArchiveWorkspaceProps = {
   documentText: string | null;
   initialDocuments: ArchiveDoc[];
   revisions: ArchiveRevisionRecord[];
+  sourceApprovalPending: boolean;
 };
 
 type AssistantMessage = {
@@ -315,6 +316,7 @@ export function ArchiveWorkspace({
   documentText,
   initialDocuments,
   revisions,
+  sourceApprovalPending,
 }: ArchiveWorkspaceProps) {
   const baseDocs = useMemo(
     () => (documentText ? splitSourceDocument(documentText) : initialDocuments),
@@ -768,6 +770,7 @@ export function ArchiveWorkspace({
               level={archiveProfileLevel}
               status={archiveProfileStatus}
             />
+            {sourceApprovalPending ? <ArchiveApprovalNotice /> : null}
           </div>
 
           <div className="max-h-[42vh] overflow-auto p-3 thin-scrollbar md:max-h-[calc(100vh-165px)]">
@@ -1447,6 +1450,21 @@ function ArchiveAssistantDock({
           </button>
         </form>
       </div>
+    </section>
+  );
+}
+
+function ArchiveApprovalNotice() {
+  return (
+    <section className="mt-3 border border-amber-200 bg-amber-50 p-3">
+      <div className="flex items-center gap-2 text-xs font-black text-amber-800">
+        <ShieldCheck size={14} />
+        고등급 접근 요청 접수됨
+      </div>
+      <p className="mt-2 text-[11px] leading-5 text-amber-800/80">
+        현재 계정의 고등급 원문 접근 요청이 대표 승인 대기 상태입니다. 승인 전
+        해당 문서는 목록에 표시되지 않습니다.
+      </p>
     </section>
   );
 }

@@ -39,8 +39,9 @@ export default async function ArchivePage() {
   const hasSourceApproval =
     isRoot || (await hasApprovedArchiveAccess(user, "source-full"));
   const canReadSource = baseCanReadSource && hasSourceApproval;
+  const sourceApprovalPending = baseCanReadSource && !hasSourceApproval;
 
-  if (baseCanReadSource && !hasSourceApproval) {
+  if (sourceApprovalPending) {
     await ensureArchiveAccessRequest(
       {
         documentId: "source-full",
@@ -102,6 +103,7 @@ export default async function ArchivePage() {
     <ArchiveWorkspace
       documentText={documentText}
       initialDocuments={initialDocuments}
+      sourceApprovalPending={sourceApprovalPending}
       policies={visiblePolicies}
       revisions={revisions}
       user={user}
