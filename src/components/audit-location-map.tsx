@@ -6,6 +6,7 @@ import { MapPin, Radar } from "lucide-react";
 
 type AuditLocationPoint = {
   id: string;
+  userKey?: string;
   name: string;
   email: string;
   eventType: string;
@@ -14,11 +15,15 @@ type AuditLocationPoint = {
   latitude: string | null;
   longitude: string | null;
   createdAt: string;
+  page?: string;
 };
+
+type VisitorStatus = "active" | "idle" | "offline";
 
 type ParsedPoint = AuditLocationPoint & {
   lat: number;
   lng: number;
+  status: VisitorStatus;
 };
 
 type AuditLocationMapProps = {
@@ -33,7 +38,7 @@ const osmStyle: StyleSpecification = {
       type: "raster",
       tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
       tileSize: 256,
-      attribution: "© OpenStreetMap contributors",
+      attribution: "(c) OpenStreetMap contributors",
     },
   },
   layers: [
@@ -45,7 +50,7 @@ const osmStyle: StyleSpecification = {
   ],
 };
 
-function parsePoint(point: AuditLocationPoint): ParsedPoint | null {
+function parsePoint(point: AuditLocationPoint) {
   const lat = Number(point.latitude);
   const lng = Number(point.longitude);
 
@@ -74,25 +79,122 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
+function minutesAgo(value: string) {
+  return Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60_000));
+}
+
+function visitorStatus(value: string): VisitorStatus {
+  const minutes = minutesAgo(value);
+
+  if (minutes <= 2) {
+    return "active";
+  }
+
+  if (minutes <= 15) {
+    return "idle";
+  }
+
+  return "offline";
+}
+
+function statusLabel(status: VisitorStatus) {
+  return status;
+}
+
+function statusBadgeClassName(status: VisitorStatus) {
+  if (status === "active") {
+    return "bg-emerald-100 text-emerald-700";
+  }
+
+  if (status === "idle") {
+    return "bg-amber-100 text-amber-700";
+  }
+
+  return "bg-zinc-100 text-zinc-500";
+}
+
+function markerStatusClassNames(status: VisitorStatus) {
+  if (status === "active") {
+    return {
+      border: "border-emerald-500",
+      dot: "bg-emerald-500 ring-emerald-200 animate-pulse",
+    };
+  }
+
+  if (status === "idle") {
+    return {
+      border: "border-amber-400",
+      dot: "bg-amber-400 ring-amber-100",
+    };
+  }
+
+  return {
+    border: "border-zinc-950",
+    dot: "bg-zinc-400 ring-zinc-100",
+  };
+}
+
+function visitorKey(point: AuditLocationPoint) {
+  if (point.userKey) {
+    return point.userKey;
+  }
+
+  if (point.email && point.email !== "no session") {
+    return point.email.trim().toLowerCase();
+  }
+
+  if (point.name && point.name !== "Unknown") {
+    return point.name.trim().toLowerCase();
+  }
+
+  return point.ipAddress;
+}
+
+function latestPointByVisitor(points: AuditLocationPoint[]) {
+  const latest = new Map<string, AuditLocationPoint>();
+
+  for (const point of points) {
+    const key = visitorKey(point);
+    const previous = latest.get(key);
+
+    if (
+      !previous ||
+      new Date(point.createdAt).getTime() >= new Date(previous.createdAt).getTime()
+    ) {
+      latest.set(key, point);
+    }
+  }
+
+  return [...latest.values()].toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 function labelFor(point: AuditLocationPoint) {
   return point.name && point.name !== "Unknown" ? point.name : "Unknown";
 }
 
 function createMarkerElement(point: ParsedPoint) {
+  const statusClasses = markerStatusClassNames(point.status);
   const marker = document.createElement("button");
   marker.type = "button";
-  marker.className =
-    "group flex translate-y-[-4px] items-center gap-2 rounded-full border border-zinc-950 bg-white/95 px-2.5 py-1.5 text-xs font-black text-zinc-950 shadow-[0_10px_24px_rgba(8,9,13,0.22)] transition hover:bg-zinc-950 hover:text-white";
-  marker.setAttribute("aria-label", `${labelFor(point)} 접속 위치`);
+  marker.className = `group flex translate-y-[-4px] items-center gap-2 rounded-full border ${statusClasses.border} bg-white/95 px-2.5 py-1.5 text-xs font-black text-zinc-950 shadow-[0_10px_24px_rgba(8,9,13,0.22)] transition hover:bg-zinc-950 hover:text-white`;
+  marker.setAttribute(
+    "aria-label",
+    `${labelFor(point)} 접속 위치, ${statusLabel(point.status)}`,
+  );
 
   const dot = document.createElement("span");
-  dot.className = "block h-2.5 w-2.5 rounded-full bg-[#D6589F] ring-2 ring-[#85E4FF]";
+  dot.className = `block h-2.5 w-2.5 rounded-full ring-2 ${statusClasses.dot}`;
 
   const label = document.createElement("span");
   label.className = "max-w-28 truncate";
   label.textContent = labelFor(point);
 
-  marker.append(dot, label);
+  const status = document.createElement("span");
+  status.className =
+    "rounded-full bg-zinc-100 px-1.5 py-0.5 text-[9px] uppercase tracking-[0.08em] text-zinc-600 group-hover:bg-white/10 group-hover:text-white/70";
+  status.textContent = statusLabel(point.status);
+
+  marker.append(dot, label, status);
   return marker;
 }
 
@@ -112,11 +214,13 @@ function createPopupNode(point: ParsedPoint) {
   meta.className = "mt-3 space-y-2";
 
   const rows = [
+    ["Status", statusLabel(point.status)],
+    ["Page", point.page ?? "-"],
     ["Event", point.eventType],
     ["IP", point.ipAddress],
     ["Location", point.locationLabel],
     ["Coordinates", `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`],
-    ["Time", formatDate(point.createdAt)],
+    ["Last seen", formatDate(point.createdAt)],
   ];
 
   for (const [term, detail] of rows) {
@@ -142,16 +246,23 @@ export function AuditLocationMap({ points }: AuditLocationMapProps) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<InstanceType<typeof maplibregl.Map> | null>(null);
   const markersRef = useRef<InstanceType<typeof maplibregl.Marker>[]>([]);
+  const latestPoints = useMemo(() => latestPointByVisitor(points), [points]);
   const parsedPoints = useMemo(
     () =>
-      points
+      latestPoints
         .map(parsePoint)
-        .filter((point): point is ParsedPoint => Boolean(point)),
-    [points],
+        .filter((point): point is NonNullable<ReturnType<typeof parsePoint>> =>
+          Boolean(point),
+        )
+        .map((point) => ({
+          ...point,
+          status: visitorStatus(point.createdAt),
+        })),
+    [latestPoints],
   );
   const missingPoints = useMemo(
-    () => points.filter((point) => !parsePoint(point)),
-    [points],
+    () => latestPoints.filter((point) => !parsePoint(point)),
+    [latestPoints],
   );
   const selectedPoint =
     parsedPoints.find((point) => point.id === selectedPointId) ??
@@ -242,7 +353,7 @@ export function AuditLocationMap({ points }: AuditLocationMapProps) {
       map.fitBounds(bounds, {
         duration: 600,
         maxZoom: 14,
-        padding: 72,
+        padding: 48,
       });
     }
 
@@ -272,7 +383,7 @@ export function AuditLocationMap({ points }: AuditLocationMapProps) {
           </p>
           <h2 className="mt-2 text-2xl font-black">접속자 위치 지도</h2>
           <p className="mt-2 text-sm leading-6 text-zinc-500">
-            MapLibre GL JS 기반 지도에 좌표가 기록된 감사 이벤트만 표시합니다.
+            사용자별 마지막 접속 위치만 표시합니다. 최근 접속자는 초록색 active 상태로 표시됩니다.
           </p>
         </div>
         <button
@@ -287,18 +398,18 @@ export function AuditLocationMap({ points }: AuditLocationMapProps) {
 
       {open ? (
         <div className="grid gap-0 xl:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.65fr)]">
-          <div className="relative min-h-[420px] overflow-hidden bg-[#edf1f7] md:min-h-[560px]">
-            <div ref={mapContainerRef} className="h-full min-h-[420px] w-full md:min-h-[560px]" />
+          <div className="relative h-[320px] overflow-hidden bg-[#edf1f7] md:h-[360px] xl:h-[420px]">
+            <div ref={mapContainerRef} className="h-full w-full" />
             {!parsedPoints.length ? (
               <div className="pointer-events-none absolute inset-x-4 top-1/2 mx-auto max-w-md -translate-y-1/2 border border-white/80 bg-white/90 p-5 text-center text-sm font-semibold text-zinc-600 shadow-[0_18px_50px_rgba(18,22,33,0.14)] backdrop-blur">
-                좌표가 포함된 감사 이벤트가 아직 없습니다.
+                좌표가 포함된 접속 기록이 아직 없습니다.
               </div>
             ) : null}
             <div className="pointer-events-none absolute left-4 top-4 border border-white/70 bg-white/90 px-3 py-2 text-xs font-black text-zinc-700 shadow-sm">
-              좌표 {parsedPoints.length}건 · 좌표 없음 {missingPoints.length}건
+              최신 위치 {parsedPoints.length}명 · 좌표 없음 {missingPoints.length}명
             </div>
           </div>
-          <aside className="border-t border-zinc-200 bg-[#fbfcfe] p-5 xl:border-l xl:border-t-0">
+          <aside className="border-t border-zinc-200 bg-[#fbfcfe] p-5 xl:max-h-[420px] xl:overflow-auto xl:border-l xl:border-t-0 thin-scrollbar">
             {selectedPoint ? (
               <div className="border border-zinc-200 bg-white p-4">
                 <div className="flex items-start gap-3">
@@ -312,9 +423,20 @@ export function AuditLocationMap({ points }: AuditLocationMapProps) {
                     <div className="truncate text-xs text-zinc-500">
                       {selectedPoint.email}
                     </div>
+                    <span
+                      className={`mt-2 inline-flex rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-[0.12em] ${statusBadgeClassName(selectedPoint.status)}`}
+                    >
+                      {statusLabel(selectedPoint.status)}
+                    </span>
                   </div>
                 </div>
                 <dl className="mt-4 space-y-3 text-sm">
+                  <div>
+                    <dt className="text-xs font-black uppercase tracking-[0.14em] text-zinc-500">
+                      Page
+                    </dt>
+                    <dd className="mt-1 font-semibold">{selectedPoint.page ?? "-"}</dd>
+                  </div>
                   <div>
                     <dt className="text-xs font-black uppercase tracking-[0.14em] text-zinc-500">
                       Event
@@ -337,7 +459,7 @@ export function AuditLocationMap({ points }: AuditLocationMapProps) {
                   </div>
                   <div>
                     <dt className="text-xs font-black uppercase tracking-[0.14em] text-zinc-500">
-                      IP / Time
+                      IP / Last seen
                     </dt>
                     <dd className="mt-1 font-mono text-xs">{selectedPoint.ipAddress}</dd>
                     <dd className="mt-1 text-xs text-zinc-500">
@@ -368,7 +490,18 @@ export function AuditLocationMap({ points }: AuditLocationMapProps) {
                       : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-950"
                   }`}
                 >
-                  <div className="font-bold">{labelFor(point)}</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="truncate font-bold">{labelFor(point)}</div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.12em] ${
+                        point.id === selectedPoint?.id
+                          ? "bg-white/10 text-white/70"
+                          : statusBadgeClassName(point.status)
+                      }`}
+                    >
+                      {statusLabel(point.status)}
+                    </span>
+                  </div>
                   <div className="mt-1 truncate text-xs opacity-70">
                     {point.locationLabel}
                   </div>

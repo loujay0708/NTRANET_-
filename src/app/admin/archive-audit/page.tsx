@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
+import { ActivityHeartbeat } from "@/components/activity-heartbeat";
 import { AdminNav } from "@/components/admin-nav";
 import { AuditLocationMap } from "@/components/audit-location-map";
 import { canInspectArchiveAudit } from "@/lib/admin-policy";
+import { listSessionActivity } from "@/lib/activity-store";
 import {
   listArchiveAuditEvents,
   listArchiveRevisions,
@@ -45,24 +47,28 @@ export default async function ArchiveAuditPage() {
     metadata: { page: "/admin/archive-audit" },
   });
 
-  const [events, revisions] = await Promise.all([
+  const [events, revisions, activities] = await Promise.all([
     listArchiveAuditEvents(250),
     listArchiveRevisions(250),
+    listSessionActivity(200),
   ]);
-  const locationPoints = events.map((event) => ({
-    id: event.id,
-    name: event.actorName ?? "Unknown",
-    email: event.actorEmail ?? "no session",
-    eventType: event.eventType,
-    ipAddress: event.ipAddress,
-    locationLabel: locationSummary(event),
-    latitude: event.latitude,
-    longitude: event.longitude,
-    createdAt: event.createdAt,
+  const locationPoints = activities.map((activity) => ({
+    id: `activity-${activity.userId}`,
+    userKey: activity.userId,
+    name: activity.name,
+    email: activity.email,
+    eventType: "session.activity",
+    page: activity.page,
+    ipAddress: activity.ipAddress,
+    locationLabel: locationSummary(activity),
+    latitude: activity.latitude,
+    longitude: activity.longitude,
+    createdAt: activity.lastSeenAt,
   }));
 
   return (
     <main className="grid-field-light min-h-screen bg-[#f4f6fa] px-4 py-6 text-zinc-950 md:px-8 2xl:px-10">
+      <ActivityHeartbeat page="/admin/archive-audit" />
       <AdminNav active="audit" />
 
       <AuditLocationMap points={locationPoints} />
