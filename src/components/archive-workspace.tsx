@@ -80,6 +80,7 @@ type ArchiveWorkspaceProps = {
   initialDocuments: ArchiveDoc[];
   revisions: ArchiveRevisionRecord[];
   sourceApprovalPending: boolean;
+  assistantAvailable: boolean;
   returnHref?: string;
   returnLabel?: string;
 };
@@ -320,6 +321,7 @@ export function ArchiveWorkspace({
   initialDocuments,
   revisions,
   sourceApprovalPending,
+  assistantAvailable,
   returnHref = "/",
   returnLabel = "인트라넷으로 돌아가기",
 }: ArchiveWorkspaceProps) {
@@ -356,7 +358,9 @@ export function ArchiveWorkspace({
       id: "assistant-intro",
       role: "assistant",
       content:
-        "아카이브 전체를 하나의 번들로 보고 있습니다. 현재 문서를 중심으로 수정하고, 전체 작업이 필요할 때만 전체 번들을 사용합니다.",
+        assistantAvailable
+          ? "아카이브 전체를 하나의 번들로 보고 있습니다. 현재 문서를 중심으로 수정하고, 전체 작업이 필요할 때만 전체 번들을 사용합니다."
+          : "Claude 편집 키가 아직 서버에 설정되지 않았습니다. ANTHROPIC_API_KEY를 production env에 넣고 재배포하면 문서 수정 지시를 사용할 수 있습니다.",
     },
   ]);
   const [assistantBusy, setAssistantBusy] = useState(false);
@@ -375,6 +379,7 @@ export function ArchiveWorkspace({
   const canEdit = Boolean(
     documentText && hasScope(user, "archive:source") && hasScope(user, "archive:edit"),
   );
+  const canUseAssistant = canEdit && assistantAvailable;
   const activeDocIdRef = useRef(activeDoc?.id ?? "");
   const canEditRef = useRef(canEdit);
   const visibleFolders = useMemo(
@@ -673,7 +678,7 @@ export function ArchiveWorkspace({
   async function submitAssistantPrompt() {
     const prompt = assistantInput.trim();
 
-    if (!prompt || assistantBusy || !canEdit || !activeDoc) {
+    if (!prompt || assistantBusy || !canUseAssistant || !activeDoc) {
       return;
     }
 
@@ -1237,6 +1242,7 @@ export function ArchiveWorkspace({
       <ArchiveAssistantDock
         busy={assistantBusy}
         canEdit={canEdit}
+        available={assistantAvailable}
         input={assistantInput}
         messages={assistantMessages}
         open={assistantOpen}
@@ -1361,6 +1367,7 @@ export function ArchiveWorkspace({
 }
 
 function ArchiveAssistantDock({
+  available,
   busy,
   canEdit,
   input,
@@ -1370,6 +1377,7 @@ function ArchiveAssistantDock({
   onOpenChange,
   onSubmit,
 }: {
+  available: boolean;
   busy: boolean;
   canEdit: boolean;
   input: string;
@@ -1380,6 +1388,12 @@ function ArchiveAssistantDock({
   onSubmit: () => void;
 }) {
   const visibleMessages = messages.slice(-4);
+  const disabled = !available || !canEdit || busy;
+  const placeholder = !available
+    ? "Claude 서버 키가 설정되면 문서 수정 지시를 사용할 수 있습니다."
+    : canEdit
+      ? "Claude에게 문서 수정 지시하기..."
+      : "아카이브 편집 권한이 있어야 Claude 수정 기능을 사용할 수 있습니다.";
 
   return (
     <section className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-3 md:px-8 md:pb-5">
@@ -1394,7 +1408,9 @@ function ArchiveAssistantDock({
                 <div>
                   <div className="text-sm font-black">Claude Archive Editor</div>
                   <div className="text-xs text-zinc-500">
-                    단일 호출 · 활성 문서 우선 · 수정은 버전 기록으로 저장
+                    {available
+                      ? "단일 호출 · 활성 문서 우선 · 수정은 버전 기록으로 저장"
+                      : "서버 키 미설정 · 입력 잠금 · env 설정 후 사용 가능"}
                   </div>
                 </div>
               </div>
@@ -1447,18 +1463,14 @@ function ArchiveAssistantDock({
                 onSubmit();
               }
             }}
-            disabled={!canEdit || busy}
-            placeholder={
-              canEdit
-                ? "Claude에게 문서 수정 지시하기..."
-                : "아카이브 편집 권한이 있어야 Claude 수정 기능을 사용할 수 있습니다."
-            }
+            disabled={disabled}
+            placeholder={placeholder}
             rows={1}
             className="max-h-32 min-h-12 flex-1 resize-none rounded-[22px] border border-white/70 bg-white/64 px-4 py-3 text-sm leading-6 text-zinc-950 outline-none backdrop-blur-xl placeholder:text-zinc-500 disabled:cursor-not-allowed disabled:opacity-60"
           />
           <button
             type="submit"
-            disabled={!canEdit || busy || !input.trim()}
+            disabled={disabled || !input.trim()}
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-white shadow-sm transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-400"
             aria-label="Claude에게 보내기"
           >

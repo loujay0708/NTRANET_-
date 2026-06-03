@@ -129,6 +129,7 @@ export default async function ArchivePage({
       sourceApprovalPending={sourceApprovalPending}
       policies={visiblePolicies}
       revisions={revisions}
+      assistantAvailable={Boolean(process.env.ANTHROPIC_API_KEY?.trim())}
       returnHref={returnToAdmin ? "/admin/representative" : "/"}
       returnLabel={returnToAdmin ? "관리자 콘솔로 돌아가기" : "인트라넷으로 돌아가기"}
       user={user}
