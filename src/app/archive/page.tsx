@@ -4,6 +4,10 @@ import { archivePolicy, canAccess } from "@/lib/access-policy";
 import { isRepresentativeRoot } from "@/lib/admin-policy";
 import { recordSessionActivity } from "@/lib/activity-store";
 import {
+  filterArchiveDocsForPoliciesAndUser,
+  splitSourceDocument,
+} from "@/lib/archive-documents";
+import {
   ensureArchiveAccessRequest,
   hasApprovedArchiveAccess,
   listArchiveRevisions,
@@ -69,7 +73,18 @@ export default async function ArchivePage() {
       ...item,
       granted: true,
     }));
-  const documentText = canReadSource ? await readConfidentialDocument() : null;
+  const sourceText =
+    canReadSource || visiblePolicies.length
+      ? await readConfidentialDocument()
+      : null;
+  const initialDocuments = sourceText
+    ? filterArchiveDocsForPoliciesAndUser(
+        splitSourceDocument(sourceText),
+        visiblePolicies,
+        user,
+      )
+    : [];
+  const documentText = canReadSource ? sourceText : null;
   const revisions = canReadSource ? await listArchiveRevisions() : [];
 
   await recordArchiveAuditEvent({
@@ -79,12 +94,14 @@ export default async function ArchivePage() {
     metadata: {
       canReadSource,
       grantedPolicyIds: visiblePolicies.map((item) => item.id),
+      visibleDocumentCount: initialDocuments.length,
     },
   });
 
   return (
     <ArchiveWorkspace
       documentText={documentText}
+      initialDocuments={initialDocuments}
       policies={visiblePolicies}
       revisions={revisions}
       user={user}

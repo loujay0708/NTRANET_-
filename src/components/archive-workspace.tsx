@@ -45,10 +45,19 @@ import {
 } from "lucide-react";
 import {
   hasScope,
-  type ArchiveAccessLevel,
   type ArchivePolicyItem,
   type SessionUser,
 } from "@/lib/access-policy";
+import {
+  archiveLevelForDoc,
+  archiveLevelForFolder,
+  approvalRequiredForLevel,
+  filterArchiveDocsForPoliciesAndUser,
+  splitSourceDocument,
+  visibleFoldersForDocs,
+  type ArchiveDoc,
+  type ArchiveFolderId,
+} from "@/lib/archive-documents";
 import type { ArchiveRevisionRecord } from "@/lib/archive-store";
 import {
   revertArchiveRevisionAction,
@@ -66,30 +75,8 @@ type ArchiveWorkspaceProps = {
   user: SessionUser;
   policies: PolicyWithGrant[];
   documentText: string | null;
+  initialDocuments: ArchiveDoc[];
   revisions: ArchiveRevisionRecord[];
-};
-
-type ArchiveFolderId =
-  | "governance"
-  | "people"
-  | "election"
-  | "operations"
-  | "source";
-
-type ArchiveFolder = {
-  id: ArchiveFolderId;
-  title: string;
-  description: string;
-};
-
-type ArchiveDoc = {
-  id: string;
-  folderId: ArchiveFolderId;
-  title: string;
-  content: string;
-  updatedAt: string;
-  archiveLevel: ArchiveAccessLevel;
-  approvalRequired: boolean;
 };
 
 type AssistantMessage = {
@@ -146,198 +133,6 @@ const FontSize = Extension.create({
     };
   },
 });
-
-const folders = [
-  {
-    id: "governance",
-    title: "01. 권력 구조",
-    description: "행정 구조, 의사결정, 정보 통제",
-  },
-  {
-    id: "people",
-    title: "02. 인물 및 경계",
-    description: "인사, 교사-학생 경계, 학부모 구조",
-  },
-  {
-    id: "election",
-    title: "03. 학생회 선거",
-    description: "보궐선거 절차, 투표 결과, 쟁점",
-  },
-  {
-    id: "operations",
-    title: "04. 운영 분석",
-    description: "재정, 커리큘럼, 종합 평가",
-  },
-  {
-    id: "source",
-    title: "05. 원문 보관",
-    description: "원문 전체와 추가 메모",
-  },
-] satisfies ArchiveFolder[];
-
-const folderPolicyIds = {
-  governance: ["governance-structure"],
-  people: ["personnel-boundary"],
-  election: ["student-election"],
-  operations: ["incident-abstracts", "evidence-chain"],
-  source: ["source-document"],
-} satisfies Record<ArchiveFolderId, string[]>;
-
-function grantedPolicyIds(policies: PolicyWithGrant[]) {
-  return new Set(policies.filter((policy) => policy.granted).map((policy) => policy.id));
-}
-
-function policyIdsForDoc(doc: ArchiveDoc) {
-  if (doc.id === "source-full") {
-    return ["source-document"];
-  }
-
-  return folderPolicyIds[doc.folderId];
-}
-
-function archiveLevelForFolder(folderId: ArchiveFolderId): ArchiveAccessLevel {
-  if (folderId === "source") {
-    return 6;
-  }
-
-  if (folderId === "operations") {
-    return 5;
-  }
-
-  if (folderId === "people") {
-    return 4;
-  }
-
-  return 3;
-}
-
-function archiveLevelForDoc(
-  documentId: string,
-  folderId: ArchiveFolderId,
-): ArchiveAccessLevel {
-  if (documentId === "source-full") {
-    return 6;
-  }
-
-  return archiveLevelForFolder(folderId);
-}
-
-function approvalRequiredForLevel(level: ArchiveAccessLevel) {
-  return level >= 6;
-}
-
-function filterDocsByPolicies(
-  docs: ArchiveDoc[],
-  policies: PolicyWithGrant[],
-) {
-  const grantedIds = grantedPolicyIds(policies);
-
-  return docs.filter((doc) =>
-    policyIdsForDoc(doc).some((policyId) => grantedIds.has(policyId)),
-  );
-}
-
-function visibleFoldersFor(
-  docs: ArchiveDoc[],
-  policies: PolicyWithGrant[],
-  canEdit: boolean,
-) {
-  const grantedIds = grantedPolicyIds(policies);
-  const folderIdsWithDocs = new Set(docs.map((doc) => doc.folderId));
-
-  return folders.filter(
-    (folder) =>
-      folderIdsWithDocs.has(folder.id) ||
-      (canEdit &&
-        folderPolicyIds[folder.id].some((policyId) => grantedIds.has(policyId))),
-  );
-}
-
-function folderFor(content: string): ArchiveFolderId {
-  if (content.includes("선거") || content.includes("투표")) {
-    return "election";
-  }
-
-  if (
-    content.includes("해고") ||
-    content.includes("교사-학생") ||
-    content.includes("학부모") ||
-    content.includes("인사")
-  ) {
-    return "people";
-  }
-
-  if (
-    content.includes("재정") ||
-    content.includes("운영") ||
-    content.includes("종합 평가") ||
-    content.includes("커리큘럼")
-  ) {
-    return "operations";
-  }
-
-  if (
-    content.includes("행정") ||
-    content.includes("권력") ||
-    content.includes("이사장") ||
-    content.includes("통제")
-  ) {
-    return "governance";
-  }
-
-  return "source";
-}
-
-function titleFor(content: string, index: number) {
-  return (
-    content
-      .split("\n")
-      .map((line) => line.trim())
-      .find(
-        (line) =>
-          line &&
-          !line.includes("문서개요") &&
-          !line.includes("________________"),
-      )
-      ?.replace(/^\d+\.\s*/, "")
-      .slice(0, 64) || `Archive Note ${index + 1}`
-  );
-}
-
-function splitSourceDocument(documentText: string): ArchiveDoc[] {
-  const normalized = documentText
-    .replace(/^\uFEFF/, "")
-    .replace(/\r\n/g, "\n")
-    .trim();
-  const now = new Date().toISOString();
-  const parts = normalized
-    .split(/\n_{8,}\n+/g)
-    .map((part) => part.trim())
-    .filter(Boolean);
-
-  const docs = parts.map((content, index) => ({
-    id: `source-${index + 1}`,
-    folderId: folderFor(content),
-    title: titleFor(content, index),
-    content,
-    updatedAt: now,
-    archiveLevel: archiveLevelForFolder(folderFor(content)),
-    approvalRequired: approvalRequiredForLevel(archiveLevelForFolder(folderFor(content))),
-  }));
-
-  return [
-    ...docs,
-    {
-      id: "source-full",
-      folderId: "source",
-      title: "원문 전체",
-      content: normalized,
-      updatedAt: now,
-      archiveLevel: 6,
-      approvalRequired: true,
-    },
-  ];
-}
 
 function mergeDocsWithRevisions(
   baseDocs: ArchiveDoc[],
@@ -517,15 +312,21 @@ export function ArchiveWorkspace({
   user,
   policies,
   documentText,
+  initialDocuments,
   revisions,
 }: ArchiveWorkspaceProps) {
   const baseDocs = useMemo(
-    () => (documentText ? splitSourceDocument(documentText) : []),
-    [documentText],
+    () => (documentText ? splitSourceDocument(documentText) : initialDocuments),
+    [documentText, initialDocuments],
   );
   const initialDocs = useMemo(
-    () => filterDocsByPolicies(mergeDocsWithRevisions(baseDocs, revisions), policies),
-    [baseDocs, policies, revisions],
+    () =>
+      filterArchiveDocsForPoliciesAndUser(
+        mergeDocsWithRevisions(baseDocs, revisions),
+        policies,
+        user,
+      ),
+    [baseDocs, policies, revisions, user],
   );
   const [docs, setDocs] = useState<ArchiveDoc[]>(initialDocs);
   const [activeDocId, setActiveDocId] = useState(initialDocs[0]?.id ?? "");
@@ -565,7 +366,7 @@ export function ArchiveWorkspace({
   const activeDocIdRef = useRef(activeDoc?.id ?? "");
   const canEditRef = useRef(canEdit);
   const visibleFolders = useMemo(
-    () => visibleFoldersFor(docs, policies, canEdit),
+    () => visibleFoldersForDocs(docs, policies, canEdit),
     [canEdit, docs, policies],
   );
   const openTabs = docs.slice(0, 8);
