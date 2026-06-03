@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { hasScope } from "@/lib/access-policy";
 import { generateMasterclassCardNews } from "@/lib/masterclass-cardnews";
+import { getSession } from "@/lib/session";
 import type { MasterclassCardNewsInput } from "@/lib/masterclass-cardnews";
 
 function cleanSession(value: unknown): MasterclassCardNewsInput | null {
@@ -32,6 +34,22 @@ function cleanSession(value: unknown): MasterclassCardNewsInput | null {
 
 export async function POST(request: Request) {
   try {
+    const user = await getSession();
+
+    if (!user) {
+      return NextResponse.json(
+        { error: "Authentication is required." },
+        { status: 401 },
+      );
+    }
+
+    if (!hasScope(user, "operations:read")) {
+      return NextResponse.json(
+        { error: "Masterclass cardnews generation requires teacher access." },
+        { status: 403 },
+      );
+    }
+
     const body = (await request.json()) as {
       session?: unknown;
       force?: boolean;

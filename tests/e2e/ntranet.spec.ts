@@ -193,6 +193,31 @@ test.describe("NTRANET access control", () => {
     await expect(page.getByText("Mohammed Iqbal Khazi")).toBeVisible();
     await expect(page.getByText("L0")).not.toHaveCount(0);
   });
+
+  test("masterclass cardnews generation API is not publicly callable", async ({
+    context,
+  }) => {
+    const anonymous = await context.request.post(
+      `${baseURL}/api/masterclass/cardnews/generate`,
+      { data: {} },
+    );
+    expect(anonymous.status()).toBe(401);
+
+    await setSession(context, studentUser);
+    const student = await context.request.post(
+      `${baseURL}/api/masterclass/cardnews/generate`,
+      { data: {} },
+    );
+    expect(student.status()).toBe(403);
+
+    await context.clearCookies();
+    await setSession(context, teacherUser);
+    const teacher = await context.request.post(
+      `${baseURL}/api/masterclass/cardnews/generate`,
+      { data: {} },
+    );
+    expect(teacher.status()).toBe(400);
+  });
 });
 
 test.describe("archive gate", () => {
