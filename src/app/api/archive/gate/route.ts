@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { isArchivePassphraseValid, setArchiveGate } from "@/lib/archive-gate";
+import {
+  getArchiveGateRateLimitStatus,
+  recordFailedArchiveGateAttempt,
+  resetArchiveGateRateLimit,
+} from "@/lib/archive-gate-rate-limit";
 import { recordArchiveAuditEvent } from "@/lib/archive-store";
 import { getRequestAuditContext } from "@/lib/request-context";
 import { getSession } from "@/lib/session";
@@ -61,23 +66,83 @@ export async function POST(request: Request) {
     );
   }
 
+  const rateLimit = getArchiveGateRateLimitStatus(user, context);
+
+  if (rateLimit.locked) {
+    await recordArchiveAuditEvent({
+      eventType: "archive.gate.denied.rate_limit",
+      actor: user,
+      context,
+      metadata: {
+        reason: "too-many-invalid-passphrases",
+        attempts: rateLimit.attempts,
+        retryAfterSeconds: rateLimit.retryAfterSeconds,
+      },
+    });
+
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "Too many archive gate attempts. Try again later.",
+        retryAfterSeconds: rateLimit.retryAfterSeconds,
+      },
+      {
+        status: 429,
+        headers: {
+          "Cache-Control": "no-store",
+          "Retry-After": String(rateLimit.retryAfterSeconds),
+        },
+      },
+    );
+  }
+
   const body = (await request.json().catch(() => ({}))) as {
     passphrase?: string;
   };
   if (!isArchivePassphraseValid(body.passphrase ?? "")) {
+    const attempt = recordFailedArchiveGateAttempt(user, context);
+
     await recordArchiveAuditEvent({
-      eventType: "archive.gate.denied.passphrase",
+      eventType: attempt.locked
+        ? "archive.gate.denied.rate_limit"
+        : "archive.gate.denied.passphrase",
       actor: user,
       context,
-      metadata: { reason: "invalid-passphrase" },
+      metadata: {
+        reason: attempt.locked
+          ? "too-many-invalid-passphrases"
+          : "invalid-passphrase",
+        attempts: attempt.attempts,
+        remainingAttempts: attempt.remainingAttempts,
+        retryAfterSeconds: attempt.retryAfterSeconds,
+      },
     });
 
     return NextResponse.json(
-      { ok: false, error: "Invalid passphrase." },
-      { status: 403, headers: { "Cache-Control": "no-store" } },
+      attempt.locked
+        ? {
+            ok: false,
+            error: "Too many archive gate attempts. Try again later.",
+            retryAfterSeconds: attempt.retryAfterSeconds,
+          }
+        : {
+            ok: false,
+            error: "Invalid passphrase.",
+            remainingAttempts: attempt.remainingAttempts,
+          },
+      {
+        status: attempt.locked ? 429 : 403,
+        headers: {
+          "Cache-Control": "no-store",
+          ...(attempt.locked
+            ? { "Retry-After": String(attempt.retryAfterSeconds) }
+            : {}),
+        },
+      },
     );
   }
 
+  resetArchiveGateRateLimit(user, context);
   await setArchiveGate(user);
   await recordArchiveAuditEvent({
     eventType: "archive.gate.accepted",

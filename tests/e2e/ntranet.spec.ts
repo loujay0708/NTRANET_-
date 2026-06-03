@@ -133,6 +133,15 @@ const forgedAdminUser: TestUser = {
   ],
 };
 
+const gateRateLimitUser: TestUser = {
+  id: "gate-rate-limit-user",
+  email: "gate-rate-limit@ntranet.local",
+  name: "Gate Tester",
+  role: "student test",
+  level: 1,
+  scopes: ["intranet:read"],
+};
+
 function desktopNav(page: Page) {
   return page.getByRole("navigation", { name: "데스크톱 인트라넷 메뉴" });
 }
@@ -282,6 +291,56 @@ test.describe("archive gate", () => {
       await expect(response).toBeOK();
       await expect(await response.json()).toEqual({ ok: true });
     }
+  });
+
+  test("repeated invalid passphrases lock the archive gate", async ({
+    context,
+  }) => {
+    const nonce = crypto.randomBytes(6).toString("hex");
+    const rateLimitUser = {
+      ...gateRateLimitUser,
+      id: `${gateRateLimitUser.id}-${nonce}`,
+      email: `gate-rate-limit-${nonce}@ntranet.local`,
+    };
+
+    await context.clearCookies();
+    await setSession(context, rateLimitUser);
+
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      const response = await context.request.post(`${baseURL}/api/archive/gate`, {
+        data: { passphrase: `wrong-${attempt}` },
+        headers: {
+          Origin: baseURL,
+          "Content-Type": "application/json",
+        },
+      });
+
+      expect(response.status(), `attempt ${attempt}`).toBe(403);
+      const body = (await response.json()) as { remainingAttempts?: number };
+      expect(body.remainingAttempts).toBe(5 - attempt);
+    }
+
+    const locked = await context.request.post(`${baseURL}/api/archive/gate`, {
+      data: { passphrase: "wrong-5" },
+      headers: {
+        Origin: baseURL,
+        "Content-Type": "application/json",
+      },
+    });
+    expect(locked.status()).toBe(429);
+    expect(Number(locked.headers()["retry-after"])).toBeGreaterThan(0);
+
+    const validWhileLocked = await context.request.post(
+      `${baseURL}/api/archive/gate`,
+      {
+        data: { passphrase: "혁신하고싶다" },
+        headers: {
+          Origin: baseURL,
+          "Content-Type": "application/json",
+        },
+      },
+    );
+    expect(validWhileLocked.status()).toBe(429);
   });
 
   test("source document sections stay in their semantic archive folders", async ({
