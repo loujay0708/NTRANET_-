@@ -509,7 +509,7 @@ export async function listStudentAccess() {
   if (sql) {
     const rows = await sql`
       SELECT * FROM student_access
-      ORDER BY cohort, grade, name
+      ORDER BY name
     `;
     return rows.map((row) => rowToStudent(row as Record<string, unknown>));
   }
@@ -520,10 +520,7 @@ export async function listStudentAccess() {
 
   const data = await readLocalData();
   return data.students.sort((a, b) =>
-    `${a.cohort}${a.grade}${a.name}`.localeCompare(
-      `${b.cohort}${b.grade}${b.name}`,
-      "ko-KR",
-    ),
+    a.name.localeCompare(b.name, "ko-KR", { sensitivity: "base" }),
   );
 }
 

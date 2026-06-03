@@ -43,6 +43,7 @@ import type {
   IntranetPostRecord,
   IntranetResourceRecord,
 } from "@/lib/intranet-content-types";
+import { studentDirectoryNames } from "@/lib/student-roster";
 import { ActivityHeartbeat } from "./activity-heartbeat";
 import { BrandMark } from "./brand-mark";
 import { EasterEggTrigger } from "./easter-egg-trigger";
@@ -262,39 +263,7 @@ const teacherContacts = [
   { name: "Ahmadova Rahil", role: "교사", email: "rahil.ahmadova@ntranet.local" },
 ];
 
-const studentDirectory = [
-  "황서영",
-  "신주원",
-  "이승준",
-  "황승현",
-  "강지호",
-  "김성겸",
-  "김재성",
-  "안가범",
-  "김루아",
-  "이지훈",
-  "김나윤",
-  "김찬우",
-  "이솔",
-  "조아윤",
-  "남예슬",
-  "정보영",
-  "정준수",
-  "신민준",
-  "김안석",
-  "황준민",
-  "백준서",
-  "정휘람",
-  "김민재",
-  "박대건",
-  "박은우",
-  "신태균",
-  "김소율",
-  "임채율",
-  "배건홍",
-  "정희재",
-  "김지오",
-];
+const studentDirectory = studentDirectoryNames;
 
 const projectKinds = [
   {
