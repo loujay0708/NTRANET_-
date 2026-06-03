@@ -449,6 +449,29 @@ test.describe("student intranet workspace", () => {
     await expect(nextRow).toHaveAttribute("data-selected", "true");
   });
 
+  test("assignment tabs, subject switching, and profile save work", async ({
+    page,
+  }) => {
+    await openIntranetView(page, "과제");
+
+    await page.getByRole("button", { name: /스타트업 생태계의 이해 1/ }).click();
+    await expect(page.getByRole("heading", { name: "스타트업 생태계의 이해 1" })).toBeVisible();
+    await expect(page.getByTestId("assignment-active-title")).toContainText(
+      "스타트업 생태계 구조 요약",
+    );
+
+    await page.getByTestId("assignment-tab-수업 과제").click();
+    await expect(page.getByRole("heading", { name: "수업 과제" })).toBeVisible();
+    await expect(page.getByText(/D-|D-DAY|D\+/)).not.toHaveCount(0);
+
+    await page.getByTestId("assignment-tab-사용자").click();
+    await expect(page.getByText("담당 교사")).toBeVisible();
+
+    await page.locator("header").getByRole("button", { name: "내 정보" }).click();
+    await page.getByTestId("profile-save").click();
+    await expect(page.getByText(/프로필 변경사항을 저장했습니다/)).toBeVisible();
+  });
+
   test("calendar, contests, masterclass, people, and project views render usable content", async ({
     page,
   }) => {
@@ -463,10 +486,12 @@ test.describe("student intranet workspace", () => {
       page.locator("h3").filter({ hasText: "AI 캠퍼스 생활 비서" }),
     ).toBeVisible();
     await expect(page.getByText("팀원 초대", { exact: true })).toBeVisible();
+    await expect(page.getByText("프로젝트 상세")).toHaveCount(0);
 
     await openIntranetView(page, "Masterclass");
     await expect(page.getByText("후기·정리 작성")).toBeVisible();
     await expect(page.getByAltText(/Masterclass poster/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "연사 정보" })).toBeVisible();
 
     await openIntranetView(page, "대회·공모전");
     await expect(page.getByText("Vercel Cron")).toHaveCount(0);

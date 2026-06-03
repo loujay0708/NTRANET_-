@@ -43,6 +43,7 @@ import type {
   IntranetPostRecord,
   IntranetResourceRecord,
 } from "@/lib/intranet-content-types";
+import { masterclassSpeakerResearch } from "@/lib/masterclass-research";
 import { studentDirectoryNames } from "@/lib/student-roster";
 import { ActivityHeartbeat } from "./activity-heartbeat";
 import { BrandMark } from "./brand-mark";
@@ -1157,7 +1158,9 @@ export function IntranetDashboard({
     affiliation: representative ? "학생회 / 혁신기술개발부" : "Next Challenge School",
     club: "",
     bio: "프로필을 입력하세요.",
+    photoUrl: "",
   });
+  const [profileSavedAt, setProfileSavedAt] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
   const [feedbackAnonymous, setFeedbackAnonymous] = useState(true);
   const [feedbackItems, setFeedbackItems] = useState<FeedbackItem[]>([]);
@@ -1216,7 +1219,7 @@ export function IntranetDashboard({
     .slice(0, 6);
   const selectedSubjectItems = allBoardItems.filter((item) => item.subject === selectedSubject);
   const selectedAssignment =
-    allBoardItems.find((item) => item.id === selectedAssignmentId) ??
+    selectedSubjectItems.find((item) => item.id === selectedAssignmentId) ??
     selectedSubjectItems[0] ??
     allBoardItems[0];
   const archiveEntryTargetId = archiveEntryTarget?.id ?? "system-check-dot";
@@ -1396,7 +1399,14 @@ export function IntranetDashboard({
       <ActivityHeartbeat page="/" />
       <aside className="fixed left-0 top-0 z-30 hidden h-dvh w-72 border-r border-zinc-200 bg-white xl:block">
         <div className="grid-field-dark h-44 p-6 text-white">
-          <BrandMark dark />
+          <button
+            type="button"
+            onClick={() => openView("home")}
+            className="block text-left"
+            aria-label="NCS 로고 홈으로 이동"
+          >
+            <BrandMark dark />
+          </button>
           <div className="brand-gradient mt-5 h-1.5 w-24" />
           <p className="mt-5 text-sm leading-6 text-white/70">
             공지, 과제, 일정, 자료를 한 화면에서 확인하는 공식 학교 워크스페이스입니다.
@@ -1442,7 +1452,14 @@ export function IntranetDashboard({
       <div className="xl:pl-72">
         <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/95 backdrop-blur">
           <div className="hidden h-16 items-center justify-between px-8 xl:flex">
-            <BrandMark compact className="min-w-0" />
+            <button
+              type="button"
+              onClick={() => openView("home")}
+              className="min-w-0 text-left"
+              aria-label="NCS 로고 홈으로 이동"
+            >
+              <BrandMark compact className="min-w-0" />
+            </button>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -1794,7 +1811,10 @@ export function IntranetDashboard({
                   <button
                     key={folder.id}
                     type="button"
-                    onClick={() => setSelectedSubject(folder.subject)}
+                    onClick={() => {
+                      setSelectedSubject(folder.subject);
+                      setSelectedAssignmentId(null);
+                    }}
                     className={`mb-2 w-full border p-3 text-left transition ${
                       selectedSubject === folder.subject ? "border-zinc-950 bg-zinc-950 text-white" : "border-zinc-200 bg-white hover:border-zinc-950"
                     }`}
@@ -2252,16 +2272,72 @@ export function IntranetDashboard({
           <section className="mx-auto max-w-[1120px] p-4 md:p-6 2xl:p-8">
             <ViewHeader title="내 정보" description="프로필, 위치, 소속, 동아리 정보를 인트라넷 사용자 정보로 관리합니다." />
             <div className="mt-5 grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
-              <div className="border border-zinc-200 bg-white p-5">
-                <div className="brand-gradient flex h-20 w-20 items-center justify-center text-3xl font-black">{profile.name.slice(0, 1)}</div>
-                <h2 className="mt-5 text-2xl font-black">{profile.name}</h2>
-                <p className="mt-2 text-sm text-zinc-500">{profile.email}</p>
-                <div className="mt-5 space-y-2 text-sm">
-                  <div className="border border-zinc-200 p-3"><b>위치</b><br />{profile.position}</div>
-                  <div className="border border-zinc-200 p-3"><b>소속</b><br />{profile.affiliation}</div>
+              <div className="overflow-hidden border border-zinc-200 bg-white">
+                <div className="grid-field-dark h-28 p-4 text-white">
+                  <div className="brand-gradient h-1.5 w-20" />
+                </div>
+                <div className="-mt-12 p-5">
+                  <div className="relative h-24 w-24 overflow-hidden border-4 border-white bg-zinc-100 shadow-[0_18px_42px_rgba(18,22,33,0.16)]">
+                    {profile.photoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={profile.photoUrl}
+                        alt={`${profile.name} 프로필 사진`}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="brand-gradient flex h-full w-full items-center justify-center text-3xl font-black">
+                        {profile.name.slice(0, 1)}
+                      </div>
+                    )}
+                  </div>
+                  <h2 className="mt-4 break-keep text-2xl font-black">{profile.name}</h2>
+                  <p className="mt-2 break-all text-sm text-zinc-500">{profile.email}</p>
+                  <p className="mt-4 break-keep text-sm leading-6 text-zinc-600">{profile.bio}</p>
+                  <div className="mt-5 space-y-2 text-sm">
+                    <div className="border border-zinc-200 p-3"><b>위치</b><br />{profile.position}</div>
+                    <div className="border border-zinc-200 p-3"><b>소속</b><br />{profile.affiliation}</div>
+                    {profile.club ? <div className="border border-zinc-200 p-3"><b>동아리/역할</b><br />{profile.club}</div> : null}
+                  </div>
                 </div>
               </div>
-              <form className="border border-zinc-200 bg-white p-5">
+              <form
+                className="border border-zinc-200 bg-white p-5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setProfileSavedAt(new Date().toLocaleString("ko-KR"));
+                }}
+              >
+                <div className="mb-5 flex flex-col gap-3 border-b border-zinc-100 pb-4 md:flex-row md:items-end md:justify-between">
+                  <div>
+                    <h2 className="text-xl font-black">프로필 편집</h2>
+                    <p className="mt-1 text-sm text-zinc-500">
+                      프로필 사진 URL과 소속 정보를 바꾸고 저장합니다.
+                    </p>
+                  </div>
+                  <button
+                    type="submit"
+                    data-testid="profile-save"
+                    className="h-11 bg-zinc-950 px-5 text-sm font-black text-white transition hover:bg-zinc-800"
+                  >
+                    저장하기
+                  </button>
+                </div>
+                <label className="mb-4 block">
+                  <span className="mb-2 block text-xs font-black text-zinc-500">프로필 사진 URL</span>
+                  <div className="grid gap-2 md:grid-cols-[1fr_auto]">
+                    <input
+                      value={profile.photoUrl}
+                      onChange={(event) => setProfile((value) => ({ ...value, photoUrl: event.target.value }))}
+                      placeholder="https://... 또는 /profile/photo.jpg"
+                      className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950"
+                    />
+                    <span className="inline-flex h-11 items-center justify-center gap-2 border border-zinc-200 bg-zinc-50 px-3 text-xs font-black text-zinc-500">
+                      <ImageIcon size={15} />
+                      미리보기 반영
+                    </span>
+                  </div>
+                </label>
                 {[
                   ["name", "이름"],
                   ["position", "위치"],
@@ -2285,6 +2361,11 @@ export function IntranetDashboard({
                     className="min-h-32 w-full resize-none border border-zinc-300 p-3 text-sm outline-none focus:border-zinc-950"
                   />
                 </label>
+                {profileSavedAt ? (
+                  <div className="mt-4 border border-emerald-200 bg-emerald-50 p-3 text-sm font-bold text-emerald-800">
+                    {profileSavedAt}에 프로필 변경사항을 저장했습니다.
+                  </div>
+                ) : null}
               </form>
             </div>
           </section>
@@ -2729,10 +2810,10 @@ function ProjectBoard({
   const filteredProjects = visibleProjects.filter(
     (project) => project.kind === activeKind,
   );
-  const selectedProject =
-    visibleProjects.find((project) => project.id === selectedProjectId) ??
-    filteredProjects[0] ??
-    visibleProjects[0];
+  const activeKindMeta = projectKinds.find((kind) => kind.id === activeKind) ?? projectKinds[0];
+  const expandedProjectId = filteredProjects.some((project) => project.id === selectedProjectId)
+    ? selectedProjectId
+    : filteredProjects[0]?.id ?? "";
   const editorialKinds = new Set<ProjectKind>([
     "masterclass-repository",
     "field-trip-portfolio",
@@ -2774,297 +2855,236 @@ function ProjectBoard({
         }
       />
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="min-w-0 space-y-5">
-          <div className="grid gap-3 md:grid-cols-3">
-            {projectKinds.slice(0, 3).map((kind) => (
-              <button
-                key={kind.id}
-                type="button"
-                data-testid={`project-kind-${kind.id}`}
-                aria-pressed={activeKind === kind.id}
-                onClick={() => {
-                  setActiveKind(kind.id);
-                  setSelectedProjectId(
-                    visibleProjects.find((project) => project.kind === kind.id)?.id ??
-                      selectedProjectId,
-                  );
-                }}
-                className={`border p-4 text-left transition ${
-                  activeKind === kind.id
-                    ? "border-zinc-950 bg-zinc-950 text-white"
-                    : "border-zinc-200 bg-white hover:border-zinc-950"
-                }`}
-              >
-                <div className="text-sm font-black break-keep">{kind.label}</div>
-                <p
-                  className={`mt-2 line-clamp-2 text-xs leading-5 ${
-                    activeKind === kind.id ? "text-white/68" : "text-zinc-500"
-                  }`}
-                >
-                  {kind.description}
-                </p>
-              </button>
-            ))}
-          </div>
+      <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {projectKinds.map((kind) => {
+          const count = visibleProjects.filter((project) => project.kind === kind.id).length;
 
-          <div className="grid gap-3 md:grid-cols-3">
-            {projectKinds.slice(3).map((kind) => (
-              <button
-                key={kind.id}
-                type="button"
-                data-testid={`project-kind-${kind.id}`}
-                aria-pressed={activeKind === kind.id}
-                onClick={() => {
-                  setActiveKind(kind.id);
-                  setSelectedProjectId(
-                    visibleProjects.find((project) => project.kind === kind.id)?.id ??
-                      selectedProjectId,
-                  );
-                }}
-                className={`border p-4 text-left transition ${
-                  activeKind === kind.id
-                    ? "border-zinc-950 bg-zinc-950 text-white"
-                    : "border-zinc-200 bg-white hover:border-zinc-950"
-                }`}
-              >
-                <div className="text-sm font-black break-keep">{kind.label}</div>
-                <p
-                  className={`mt-2 line-clamp-2 text-xs leading-5 ${
-                    activeKind === kind.id ? "text-white/68" : "text-zinc-500"
-                  }`}
-                >
-                  {kind.description}
-                </p>
-              </button>
-            ))}
-          </div>
+          return (
+            <button
+              key={kind.id}
+              type="button"
+              data-testid={`project-kind-${kind.id}`}
+              aria-pressed={activeKind === kind.id}
+              onClick={() => {
+                const nextProjectId =
+                  visibleProjects.find((project) => project.kind === kind.id)?.id ?? "";
+                setActiveKind(kind.id);
+                setSelectedProjectId(nextProjectId);
+              }}
+              className={`min-h-32 border p-5 text-left transition ${
+                activeKind === kind.id
+                  ? "border-zinc-950 bg-zinc-950 text-white shadow-[0_18px_48px_rgba(18,22,33,0.14)]"
+                  : "border-zinc-200 bg-white hover:border-zinc-950"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="break-keep text-lg font-black leading-snug">{kind.label}</div>
+                <span className={`shrink-0 px-2 py-1 text-xs font-black ${
+                  activeKind === kind.id ? "bg-white text-zinc-950" : "bg-zinc-950 text-white"
+                }`}>
+                  {count}
+                </span>
+              </div>
+              <p className={`mt-3 break-keep text-sm leading-6 ${
+                activeKind === kind.id ? "text-white/70" : "text-zinc-500"
+              }`}>
+                {kind.description}
+              </p>
+            </button>
+          );
+        })}
+      </div>
 
-          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-            {(filteredProjects.length ? filteredProjects : visibleProjects).map((project) => (
-              <button
-                key={project.id}
-                type="button"
-                onClick={() => setSelectedProjectId(project.id)}
-                className={`border bg-white p-4 text-left transition ${
-                  selectedProject?.id === project.id
-                    ? "border-zinc-950 shadow-[0_18px_48px_rgba(18,22,33,0.10)]"
-                    : "border-zinc-200 hover:border-zinc-950"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-black text-zinc-600">
-                    {projectKindLabel(project.kind)}
-                  </span>
-                  <span
-                    className={`px-2 py-1 text-[11px] font-black ${
-                      project.visibility === "public"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-zinc-100 text-zinc-500"
-                    }`}
-                  >
-                    {project.visibility === "public" ? "공개" : "비공개"}
-                  </span>
-                </div>
-                <h3 className="mt-4 line-clamp-2 break-keep text-lg font-black leading-snug">
-                  {project.title}
-                </h3>
-                <p className="mt-2 line-clamp-2 break-keep text-sm leading-6 text-zinc-600">
-                  {project.summary}
-                </p>
-                <div className="mt-4">
-                  <div className="flex items-center justify-between text-xs font-black text-zinc-500">
-                    <span>{project.owner}</span>
-                    <span>{project.progress}%</span>
-                  </div>
-                  <div className="mt-2 h-2 bg-zinc-100">
-                    <div
-                      className="h-full brand-gradient"
-                      style={{ width: `${project.progress}%` }}
-                    />
-                  </div>
-                </div>
-              </button>
-            ))}
+      <section className="mt-5 border border-zinc-200 bg-white p-4 md:p-5" data-testid="project-kind-panel">
+        <div className="flex flex-col gap-2 border-b border-zinc-100 pb-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <div className="brand-gradient mb-3 h-1.5 w-16" />
+            <h2 className="break-keep text-2xl font-black">{activeKindMeta.label}</h2>
+            <p className="mt-2 break-keep text-sm leading-6 text-zinc-500">
+              {activeKindMeta.description}
+            </p>
+          </div>
+          <div className="text-xs font-black text-zinc-500">
+            {teacher ? "공개 프로젝트만 표시" : "카드를 선택하면 세부 설정이 열립니다."}
           </div>
         </div>
 
-        <aside className="min-w-0">
-          {selectedProject ? (
-            <Panel title="프로젝트 상세">
-              <div className="space-y-4">
-                <div>
-                  <div className="text-xs font-black uppercase tracking-[0.16em] text-zinc-500">
-                    {projectKindLabel(selectedProject.kind)}
-                  </div>
-                  <h2 className="mt-2 break-keep text-2xl font-black leading-tight">
-                    {selectedProject.title}
-                  </h2>
-                  <p className="mt-3 break-keep text-sm leading-6 text-zinc-600">
-                    {selectedProject.summary}
-                  </p>
-                </div>
+        {filteredProjects.length ? (
+          <div className="mt-5 grid gap-4 xl:grid-cols-2 2xl:grid-cols-3">
+            {filteredProjects.map((project) => {
+              const expanded = project.id === expandedProjectId;
 
-                <label className="block">
-                  <span className="mb-2 block text-xs font-black text-zinc-500">
-                    진행률
-                  </span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    disabled={teacher}
-                    value={selectedProject.progress}
-                    onChange={(event) =>
-                      updateProject(selectedProject.id, {
-                        progress: Number(event.target.value),
-                      })
-                    }
-                    className="w-full accent-zinc-950"
-                  />
-                  <div className="mt-1 text-right text-xs font-black text-zinc-600">
-                    {selectedProject.progress}%
-                  </div>
-                </label>
-
-                {!teacher ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    {(["public", "private"] as ProjectVisibility[]).map((visibility) => (
-                      <button
-                        key={visibility}
-                        type="button"
-                        onClick={() => updateProject(selectedProject.id, { visibility })}
-                        className={`h-10 border text-xs font-black ${
-                          selectedProject.visibility === visibility
-                            ? "border-zinc-950 bg-zinc-950 text-white"
-                            : "border-zinc-300 bg-white"
+              return (
+                <article
+                  key={project.id}
+                  className={`border bg-white transition ${
+                    expanded ? "border-zinc-950 shadow-[0_18px_48px_rgba(18,22,33,0.10)]" : "border-zinc-200"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedProjectId(project.id)}
+                    className="block w-full p-4 text-left"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-black text-zinc-600">
+                        {projectKindLabel(project.kind)}
+                      </span>
+                      <span
+                        className={`px-2 py-1 text-[11px] font-black ${
+                          project.visibility === "public"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-zinc-100 text-zinc-500"
                         }`}
                       >
-                        {visibility === "public" ? "공개" : "비공개"}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-
-                {selectedProject.kind === "startup-team" && !teacher ? (
-                  <form
-                    onSubmit={(event) => inviteMember(event, selectedProject)}
-                    className="border border-zinc-200 bg-zinc-50 p-3"
-                  >
-                    <div className="text-xs font-black text-zinc-500">팀원 초대</div>
-                    <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
-                      <select
-                        name="member"
-                        className="h-10 min-w-0 border border-zinc-300 bg-white px-2 text-sm outline-none focus:border-zinc-950"
-                      >
-                        {studentDirectory
-                          .filter((student) => !selectedProject.members.includes(student))
-                          .map((student) => (
-                            <option key={student}>{student}</option>
-                          ))}
-                      </select>
-                      <button className="h-10 bg-zinc-950 px-3 text-xs font-black text-white">
-                        초대
-                      </button>
-                    </div>
-                  </form>
-                ) : null}
-
-                <div>
-                  <div className="mb-2 text-xs font-black text-zinc-500">
-                    팀/작성자
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      selectedProject.owner,
-                      ...selectedProject.members.filter(
-                        (member) => member !== selectedProject.owner,
-                      ),
-                    ].map((member) => (
-                      <span
-                        key={member}
-                        className="border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-bold text-zinc-600"
-                      >
-                        {member}
+                        {project.visibility === "public" ? "공개" : "비공개"}
                       </span>
-                    ))}
-                  </div>
-                </div>
+                    </div>
+                    <h3 className="mt-4 line-clamp-2 break-keep text-lg font-black leading-snug">
+                      {project.title}
+                    </h3>
+                    <p className="mt-2 line-clamp-2 break-keep text-sm leading-6 text-zinc-600">
+                      {project.summary}
+                    </p>
+                    <div className="mt-4">
+                      <div className="flex items-center justify-between text-xs font-black text-zinc-500">
+                        <span>{project.owner}</span>
+                        <span>{project.progress}%</span>
+                      </div>
+                      <div className="mt-2 h-2 bg-zinc-100">
+                        <div className="h-full brand-gradient" style={{ width: `${project.progress}%` }} />
+                      </div>
+                    </div>
+                  </button>
 
-                {editorialKinds.has(selectedProject.kind) && !teacher ? (
-                  <div className="border border-zinc-200 bg-zinc-50 p-3">
-                    <div className="text-xs font-black text-zinc-500">
-                      투고형 기록 작성
-                    </div>
-                    {selectedProject.kind === "masterclass-repository" ? (
-                      <select
-                        value={selectedProject.relatedMasterclassId ?? masterclasses[0]?.id}
-                        onChange={(event) =>
-                          updateProject(selectedProject.id, {
-                            relatedMasterclassId: event.target.value,
-                          })
-                        }
-                        className="mt-2 h-10 w-full border border-zinc-300 bg-white px-2 text-sm outline-none focus:border-zinc-950"
-                      >
-                        {masterclasses.map((session) => (
-                          <option key={session.id} value={session.id}>
-                            {formatDate(session.date)} · {session.speaker}
-                          </option>
-                        ))}
-                      </select>
-                    ) : null}
-                    <textarea
-                      defaultValue={selectedProject.summary}
-                      onBlur={(event) =>
-                        updateProject(selectedProject.id, {
-                          summary: event.currentTarget.value,
-                        })
-                      }
-                      className="mt-2 min-h-32 w-full resize-none border border-zinc-300 bg-white p-3 text-sm leading-6 outline-none focus:border-zinc-950"
-                      placeholder="후기, 정리, 참고 링크, 다음 액션을 작성하세요."
-                    />
-                    <button
-                      type="button"
-                      onClick={() => onNotice("프로젝트 기록을 저장했습니다.")}
-                      className="mt-2 h-10 w-full bg-zinc-950 text-xs font-black text-white"
-                    >
-                      기록 저장
-                    </button>
-                  </div>
-                ) : null}
+                  {expanded ? (
+                    <div className="border-t border-zinc-100 bg-zinc-50 p-4">
+                      <label className="block">
+                        <span className="mb-2 block text-xs font-black text-zinc-500">진행률</span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          disabled={teacher}
+                          value={project.progress}
+                          onChange={(event) => updateProject(project.id, { progress: Number(event.target.value) })}
+                          className="w-full accent-zinc-950"
+                        />
+                      </label>
 
-                <div>
-                  <div className="mb-2 text-xs font-black text-zinc-500">링크</div>
-                  {selectedProject.links.length ? (
-                    <div className="flex flex-wrap gap-2">
-                      {selectedProject.links.map((link) => (
-                        <a
-                          key={link.url}
-                          href={link.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex h-9 items-center gap-2 border border-zinc-300 px-3 text-xs font-black transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
-                        >
-                          {link.label}
-                          <ExternalLink size={13} />
-                        </a>
-                      ))}
+                      {!teacher ? (
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                          {(["public", "private"] as ProjectVisibility[]).map((visibility) => (
+                            <button
+                              key={visibility}
+                              type="button"
+                              onClick={() => updateProject(project.id, { visibility })}
+                              className={`h-10 border text-xs font-black ${
+                                project.visibility === visibility
+                                  ? "border-zinc-950 bg-zinc-950 text-white"
+                                  : "border-zinc-300 bg-white"
+                              }`}
+                            >
+                              {visibility === "public" ? "공개" : "비공개"}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {project.kind === "startup-team" && !teacher ? (
+                        <form onSubmit={(event) => inviteMember(event, project)} className="mt-3 border border-zinc-200 bg-white p-3">
+                          <div className="text-xs font-black text-zinc-500">팀원 초대</div>
+                          <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
+                            <select name="member" className="h-10 min-w-0 border border-zinc-300 bg-white px-2 text-sm outline-none focus:border-zinc-950">
+                              {studentDirectory
+                                .filter((student) => !project.members.includes(student))
+                                .map((student) => (
+                                  <option key={student}>{student}</option>
+                                ))}
+                            </select>
+                            <button className="h-10 bg-zinc-950 px-3 text-xs font-black text-white">초대</button>
+                          </div>
+                        </form>
+                      ) : null}
+
+                      <div className="mt-3">
+                        <div className="mb-2 text-xs font-black text-zinc-500">팀/작성자</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {[project.owner, ...project.members.filter((member) => member !== project.owner)].map((member) => (
+                            <span key={member} className="border border-zinc-200 bg-white px-2 py-1 text-xs font-bold text-zinc-600">
+                              {member}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      {editorialKinds.has(project.kind) && !teacher ? (
+                        <div className="mt-3 border border-zinc-200 bg-white p-3">
+                          <div className="text-xs font-black text-zinc-500">투고형 기록 작성</div>
+                          {project.kind === "masterclass-repository" ? (
+                            <select
+                              value={project.relatedMasterclassId ?? masterclasses[0]?.id}
+                              onChange={(event) => updateProject(project.id, { relatedMasterclassId: event.target.value })}
+                              className="mt-2 h-10 w-full border border-zinc-300 bg-white px-2 text-sm outline-none focus:border-zinc-950"
+                            >
+                              {masterclasses.map((session) => (
+                                <option key={session.id} value={session.id}>
+                                  {formatDate(session.date)} · {session.speaker}
+                                </option>
+                              ))}
+                            </select>
+                          ) : null}
+                          <textarea
+                            defaultValue={project.summary}
+                            onBlur={(event) => updateProject(project.id, { summary: event.currentTarget.value })}
+                            className="mt-2 min-h-28 w-full resize-none border border-zinc-300 bg-white p-3 text-sm leading-6 outline-none focus:border-zinc-950"
+                            placeholder="후기, 정리, 참고 링크, 다음 액션을 작성하세요."
+                          />
+                          <button
+                            type="button"
+                            onClick={() => onNotice("프로젝트 기록을 저장했습니다.")}
+                            className="mt-2 h-10 w-full bg-zinc-950 text-xs font-black text-white"
+                          >
+                            기록 저장
+                          </button>
+                        </div>
+                      ) : null}
+
+                      <div className="mt-3">
+                        <div className="mb-2 text-xs font-black text-zinc-500">링크</div>
+                        {project.links.length ? (
+                          <div className="flex flex-wrap gap-2">
+                            {project.links.map((link) => (
+                              <a
+                                key={link.url}
+                                href={link.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex h-9 items-center gap-2 border border-zinc-300 bg-white px-3 text-xs font-black transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+                              >
+                                {link.label}
+                                <ExternalLink size={13} />
+                              </a>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="border border-dashed border-zinc-200 bg-white p-3 text-xs text-zinc-500">
+                            등록된 실행 링크가 없습니다.
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  ) : (
-                    <div className="border border-dashed border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-500">
-                      등록된 실행 링크가 없습니다.
-                    </div>
-                  )}
-                </div>
-              </div>
-            </Panel>
-          ) : (
-            <Panel title="프로젝트 상세">
-              <div className="text-sm text-zinc-500">표시할 프로젝트가 없습니다.</div>
-            </Panel>
-          )}
-        </aside>
-      </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="mt-5 border border-dashed border-zinc-200 bg-zinc-50 p-6 text-sm text-zinc-500">
+            이 카테고리에 표시할 프로젝트가 없습니다.
+          </div>
+        )}
+      </section>
     </section>
   );
 }
@@ -3081,6 +3101,7 @@ function MasterclassCompactView({
   onNotice: (message: string) => void;
 }) {
   const active = sessions.find((session) => session.id === activeId) ?? sessions[0];
+  const research = active ? masterclassSpeakerResearch[active.id] : null;
 
   if (!active) {
     return null;
@@ -3133,12 +3154,12 @@ function MasterclassCompactView({
 
         <main className="min-w-0 border border-zinc-200 bg-white p-4 md:p-5">
           <div className="grid gap-5 lg:grid-cols-[minmax(220px,320px)_minmax(0,1fr)]">
-            <div className="overflow-hidden border border-zinc-200 bg-zinc-950">
+            <div className="flex items-start justify-center overflow-hidden border border-zinc-200 bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={active.posterUrl}
                 alt={`${active.speaker} Masterclass poster`}
-                className="max-h-[520px] w-full object-contain"
+                className="h-auto max-h-[540px] w-full object-contain"
               />
             </div>
             <div className="min-w-0">
@@ -3182,6 +3203,91 @@ function MasterclassCompactView({
               </div>
             </div>
           </div>
+          <section className="mt-5 border-t border-zinc-200 pt-5">
+            <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+              <div>
+                <div className="text-xs font-black uppercase tracking-[0.18em] text-zinc-500">
+                  Speaker Research
+                </div>
+                <h3 className="mt-2 text-xl font-black">연사 정보</h3>
+              </div>
+              <div className="text-xs font-black text-zinc-500">
+                포스터 업데이트 시 공식 출처 우선으로 갱신
+              </div>
+            </div>
+            {research ? (
+              <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_260px]">
+                <div className="min-w-0">
+                  <p className="break-keep text-sm leading-7 text-zinc-700">
+                    {research.summary}
+                  </p>
+                  <div className="mt-4 grid gap-2">
+                    {research.verifiedFacts.map((fact) => (
+                      <div key={fact} className="border border-zinc-200 bg-zinc-50 p-3 text-sm leading-6 text-zinc-600">
+                        {fact}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <aside className="space-y-3">
+                  <div className={`border p-3 text-xs font-black ${
+                    research.status === "verified"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-amber-200 bg-amber-50 text-amber-800"
+                  }`}>
+                    {research.status === "verified" ? "반복 출처 확인" : "공식 출처 우선"}
+                  </div>
+                  <div className="border border-zinc-200 bg-zinc-50 p-3">
+                    <div className="text-xs font-black text-zinc-500">출처</div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {research.sourceLinks.map((link) => (
+                        <a
+                          key={link.url}
+                          href={link.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex h-9 items-center gap-2 border border-zinc-300 bg-white px-3 text-xs font-black transition hover:border-zinc-950"
+                        >
+                          {link.label}
+                          <ExternalLink size={13} />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="border border-zinc-200 bg-zinc-50 p-3">
+                    <div className="text-xs font-black text-zinc-500">소셜 프로필</div>
+                    {research.socialLinks.length ? (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {research.socialLinks.map((link) => (
+                          <a
+                            key={link.url}
+                            href={link.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex h-9 items-center gap-2 border border-zinc-300 bg-white px-3 text-xs font-black transition hover:border-zinc-950"
+                          >
+                            {link.label}
+                            <ExternalLink size={13} />
+                          </a>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-xs leading-5 text-zinc-500">
+                        동일 인물 검증 전까지 자동 노출하지 않습니다.
+                      </p>
+                    )}
+                  </div>
+                  <p className="break-keep text-xs leading-5 text-zinc-500">
+                    {research.reliabilityNote}
+                  </p>
+                </aside>
+              </div>
+            ) : (
+              <div className="mt-4 border border-dashed border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-500">
+                아직 연결된 리서치 항목이 없습니다. 자동화가 공식 출처를 찾으면 이 영역에 반영됩니다.
+              </div>
+            )}
+          </section>
         </main>
 
         <aside className="min-w-0">
@@ -3239,27 +3345,31 @@ function PeopleDirectory({
         title="구성원"
         description="교사 연락처를 빠르게 훑고, 필요한 건의는 익명 또는 실명으로 남깁니다."
       />
-      <div className="mt-5 space-y-5">
+      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(260px,380px)_minmax(0,1fr)]">
         <Panel title="교사 연락처">
-          <div className="-mx-1 overflow-x-auto pb-2 thin-scrollbar">
-            <div className="flex min-w-max gap-3 px-1">
-              {teacherContacts.map((contact) => (
-                <article
-                  key={`${contact.name}-${contact.role}`}
-                  className="w-64 shrink-0 border border-zinc-200 bg-zinc-50 p-4"
-                >
-                  <div className="brand-gradient flex h-10 w-10 items-center justify-center text-sm font-black">
-                    {contact.name.slice(0, 1)}
+          <div className="max-h-[calc(100dvh-260px)] space-y-2 overflow-auto thin-scrollbar">
+            {teacherContacts.map((contact) => (
+              <article
+                key={`${contact.name}-${contact.role}`}
+                className="grid grid-cols-[42px_minmax(0,1fr)] gap-3 border border-zinc-200 bg-zinc-50 p-3"
+              >
+                <div className="brand-gradient flex h-10 w-10 items-center justify-center text-sm font-black">
+                  {contact.name.slice(0, 1)}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="truncate text-sm font-black">{contact.name}</h3>
+                    <span className="shrink-0 border border-zinc-200 bg-white px-1.5 py-0.5 text-[10px] font-black text-zinc-500">
+                      {contact.role}
+                    </span>
                   </div>
-                  <h3 className="mt-3 truncate text-lg font-black">{contact.name}</h3>
-                  <p className="text-sm font-bold text-zinc-500">{contact.role}</p>
-                  <div className="mt-4 flex min-w-0 items-center gap-2 text-xs font-semibold text-zinc-600">
+                  <div className="mt-2 flex min-w-0 items-center gap-2 text-xs font-semibold text-zinc-600">
                     <Globe2 size={15} className="shrink-0" />
                     <span className="truncate">{contact.email}</span>
                   </div>
-                </article>
-              ))}
-            </div>
+                </div>
+              </article>
+            ))}
           </div>
         </Panel>
 
@@ -3532,7 +3642,13 @@ function AssignmentClassroom({
   onPreview: (file: FilePreview) => void;
   onNotice: (message: string) => void;
 }) {
+  const [activeTab, setActiveTab] = useState<"게시판" | "수업 과제" | "사용자">("게시판");
   const itemFile = fileFromBoardItem(item);
+  const assignmentItems = items.filter((entry) => entry.type === "과제");
+  const classUsers = [
+    { name: item.teacher, role: "담당 교사" },
+    ...studentDirectory.slice(0, 10).map((name) => ({ name, role: "학생" })),
+  ];
 
   return (
     <div className="space-y-5">
@@ -3552,10 +3668,18 @@ function AssignmentClassroom({
           </div>
         </div>
         <div className="flex gap-7 border-b border-zinc-200 px-5 text-sm font-black">
-          {["게시판", "수업 과제", "사용자"].map((tab) => (
+          {(["게시판", "수업 과제", "사용자"] as const).map((tab) => (
             <button
               key={tab}
-              className={`h-14 border-b-4 ${tab === "게시판" ? "border-blue-600 text-blue-700" : "border-transparent text-zinc-500"}`}
+              type="button"
+              onClick={() => setActiveTab(tab)}
+              aria-current={activeTab === tab ? "page" : undefined}
+              data-testid={`assignment-tab-${tab}`}
+              className={`h-14 border-b-4 ${
+                activeTab === tab
+                  ? "border-blue-600 text-blue-700"
+                  : "border-transparent text-zinc-500"
+              }`}
             >
               {tab}
             </button>
@@ -3568,7 +3692,7 @@ function AssignmentClassroom({
           <div className="border border-zinc-200 bg-white p-4">
             <h2 className="text-base font-black">곧 마감되는 과제</h2>
             <p className="mt-3 text-sm leading-6 text-zinc-600">
-              {item.due ? `${formatDate(item.due)}까지 제출` : "마감일이 지정되지 않았습니다."}
+              {item.due ? `${dDay(item.due)} · ${formatDate(item.due)}까지 제출` : "마감일이 지정되지 않았습니다."}
             </p>
             <button
               type="button"
@@ -3596,69 +3720,154 @@ function AssignmentClassroom({
         </aside>
 
         <div className="space-y-4">
-          <article className="border border-zinc-200 bg-white p-5">
-            <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-              <div>
-                <div className="text-xs font-black text-blue-700">{item.type}</div>
-                <h2 className="mt-2 text-2xl font-black">{item.title}</h2>
-                <p className="mt-2 text-sm font-bold text-zinc-500">
-                  {item.teacher} · {formatDate(item.date)}
-                </p>
-              </div>
-              {item.due ? (
-                <div className="shrink-0 border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-black text-rose-700">
-                  마감 {formatDate(item.due)}
+          {activeTab === "게시판" ? (
+            <>
+              <article className="border border-zinc-200 bg-white p-5" data-testid="assignment-active-card">
+                <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                  <div>
+                    <div className="text-xs font-black text-blue-700">{item.type}</div>
+                    <h2 className="mt-2 break-keep text-2xl font-black" data-testid="assignment-active-title">
+                      {item.title}
+                    </h2>
+                    <p className="mt-2 text-sm font-bold text-zinc-500">
+                      {item.teacher} · {formatDate(item.date)}
+                    </p>
+                  </div>
+                  {item.due ? (
+                    <div className="shrink-0 border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-black text-rose-700">
+                      {dDay(item.due)}
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-            </div>
-            <p className="mt-5 text-sm leading-7 text-zinc-700">{item.summary}</p>
-            {item.attachment ? (
-              <div className="mt-5 border border-zinc-200 bg-zinc-50 p-3 text-sm font-bold text-zinc-600">
-                첨부자료 · {item.attachment}
-              </div>
-            ) : null}
-            <div className="mt-6 grid gap-3 md:grid-cols-3">
-              {["내 제출물", "댓글", "자료"].map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => {
-                    if (label === "자료") {
-                      if (itemFile) {
-                        onPreview(itemFile);
-                      } else {
-                        onNotice("이 과제에는 아직 연결된 자료 파일이 없습니다.");
-                      }
-                      return;
-                    }
-
-                    onNotice(label === "내 제출물" ? "제출물 작성/업로드 패널을 열 준비가 됐습니다." : "댓글 스레드 패널을 열 준비가 됐습니다.");
-                  }}
-                  className="h-11 border border-zinc-300 text-xs font-black hover:border-zinc-950"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </article>
-
-          <div className="space-y-3">
-            {items.filter((entry) => entry.id !== item.id).map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                onClick={() => onOpen(entry)}
-                className="flex w-full items-start gap-4 rounded-none border border-zinc-200 bg-[#f1f5fb] p-4 text-left transition hover:border-blue-400"
-              >
-                <FileText size={20} className="mt-1 shrink-0 text-zinc-700" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-black">{entry.teacher}님이 새 과제 게시: {entry.title}</div>
-                  <div className="mt-1 text-xs text-zinc-500">{formatDate(entry.date)}</div>
+                <div className="mt-5 border-t border-zinc-100 pt-5">
+                  <h3 className="text-sm font-black">과제 본문</h3>
+                  <p className="mt-3 break-keep text-sm leading-7 text-zinc-700">{item.summary}</p>
+                  <div className="mt-4 grid gap-2 text-sm md:grid-cols-3">
+                    <div className="border border-zinc-200 bg-zinc-50 p-3">
+                      <b>제출 기준</b>
+                      <p className="mt-2 text-xs leading-5 text-zinc-500">본문 안내를 읽고 과목별 산출물을 제출합니다.</p>
+                    </div>
+                    <div className="border border-zinc-200 bg-zinc-50 p-3">
+                      <b>마감</b>
+                      <p className="mt-2 text-xs leading-5 text-zinc-500">
+                        {item.due ? `${dDay(item.due)} · ${formatDate(item.due)}` : "마감 없음"}
+                      </p>
+                    </div>
+                    <div className="border border-zinc-200 bg-zinc-50 p-3">
+                      <b>자료</b>
+                      <p className="mt-2 truncate text-xs leading-5 text-zinc-500">
+                        {item.attachment ?? "첨부자료 없음"}
+                      </p>
+                    </div>
+                  </div>
                 </div>
-                <span className="text-xl font-black text-zinc-400">⋮</span>
-              </button>
-            ))}
-          </div>
+                {item.attachment ? (
+                  <div className="mt-5 border border-zinc-200 bg-zinc-50 p-3 text-sm font-bold text-zinc-600">
+                    첨부자료 · {item.attachment}
+                  </div>
+                ) : null}
+                <div className="mt-6 grid gap-3 md:grid-cols-3">
+                  {["내 제출물", "댓글", "자료"].map((label) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => {
+                        if (label === "자료") {
+                          if (itemFile) {
+                            onPreview(itemFile);
+                          } else {
+                            onNotice("이 과제에는 아직 연결된 자료 파일이 없습니다.");
+                          }
+                          return;
+                        }
+
+                        onNotice(label === "내 제출물" ? "제출물 작성/업로드 패널을 열 준비가 됐습니다." : "댓글 스레드 패널을 열 준비가 됐습니다.");
+                      }}
+                      className="h-11 border border-zinc-300 text-xs font-black hover:border-zinc-950"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </article>
+
+              <div className="space-y-3">
+                {items.filter((entry) => entry.id !== item.id).map((entry) => (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    onClick={() => onOpen(entry)}
+                    className="flex w-full items-start gap-4 rounded-none border border-zinc-200 bg-[#f1f5fb] p-4 text-left transition hover:border-blue-400"
+                  >
+                    <FileText size={20} className="mt-1 shrink-0 text-zinc-700" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-black">{entry.teacher}님이 새 게시물 등록: {entry.title}</div>
+                      <div className="mt-1 text-xs text-zinc-500">{formatDate(entry.date)}</div>
+                    </div>
+                    <span className="text-xl font-black text-zinc-400">⋮</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
+
+          {activeTab === "수업 과제" ? (
+            <section className="border border-zinc-200 bg-white p-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl font-black">수업 과제</h2>
+                <span className="border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-black text-zinc-500">
+                  {assignmentItems.length}개
+                </span>
+              </div>
+              <div className="mt-4 space-y-3">
+                {(assignmentItems.length ? assignmentItems : items).map((entry) => (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    onClick={() => onOpen(entry)}
+                    className={`grid w-full gap-3 border p-4 text-left transition md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center ${
+                      entry.id === item.id ? "border-blue-500 bg-blue-50" : "border-zinc-200 bg-white hover:border-zinc-950"
+                    }`}
+                  >
+                    <ClipboardList size={20} className="text-zinc-700" />
+                    <div className="min-w-0">
+                      <div className="break-keep text-sm font-black">{entry.title}</div>
+                      <div className="mt-1 text-xs font-bold text-zinc-500">
+                        {entry.teacher} · 게시 {formatDate(entry.date)}
+                      </div>
+                    </div>
+                    <div className="justify-self-start border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-black text-rose-700 md:justify-self-end">
+                      {entry.due ? dDay(entry.due) : "마감 없음"}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {activeTab === "사용자" ? (
+            <section className="border border-zinc-200 bg-white p-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl font-black">사용자</h2>
+                <span className="border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-black text-zinc-500">
+                  {classUsers.length}명
+                </span>
+              </div>
+              <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {classUsers.map((member) => (
+                  <article key={`${member.name}-${member.role}`} className="flex items-center gap-3 border border-zinc-200 bg-zinc-50 p-3">
+                    <div className="brand-gradient flex h-10 w-10 shrink-0 items-center justify-center text-sm font-black">
+                      {member.name.slice(0, 1)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-black">{member.name}</div>
+                      <div className="truncate text-xs font-bold text-zinc-500">{member.role}</div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
       </section>
     </div>
@@ -4037,6 +4246,13 @@ function ExcelSchedule() {
             const cellKey = `${rowIndex}-${colIndex}`;
             const style = cellStyles[cellKey];
             const editing = editingCell === cellKey;
+            const align = style?.align ?? "center";
+            const alignClass =
+              align === "left"
+                ? "items-center justify-start text-left"
+                : align === "right"
+                  ? "items-center justify-end text-right"
+                  : "items-center justify-center text-center";
             if (hiddenCells.has(cellKey)) {
               return null;
             }
@@ -4077,7 +4293,7 @@ function ExcelSchedule() {
                   backgroundColor: style?.fill,
                   color: style?.color,
                   fontSize: style?.size,
-                  textAlign: style?.align ?? "center",
+                  textAlign: align,
                   gridColumn: mergedCells[cellKey]
                     ? `span ${mergedCells[cellKey].cols} / span ${mergedCells[cellKey].cols}`
                     : undefined,
@@ -4089,7 +4305,7 @@ function ExcelSchedule() {
                     : undefined,
                   whiteSpace: "pre-line",
                 }}
-                className={`min-h-[42px] border-b border-r border-zinc-300 p-1.5 leading-tight outline-none transition ${
+                className={`flex min-h-[42px] border-b border-r border-zinc-300 p-1.5 leading-tight outline-none transition ${alignClass} ${
                   editing ? "cursor-text select-text bg-white shadow-[inset_0_0_0_2px_#2563eb]" : "cursor-cell select-none"
                 } ${style?.bold === false ? "font-semibold" : "font-bold"} ${
                   style?.fill ? "" : cellTone[cell.category ?? "common"]
