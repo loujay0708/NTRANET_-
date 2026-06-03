@@ -422,3 +422,28 @@ body.ntranet-glitching main {
     transform: translateX(210%);
   }
 }
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+button,
+a,
+span,
+li,
+label,
+dt,
+dd {
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+
+code,
+pre,
+.font-mono {
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
