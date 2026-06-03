@@ -23,8 +23,18 @@ import {
   Users,
   X,
 } from "lucide-react";
+import {
+  createTeacherEventAction,
+  createTeacherPostAction,
+  createTeacherResourceAction,
+} from "@/app/intranet/actions";
 import { logoutAction } from "@/app/login/actions";
 import type { SessionUser } from "@/lib/access-policy";
+import type {
+  IntranetEventRecord,
+  IntranetPostRecord,
+  IntranetResourceRecord,
+} from "@/lib/intranet-content-types";
 import { ActivityHeartbeat } from "./activity-heartbeat";
 import { BrandMark } from "./brand-mark";
 import { EasterEggTrigger } from "./easter-egg-trigger";
@@ -32,6 +42,9 @@ import { RepresentativeConsoleTrigger } from "./representative-console-trigger";
 
 type IntranetDashboardProps = {
   user: SessionUser;
+  initialTeacherPosts?: IntranetPostRecord[];
+  initialTeacherEvents?: IntranetEventRecord[];
+  initialTeacherResources?: IntranetResourceRecord[];
 };
 
 type ViewId =
@@ -54,28 +67,9 @@ type ScheduleCell = {
   category?: "common" | "global" | "startup" | "tech" | "master" | "external" | "break";
 };
 
-type BoardItem = {
-  id: string;
-  type: "과제" | "공지" | "수업" | "자료";
-  subject: string;
-  teacher: string;
-  title: string;
-  date: string;
-  due?: string;
-  summary: string;
-  attachment?: string;
-  required?: boolean;
-  submitted?: boolean;
-};
+type BoardItem = IntranetPostRecord;
 
-type CalendarEvent = {
-  id: string;
-  title: string;
-  date: string;
-  time: string;
-  category: "내부행사" | "외부행사" | "Masterclass" | "마감" | "수업";
-  owner: string;
-};
+type CalendarEvent = IntranetEventRecord;
 
 type Contest = {
   id: string;
@@ -107,15 +101,7 @@ type FeedbackItem = {
   createdAt: string;
 };
 
-type TeacherResourceUpload = {
-  id: string;
-  subject: string;
-  title: string;
-  fileName: string;
-  note: string;
-  createdAt: string;
-  teacher: string;
-};
+type TeacherResourceUpload = IntranetResourceRecord;
 
 type CourseCatalogItem = {
   id: string;
@@ -650,7 +636,12 @@ function subjectsFromSchedule() {
   );
 }
 
-export function IntranetDashboard({ user }: IntranetDashboardProps) {
+export function IntranetDashboard({
+  user,
+  initialTeacherPosts = [],
+  initialTeacherEvents = [],
+  initialTeacherResources = [],
+}: IntranetDashboardProps) {
   const teacher = isTeacherAccount(user);
   const representative = isRepresentative(user);
   const [activeView, setActiveView] = useState<ViewId>("home");
@@ -670,9 +661,15 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
   const [feedback, setFeedback] = useState("");
   const [feedbackAnonymous, setFeedbackAnonymous] = useState(true);
   const [feedbackItems, setFeedbackItems] = useState<FeedbackItem[]>([]);
-  const [teacherPosts, setTeacherPosts] = useState<BoardItem[]>([]);
-  const [teacherEvents, setTeacherEvents] = useState<CalendarEvent[]>([]);
-  const [teacherResources, setTeacherResources] = useState<TeacherResourceUpload[]>([]);
+  const [teacherPosts, setTeacherPosts] = useState<BoardItem[]>(initialTeacherPosts);
+  const [teacherEvents, setTeacherEvents] = useState<CalendarEvent[]>(initialTeacherEvents);
+  const [teacherResources, setTeacherResources] =
+    useState<TeacherResourceUpload[]>(initialTeacherResources);
+  const [teacherSavePending, setTeacherSavePending] = useState(false);
+  const [teacherSaveMessage, setTeacherSaveMessage] = useState<{
+    tone: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const navItems = navBase.filter((item) => item.id !== "manage" || teacher);
   const allBoardItems = [...teacherPosts, ...boardItems];
@@ -703,9 +700,10 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
     setActiveView(view);
   }
 
-  function createTeacherPost(event: FormEvent<HTMLFormElement>) {
+  async function createTeacherPost(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const title = String(form.get("title") ?? "").trim();
     const subject = String(form.get("subject") ?? "학사관리");
     const type = String(form.get("type") ?? "공지") as BoardItem["type"];
@@ -713,49 +711,57 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
 
     if (!title) return;
 
-    setTeacherPosts((items) => [
-      {
-        id: `teacher-post-${Date.now()}`,
-        type,
-        title: type === "과제" && course ? withCourseShortLabel(course, title) : title,
-        subject,
-        teacher: profile.name,
-        date: String(form.get("date") ?? isoDate(new Date())),
-        due: String(form.get("due") ?? "") || undefined,
-        summary: String(form.get("summary") ?? "교사 등록 게시물입니다."),
-      },
-      ...items,
-    ]);
-    event.currentTarget.reset();
+    if (type === "과제" && course) {
+      form.set("title", withCourseShortLabel(course, title));
+    }
+
+    setTeacherSavePending(true);
+    setTeacherSaveMessage(null);
+    try {
+      const record = await createTeacherPostAction(form);
+      setTeacherPosts((items) => [record, ...items.filter((item) => item.id !== record.id)]);
+      formElement.reset();
+      setTeacherSaveMessage({ tone: "success", text: "게시물이 학생 화면에 저장되었습니다." });
+    } catch (error) {
+      setTeacherSaveMessage({
+        tone: "error",
+        text: error instanceof Error ? error.message : "게시물 저장에 실패했습니다.",
+      });
+    } finally {
+      setTeacherSavePending(false);
+    }
   }
 
-  function createTeacherEvent(event: FormEvent<HTMLFormElement>) {
+  async function createTeacherEvent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const title = String(form.get("title") ?? "").trim();
 
     if (!title) return;
 
-    setTeacherEvents((items) => [
-      {
-        id: `teacher-event-${Date.now()}`,
-        title,
-        date: String(form.get("date") ?? isoDate(new Date())),
-        time: String(form.get("time") ?? "16:00"),
-        category: String(form.get("category") ?? "내부행사") as CalendarEvent["category"],
-        owner: profile.name,
-      },
-      ...items,
-    ]);
-    event.currentTarget.reset();
+    setTeacherSavePending(true);
+    setTeacherSaveMessage(null);
+    try {
+      const record = await createTeacherEventAction(form);
+      setTeacherEvents((items) => [record, ...items.filter((item) => item.id !== record.id)]);
+      formElement.reset();
+      setTeacherSaveMessage({ tone: "success", text: "일정이 달력에 저장되었습니다." });
+    } catch (error) {
+      setTeacherSaveMessage({
+        tone: "error",
+        text: error instanceof Error ? error.message : "일정 저장에 실패했습니다.",
+      });
+    } finally {
+      setTeacherSavePending(false);
+    }
   }
 
-  function createTeacherResource(event: FormEvent<HTMLFormElement>) {
+  async function createTeacherResource(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const subject = String(form.get("resourceSubject") ?? subjectFolders[0]?.subject ?? "학사관리");
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const title = String(form.get("resourceTitle") ?? "").trim();
-    const note = String(form.get("resourceNote") ?? "").trim();
     const file = form.get("resourceFile");
     const fileName =
       file instanceof File && file.name
@@ -764,32 +770,31 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
 
     if (!title) return;
 
-    const id = `teacher-resource-${Date.now()}`;
-    const resource = {
-      id,
-      subject,
-      title,
-      fileName,
-      note: note || "자료 설명이 입력되지 않았습니다.",
-      createdAt: new Date().toLocaleString("ko-KR"),
-      teacher: profile.name,
-    };
+    form.delete("resourceFile");
+    form.set("resourceFileName", fileName);
 
-    setTeacherResources((items) => [resource, ...items]);
-    setTeacherPosts((items) => [
-      {
-        id,
-        type: "자료",
-        title,
-        subject,
-        teacher: profile.name,
-        date: isoDate(new Date()),
-        summary: resource.note,
-        attachment: fileName,
-      },
-      ...items,
-    ]);
-    event.currentTarget.reset();
+    setTeacherSavePending(true);
+    setTeacherSaveMessage(null);
+    try {
+      const result = await createTeacherResourceAction(form);
+      setTeacherResources((items) => [
+        result.resource,
+        ...items.filter((item) => item.id !== result.resource.id),
+      ]);
+      setTeacherPosts((items) => [
+        result.post,
+        ...items.filter((item) => item.id !== result.post.id),
+      ]);
+      formElement.reset();
+      setTeacherSaveMessage({ tone: "success", text: "자료가 자료실과 게시판에 저장되었습니다." });
+    } catch (error) {
+      setTeacherSaveMessage({
+        tone: "error",
+        text: error instanceof Error ? error.message : "자료 저장에 실패했습니다.",
+      });
+    } finally {
+      setTeacherSavePending(false);
+    }
   }
 
   return (
@@ -1351,6 +1356,18 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                 ))}
               </div>
 
+              {teacherSaveMessage ? (
+                <div
+                  className={`border p-3 text-sm font-bold ${
+                    teacherSaveMessage.tone === "success"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-rose-200 bg-rose-50 text-rose-800"
+                  }`}
+                >
+                  {teacherSaveMessage.text}
+                </div>
+              ) : null}
+
               <form onSubmit={createTeacherPost} className="border border-zinc-200 bg-white p-5">
                 <div className="flex flex-col gap-3 border-b border-zinc-100 pb-4 md:flex-row md:items-end md:justify-between">
                   <div>
@@ -1358,7 +1375,12 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                     <h3 className="text-2xl font-black">공지·과제 작성</h3>
                     <p className="mt-2 text-sm text-zinc-500">과목을 고르면 과제 제목에 하이클래스용 줄임표현을 자동으로 붙입니다.</p>
                   </div>
-                  <button className="h-11 bg-zinc-950 px-5 text-sm font-black text-white">학생 화면에 게시</button>
+                  <button
+                    disabled={teacherSavePending}
+                    className="h-11 bg-zinc-950 px-5 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {teacherSavePending ? "저장 중" : "학생 화면에 게시"}
+                  </button>
                 </div>
                 <div className="mt-4 grid gap-3 md:grid-cols-[160px_minmax(0,1fr)]">
                   <label className="block">
@@ -1415,7 +1437,12 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                     <option>마감</option>
                     <option>수업</option>
                   </select>
-                  <button className="mt-4 h-11 w-full bg-zinc-950 text-sm font-black text-white">달력에 추가</button>
+                  <button
+                    disabled={teacherSavePending}
+                    className="mt-4 h-11 w-full bg-zinc-950 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {teacherSavePending ? "저장 중" : "달력에 추가"}
+                  </button>
                 </form>
 
                 <form onSubmit={createTeacherResource} className="border border-zinc-200 bg-white p-5">
@@ -1431,7 +1458,12 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                   <input name="resourceTitle" placeholder="자료 제목" className="mt-3 h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950" />
                   <input name="resourceFile" type="file" className="mt-3 w-full border border-dashed border-zinc-300 bg-zinc-50 p-3 text-sm file:mr-3 file:border-0 file:bg-zinc-950 file:px-3 file:py-2 file:text-xs file:font-black file:text-white" />
                   <textarea name="resourceNote" placeholder="자료 설명과 사용 차시" className="mt-3 min-h-24 w-full resize-none border border-zinc-300 p-3 text-sm outline-none focus:border-zinc-950" />
-                  <button className="mt-4 h-11 w-full bg-zinc-950 text-sm font-black text-white">자료실에 등록</button>
+                  <button
+                    disabled={teacherSavePending}
+                    className="mt-4 h-11 w-full bg-zinc-950 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {teacherSavePending ? "저장 중" : "자료실에 등록"}
+                  </button>
                 </form>
               </div>
             </div>

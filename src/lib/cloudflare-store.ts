@@ -26,6 +26,7 @@ async function storeRequest<T>(
 
   const response = await fetch(storeEndpoint(key), {
     ...init,
+    cache: "no-store",
     headers: {
       Authorization: `Bearer ${storeToken}`,
       "Content-Type": "application/json",
