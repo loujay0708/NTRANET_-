@@ -93,9 +93,20 @@ type ResourceFolder = {
   id: string;
   subject: string;
   teacher: string;
+  shortLabel?: string;
   room: string;
   description: string;
   count: number;
+};
+
+type CourseCatalogItem = {
+  id: string;
+  subject: string;
+  teacher: string;
+  shortLabel?: string;
+  room: string;
+  category: Exclude<NonNullable<ScheduleCell["category"]>, "break">;
+  description: string;
 };
 
 const navBase = [
@@ -125,125 +136,359 @@ const classRows = [
   { label: "멘토링/상담", time: "5:00~5:30" },
 ];
 
+const courseCatalog = [
+  {
+    id: "innovator-story",
+    subject: "혁신가 스토리",
+    teacher: "김영록",
+    shortLabel: "Go Getter",
+    room: "Go Getter",
+    category: "common",
+    description: "Go Getter 시간의 혁신가 스토리 기록과 토론 자료",
+  },
+  {
+    id: "startup-ecosystem-1",
+    subject: "스타트업 생태계의 이해 1",
+    teacher: "최진교",
+    shortLabel: "스생이1",
+    room: "Startup Studio",
+    category: "startup",
+    description: "스타트업 생태계 구조, 사례 읽기, 발표 자료",
+  },
+  {
+    id: "startup-ecosystem-2",
+    subject: "스타트업 생태계의 이해 2",
+    teacher: "이성우",
+    shortLabel: "스생이2",
+    room: "Startup Studio",
+    category: "startup",
+    description: "생태계 분석 심화, 팀별 리서치, 차시 과제",
+  },
+  {
+    id: "ai-ecosystem-1",
+    subject: "AI 기술산업생태계 1",
+    teacher: "최정인",
+    shortLabel: "AI1",
+    room: "AI Lab",
+    category: "tech",
+    description: "AI 산업 구조, 기술 동향, 읽기자료와 레포트",
+  },
+  {
+    id: "ai-ecosystem-2",
+    subject: "AI 기술산업생태계 2",
+    teacher: "최정인",
+    shortLabel: "AI2",
+    room: "AI Lab",
+    category: "tech",
+    description: "AI 산업 사례 분석과 토론형 차시 과제",
+  },
+  {
+    id: "startup-portfolio-1",
+    subject: "스타트업 포트폴리오 1",
+    teacher: "이성우",
+    shortLabel: "스업포1",
+    room: "Project Lab",
+    category: "startup",
+    description: "포트폴리오, 고객검증, 팀별 보고서",
+  },
+  {
+    id: "startup-portfolio-2",
+    subject: "스타트업 포트폴리오 2",
+    teacher: "이성우",
+    shortLabel: "스업포2",
+    room: "Project Lab",
+    category: "startup",
+    description: "포트폴리오 심화, 발표자료, 검증 로그",
+  },
+  {
+    id: "chinese",
+    subject: "중국어",
+    teacher: "남지수",
+    room: "Language Lab",
+    category: "common",
+    description: "단어시험, 워크시트, 차시별 강의안",
+  },
+  {
+    id: "reading-discussion",
+    subject: "독서토론",
+    teacher: "정효진",
+    room: "Reading Room",
+    category: "common",
+    description: "지정도서 발제, 토론 질문, 서평 과제",
+  },
+  {
+    id: "business-model-1",
+    subject: "스타트업 비즈니스모델의 이해 1",
+    teacher: "위현정",
+    shortLabel: "스비모1",
+    room: "Business Lab",
+    category: "startup",
+    description: "비즈니스모델 캔버스, 시장 검증, 사례 분석",
+  },
+  {
+    id: "business-model-2",
+    subject: "스타트업 비즈니스모델의 이해 2",
+    teacher: "김정수",
+    shortLabel: "스비모2",
+    room: "Business Lab",
+    category: "startup",
+    description: "비즈니스모델 심화, 수익 구조, 발표 자료",
+  },
+  {
+    id: "overseas-expansion",
+    subject: "스타트업 해외진출방법",
+    teacher: "라힐",
+    shortLabel: "해외진출",
+    room: "Global Desk",
+    category: "global",
+    description: "해외 시장 진입, 현지화, 글로벌 발표 자료",
+  },
+  {
+    id: "bio",
+    subject: "바이오",
+    teacher: "모하메드",
+    room: "Bio Lab",
+    category: "tech",
+    description: "바이오 산업 읽기자료, 실습 노트, 발표 과제",
+  },
+  {
+    id: "political-entrepreneurship",
+    subject: "정치학과 기업가정신",
+    teacher: "최혜인",
+    shortLabel: "정치기업가",
+    room: "Seminar Room",
+    category: "common",
+    description: "정치학 관점의 기업가정신 사례와 토론 자료",
+  },
+  {
+    id: "economic-entrepreneurship",
+    subject: "경제기업가",
+    teacher: "강린아",
+    room: "Economy Room",
+    category: "common",
+    description: "경제 관점의 창업 사례, 읽기자료, 차시 과제",
+  },
+  {
+    id: "tech",
+    subject: "TECH",
+    teacher: "연사",
+    room: "Tech Hall",
+    category: "tech",
+    description: "외부 연사 TECH 세션 자료와 질문 기록",
+  },
+  {
+    id: "english-1",
+    subject: "영어 1",
+    teacher: "임소연",
+    shortLabel: "영어1",
+    room: "Global Desk",
+    category: "global",
+    description: "영문 작성, 발표, 퀴즈 자료",
+  },
+  {
+    id: "english-2",
+    subject: "영어 2",
+    teacher: "자넷",
+    shortLabel: "영어2",
+    room: "Global Desk",
+    category: "global",
+    description: "영어 토론, 발표, 리딩 과제",
+  },
+  {
+    id: "english-common",
+    subject: "영어공통",
+    teacher: "임소연",
+    room: "Global Desk",
+    category: "common",
+    description: "공통 영어 과제, 시험 공지, 보충 자료",
+  },
+  {
+    id: "ai-ethics",
+    subject: "AI윤리",
+    teacher: "변문주",
+    room: "AI Lab",
+    category: "tech",
+    description: "AI 윤리 쟁점, 토론문, 사례 분석 자료",
+  },
+  {
+    id: "global-venture",
+    subject: "Global Venture Ecosystem",
+    teacher: "타잉",
+    shortLabel: "글로벌벤처",
+    room: "Global Desk",
+    category: "global",
+    description: "글로벌 벤처 생태계, 해외 사례, 영어 발표 자료",
+  },
+  {
+    id: "ceo-masterclass",
+    subject: "CEO/Masterclass",
+    teacher: "CEO/Masterclass",
+    room: "Masterclass Hall",
+    category: "master",
+    description: "CEO 및 초청 연사 세션 카드뉴스와 질의응답 자료",
+  },
+  {
+    id: "field-trip",
+    subject: "현장체험학습",
+    teacher: "현장체험학습",
+    room: "외부",
+    category: "external",
+    description: "현장체험학습 안내, 준비물, 후기 자료",
+  },
+  {
+    id: "mentoring-office",
+    subject: "멘토링 / 오피스",
+    teacher: "멘토링",
+    room: "Mentoring Room",
+    category: "common",
+    description: "멘토링 예약, 오피스아워 안내, 상담 자료",
+  },
+  {
+    id: "thinking-bowl",
+    subject: "생각의그릇",
+    teacher: "캠프",
+    room: "Camp Room",
+    category: "common",
+    description: "캠프형 사고 훈련, 글쓰기, 발표 자료",
+  },
+] satisfies CourseCatalogItem[];
+
 const classSchedule: ScheduleCell[][] = [
-  classDays.map(() => ({ subject: "Go Getter", category: "common" })),
+  classDays.map(() => ({ subject: "혁신가 스토리", teacher: "김영록", category: "common" })),
   [
-    { subject: "중국어 기초", teacher: "남지수", category: "common" },
-    { subject: "Energy Resilience", teacher: "최진교", category: "startup" },
-    { subject: "Deep-Tech Project", teacher: "공통", category: "tech" },
-    { subject: "English", teacher: "Jannat", category: "global" },
-    { subject: "English", teacher: "임소연", category: "common" },
+    { subject: "중국어", teacher: "남지수", category: "common" },
+    { subject: "스타트업 생태계의 이해 1", teacher: "최진교", category: "startup" },
+    { subject: "TECH", teacher: "연사", category: "tech" },
+    { subject: "영어 2", teacher: "자넷", category: "global" },
+    { subject: "영어공통", teacher: "임소연", category: "common" },
   ],
   [
-    { subject: "중국어 기초", teacher: "남지수", category: "common" },
-    { subject: "독서토론", teacher: "정호전", category: "common" },
-    { subject: "Deep-Tech Project", teacher: "공통", category: "tech" },
-    { subject: "English", teacher: "Jannat", category: "global" },
-    { subject: "English", teacher: "임소연", category: "common" },
+    { subject: "중국어", teacher: "남지수", category: "common" },
+    { subject: "독서토론", teacher: "정효진", category: "common" },
+    { subject: "스타트업 생태계의 이해 2", teacher: "이성우", category: "startup" },
+    { subject: "영어 2", teacher: "자넷", category: "global" },
+    { subject: "영어공통", teacher: "임소연", category: "common" },
   ],
   classDays.map(() => ({ subject: "LUNCH", category: "break" })),
   [
-    { subject: "TECH BIO", teacher: "Khazi", category: "tech" },
-    { subject: "스타트업 생태계의 이해 I", teacher: "최진교", category: "startup" },
-    { subject: "AI 기술 산업 생태계 I", teacher: "최정인", category: "tech" },
-    { subject: "English", teacher: "Jannat", category: "global" },
-    { subject: "Global Venture EcoSystem", teacher: "공통", category: "global" },
+    { subject: "바이오", teacher: "모하메드", category: "tech" },
+    { subject: "스타트업 비즈니스모델의 이해 1", teacher: "위현정", category: "startup" },
+    { subject: "AI 기술산업생태계 1", teacher: "최정인", category: "tech" },
+    { subject: "영어 2", teacher: "자넷", category: "global" },
+    { subject: "Global Venture Ecosystem", teacher: "타잉", category: "global" },
   ],
   [
-    { subject: "TECH BIO", teacher: "Khazi", category: "tech" },
-    { subject: "스타트업 생태계의 이해 I", teacher: "최진교", category: "startup" },
-    { subject: "AI 기술 산업 생태계 I", teacher: "최정인", category: "tech" },
-    { subject: "English", teacher: "Jannat", category: "global" },
-    { subject: "멘토링/오피스아워", category: "common" },
+    { subject: "바이오", teacher: "모하메드", category: "tech" },
+    { subject: "스타트업 비즈니스모델의 이해 2", teacher: "김정수", category: "startup" },
+    { subject: "AI 기술산업생태계 2", teacher: "최정인", category: "tech" },
+    { subject: "영어 1", teacher: "임소연", category: "global" },
+    { subject: "멘토링 / 오피스", teacher: "멘토링", category: "common" },
   ],
   [
-    { subject: "SDGs", teacher: "김민지", category: "common" },
-    { subject: "글로벌 TECH 트렌드", teacher: "공통", category: "global" },
-    { subject: "스타트업 포트폴리오 I", teacher: "이정우", category: "startup" },
-    { subject: "CEO-Master Class", teacher: "현장체험학습", category: "master" },
-    { subject: "골프 클래스 외부", teacher: "공통", category: "external" },
+    { subject: "정치학과 기업가정신", teacher: "최혜인", category: "common" },
+    { subject: "경제기업가", teacher: "강린아", category: "common" },
+    { subject: "스타트업 포트폴리오 1", teacher: "이성우", category: "startup" },
+    { subject: "CEO/Masterclass", teacher: "CEO/Masterclass", category: "master" },
+    { subject: "현장체험학습", teacher: "현장체험학습", category: "external" },
   ],
   [
-    { subject: "SDGs", teacher: "김민지", category: "common" },
-    { subject: "글로벌 TECH 트렌드", teacher: "공통", category: "global" },
-    { subject: "스타트업 포트폴리오 I", teacher: "이정우", category: "startup" },
-    { subject: "CEO-Master Class", teacher: "현장체험학습", category: "master" },
-    { subject: "골프 클래스 외부", teacher: "공통", category: "external" },
+    { subject: "생각의그릇", teacher: "캠프", category: "common" },
+    { subject: "스타트업 해외진출방법", teacher: "라힐", category: "global" },
+    { subject: "스타트업 포트폴리오 2", teacher: "이성우", category: "startup" },
+    { subject: "CEO/Masterclass", teacher: "CEO/Masterclass", category: "master" },
+    { subject: "멘토링 / 오피스", teacher: "멘토링", category: "common" },
   ],
   classDays.map(() => ({ subject: "멘토링/상담", category: "common" })),
 ];
 
+function courseById(id: string) {
+  const course = courseCatalog.find((item) => item.id === id);
+
+  if (!course) {
+    throw new Error(`Unknown course: ${id}`);
+  }
+
+  return course;
+}
+
+function courseBySubject(subject: string) {
+  return courseCatalog.find((item) => item.subject === subject);
+}
+
+function withCourseShortLabel(course: Pick<CourseCatalogItem, "shortLabel">, title: string) {
+  if (!course.shortLabel) {
+    return title;
+  }
+
+  const parenthesized = `(${course.shortLabel})`;
+  const bracketed = `[${course.shortLabel}]`;
+
+  if (title.includes(parenthesized) || title.includes(bracketed)) {
+    return title;
+  }
+
+  return `${parenthesized} ${title}`;
+}
+
+function makeCourseAssignment(
+  courseId: string,
+  title: string,
+  due: string,
+  summary: string,
+  extra: Partial<Omit<BoardItem, "subject" | "teacher" | "title" | "summary">> = {},
+): BoardItem {
+  const course = courseById(courseId);
+
+  return {
+    id: extra.id ?? `assignment-${course.id}`,
+    type: extra.type ?? "과제",
+    subject: course.subject,
+    teacher: course.teacher,
+    title: withCourseShortLabel(course, title),
+    date: extra.date ?? "2026-06-03",
+    due: extra.due ?? due,
+    summary,
+    attachment: extra.attachment,
+    required: extra.required,
+    submitted: extra.submitted,
+  };
+}
+
 const boardItems: BoardItem[] = [
-  {
-    id: "cn-vocab",
-    type: "과제",
-    subject: "중국어 기초",
-    teacher: "남지수",
-    title: "중국어 기초 10차시 단어시험 공지",
-    date: "2026-06-01",
-    summary: "10과 단어시험 범위를 확인하고 한자, 한어병음, 뜻을 함께 복습합니다.",
-  },
-  {
-    id: "cn-work",
-    type: "과제",
-    subject: "중국어 기초",
-    teacher: "남지수",
-    title: "중국어 기초 10차시 워크시트 제출",
-    date: "2026-06-01",
-    due: "2026-06-02",
-    summary: "10차시 워크시트를 정리해 제출합니다.",
-    attachment: "중국어 기초_10차시.pdf",
-  },
-  {
-    id: "global-week13",
-    type: "과제",
-    subject: "English",
-    teacher: "Jannat",
-    title: "Assignment for Week 13",
-    date: "2026-05-28",
-    due: "2026-06-03",
-    summary: "Korean/English 문장 작성, Money Laundering 질문 답변, Quiz 6 준비.",
-    attachment: "Lecture-9.pptx",
-  },
-  {
-    id: "ai-report",
-    type: "과제",
-    subject: "AI 기술 산업 생태계 I",
-    teacher: "최정인",
-    title: "1학기 12주차 과제",
-    date: "2026-05-29",
-    due: "2026-06-05",
-    required: true,
-    summary: "AI 의사결정권 위임에 대한 1-2장 레포트 작성.",
-  },
-  {
-    id: "schedule-june",
-    type: "공지",
-    subject: "학사관리",
-    teacher: "김민지",
-    title: "6월 수업시간표 및 주요일정",
-    date: "2026-05-29",
-    summary: "6월 전체 수업시간표와 주요 일정 안내입니다.",
-  },
-  {
-    id: "project-validation",
-    type: "과제",
-    subject: "스타트업 포트폴리오 I",
-    teacher: "이정우",
-    title: "팀별 검증계획 캠퍼스 제출",
-    date: "2026-05-27",
-    summary: "팀별 가설, 실험 방식, 검증 지표를 정리해 제출합니다.",
-    submitted: true,
-  },
+  makeCourseAssignment("innovator-story", "혁신가 스토리 기록 작성", "2026-06-07", "Go Getter 시간에 다룬 혁신가 사례를 한 문단으로 정리합니다."),
+  makeCourseAssignment("startup-ecosystem-1", "스타트업 생태계 구조 요약", "2026-06-10", "주요 이해관계자와 생태계 흐름을 도식화해 제출합니다.", { required: true }),
+  makeCourseAssignment("startup-ecosystem-2", "사례 리서치 메모", "2026-06-11", "관심 스타트업 한 곳을 골라 생태계 관점으로 분석합니다."),
+  makeCourseAssignment("ai-ecosystem-1", "AI 산업 플레이어 정리", "2026-06-12", "모델, 인프라, 응용 서비스의 관계를 표로 정리합니다.", { required: true }),
+  makeCourseAssignment("ai-ecosystem-2", "AI 사례 토론 질문", "2026-06-13", "수업 전 읽기자료에서 토론 질문 3개를 준비합니다."),
+  makeCourseAssignment("startup-portfolio-1", "포트폴리오 가설 검증계획", "2026-06-14", "문제, 고객, 검증 지표를 한 장 캔버스로 정리합니다."),
+  makeCourseAssignment("startup-portfolio-2", "포트폴리오 개선 로그", "2026-06-15", "지난 피드백 이후 바뀐 가설과 자료를 업데이트합니다."),
+  makeCourseAssignment("chinese", "단어시험 및 워크시트 제출", "2026-06-09", "단어시험 범위를 확인하고 워크시트를 정리해 제출합니다.", { attachment: "중국어_워크시트.pdf" }),
+  makeCourseAssignment("reading-discussion", "발제문 초안", "2026-06-10", "지정 범위에서 핵심 문장과 토론 질문을 정리합니다."),
+  makeCourseAssignment("business-model-1", "비즈니스모델 캔버스 1차", "2026-06-12", "문제, 고객군, 가치제안을 캔버스 형태로 작성합니다."),
+  makeCourseAssignment("business-model-2", "수익 구조 개선안", "2026-06-13", "기존 모델의 수익 흐름과 비용 구조를 보완합니다."),
+  makeCourseAssignment("overseas-expansion", "해외진출 시장 조사", "2026-06-16", "타깃 국가, 진입 장벽, 현지 파트너 후보를 정리합니다."),
+  makeCourseAssignment("bio", "바이오 산업 읽기자료 노트", "2026-06-11", "수업 읽기자료에서 핵심 용어와 질문을 정리합니다."),
+  makeCourseAssignment("political-entrepreneurship", "정치기업가 사례 분석", "2026-06-12", "정치학 관점에서 기업가정신 사례를 분석합니다."),
+  makeCourseAssignment("economic-entrepreneurship", "경제기업가 읽기노트", "2026-06-13", "시장 구조와 인센티브 관점으로 사례를 정리합니다."),
+  makeCourseAssignment("tech", "TECH 세션 질문 준비", "2026-06-09", "초청 연사에게 질문할 기술, 시장, 진로 질문을 준비합니다."),
+  makeCourseAssignment("english-1", "영어 발표 스크립트", "2026-06-10", "개인 프로젝트를 1분 영어 발표문으로 정리합니다."),
+  makeCourseAssignment("english-2", "Reading response", "2026-06-10", "수업 리딩 자료에 대한 개인 답변과 질문을 작성합니다."),
+  makeCourseAssignment("english-common", "공통 영어 퀴즈 준비", "2026-06-08", "공통반 퀴즈 범위를 복습하고 오답 노트를 작성합니다."),
+  makeCourseAssignment("ai-ethics", "AI윤리 쟁점 토론문", "2026-06-17", "책임, 편향, 투명성 중 하나를 골라 논지를 작성합니다."),
+  makeCourseAssignment("global-venture", "글로벌 벤처 생태계 맵", "2026-06-18", "한 국가의 벤처 생태계를 투자, 창업, 규제 기준으로 정리합니다."),
+  makeCourseAssignment("ceo-masterclass", "CEO/Masterclass 사전 질문", "2026-06-18", "초청 세션 전 연사에게 묻고 싶은 질문을 제출합니다."),
+  makeCourseAssignment("field-trip", "현장체험학습 사전 조사", "2026-06-19", "방문지와 관련 산업을 조사하고 관찰 포인트를 정리합니다."),
+  makeCourseAssignment("mentoring-office", "멘토링 / 오피스 상담 메모", "2026-06-20", "상담하고 싶은 주제와 현재 진행 상황을 간단히 정리합니다."),
+  makeCourseAssignment("thinking-bowl", "생각의그릇 캠프 저널", "2026-06-21", "캠프 활동 후 배운 점과 다음 행동을 기록합니다."),
 ];
 
 const calendarEvents: CalendarEvent[] = [
-  { id: "e1", title: "Week 13 Assignment", date: "2026-06-03", time: "23:59", category: "마감", owner: "Jannat" },
-  { id: "e2", title: "NCS 공통반 과제 마감", date: "2026-06-04", time: "23:59", category: "마감", owner: "임소연" },
+  { id: "e1", title: "(영어2) Reading response 마감", date: "2026-06-10", time: "23:59", category: "마감", owner: "자넷" },
+  { id: "e2", title: "공통 영어 퀴즈 준비 마감", date: "2026-06-08", time: "23:59", category: "마감", owner: "임소연" },
   { id: "e3", title: "주간 타운홀", date: "2026-06-05", time: "16:30", category: "내부행사", owner: "운영팀" },
-  { id: "e4", title: "포트폴리오 리뷰", date: "2026-06-10", time: "15:00", category: "수업", owner: "Project Lab" },
-  { id: "e5", title: "CEO-Master Class", date: "2026-06-18", time: "14:00", category: "Masterclass", owner: "현장체험학습" },
-  { id: "e6", title: "외부 골프 클래스", date: "2026-06-19", time: "15:00", category: "외부행사", owner: "외부" },
+  { id: "e4", title: "(스업포1) 포트폴리오 리뷰", date: "2026-06-14", time: "15:00", category: "수업", owner: "이성우" },
+  { id: "e5", title: "CEO/Masterclass", date: "2026-06-18", time: "14:00", category: "Masterclass", owner: "CEO/Masterclass" },
+  { id: "e6", title: "현장체험학습", date: "2026-06-19", time: "15:00", category: "외부행사", owner: "현장체험학습" },
 ];
 
 const contests: Contest[] = [
@@ -282,14 +527,15 @@ const contests: Contest[] = [
   },
 ];
 
-const resourceFolders: ResourceFolder[] = [
-  { id: "chinese", subject: "중국어 기초", teacher: "남지수", room: "언어 Lab", description: "단어시험, 워크시트, 차시별 강의안", count: 3 },
-  { id: "english", subject: "English", teacher: "Jannat / 임소연", room: "Global Desk", description: "퀴즈, 영문 작성, 글로벌 프로젝트 자료", count: 4 },
-  { id: "deeptech", subject: "Deep-Tech Project", teacher: "공통", room: "Project Lab", description: "프로젝트 산출물, 검증계획, 발표자료", count: 2 },
-  { id: "ai", subject: "AI 기술 산업 생태계 I", teacher: "최정인", room: "Seminar Room", description: "토론자료, 레포트 가이드, 읽기자료", count: 2 },
-  { id: "startup", subject: "스타트업 포트폴리오 I", teacher: "이정우", room: "Startup Studio", description: "포트폴리오, 고객검증, 팀별 보고서", count: 3 },
-  { id: "ops", subject: "학사관리", teacher: "김민지", room: "Academic Ops", description: "시간표, 월간 일정, 학사 공지", count: 5 },
-];
+const resourceFolders: ResourceFolder[] = courseCatalog.map((course) => ({
+  id: course.id,
+  subject: course.subject,
+  teacher: course.teacher,
+  shortLabel: course.shortLabel,
+  room: course.room,
+  description: course.description,
+  count: boardItems.filter((item) => item.subject === course.subject).length,
+}));
 
 const eventTone = {
   내부행사: "bg-sky-50 text-sky-800 border-sky-200",
@@ -380,7 +626,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
   const [activeView, setActiveView] = useState<ViewId>("home");
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [selectedSubject, setSelectedSubject] = useState(subjectsFromSchedule()[0]?.subject ?? "중국어 기초");
+  const [selectedSubject, setSelectedSubject] = useState(subjectsFromSchedule()[0]?.subject ?? "혁신가 스토리");
   const [plannerMode, setPlannerMode] = useState<"class" | "weekly" | "monthly">("class");
   const [calendarCursor, setCalendarCursor] = useState(() => new Date(2026, 5, 3));
   const [profile, setProfile] = useState({
@@ -425,14 +671,16 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
     const form = new FormData(event.currentTarget);
     const title = String(form.get("title") ?? "").trim();
     const subject = String(form.get("subject") ?? "학사관리");
+    const type = String(form.get("type") ?? "공지") as BoardItem["type"];
+    const course = courseBySubject(subject);
 
     if (!title) return;
 
     setTeacherPosts((items) => [
       {
         id: `teacher-post-${Date.now()}`,
-        type: String(form.get("type") ?? "공지") as BoardItem["type"],
-        title,
+        type,
+        title: type === "과제" && course ? withCourseShortLabel(course, title) : title,
         subject,
         teacher: profile.name,
         date: String(form.get("date") ?? isoDate(new Date())),
@@ -748,6 +996,11 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                     <div className={`mt-1 text-xs ${selectedSubject === folder.subject ? "text-white/65" : "text-zinc-500"}`}>
                       {folder.teacher} · {folder.room}
                     </div>
+                    {folder.shortLabel ? (
+                      <div className={`mt-2 text-[11px] font-black ${selectedSubject === folder.subject ? "text-cyan-200" : "text-zinc-400"}`}>
+                        작성 표기 ({folder.shortLabel})
+                      </div>
+                    ) : null}
                   </button>
                 ))}
               </div>
@@ -775,6 +1028,9 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                   <div className="mt-4 border-t border-zinc-100 pt-4 text-sm font-bold">
                     {folder.teacher} · {folder.room}
                   </div>
+                  {folder.shortLabel ? (
+                    <div className="mt-2 text-xs font-black text-zinc-400">작성 표기 ({folder.shortLabel})</div>
+                  ) : null}
                 </article>
               ))}
             </div>
@@ -793,6 +1049,9 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                   </div>
                   <h3 className="mt-4 text-xl font-black">{folder.subject}</h3>
                   <p className="mt-2 text-sm text-zinc-500">{folder.teacher} · {folder.room}</p>
+                  {folder.shortLabel ? (
+                    <p className="mt-2 text-xs font-black text-zinc-400">작성 표기 ({folder.shortLabel})</p>
+                  ) : null}
                   <p className="mt-4 text-sm leading-6 text-zinc-600">{folder.description}</p>
                   <div className="mt-4 grid grid-cols-2 gap-2">
                     <button className="h-10 border border-zinc-300 text-xs font-black">보기</button>
@@ -990,7 +1249,11 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                     <option>자료</option>
                   </select>
                   <select name="subject" className="h-11 border border-zinc-300 px-3 text-sm">
-                    {subjectFolders.map((folder) => <option key={folder.id}>{folder.subject}</option>)}
+                    {subjectFolders.map((folder) => (
+                      <option key={folder.id} value={folder.subject}>
+                        {folder.shortLabel ? `(${folder.shortLabel}) ` : ""}{folder.subject} · {folder.teacher}
+                      </option>
+                    ))}
                   </select>
                   <input name="title" placeholder="제목" className="h-11 border border-zinc-300 px-3 text-sm md:col-span-2" />
                   <input name="date" type="date" defaultValue="2026-06-03" className="h-11 border border-zinc-300 px-3 text-sm" />
@@ -1020,7 +1283,11 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
             >
               <h3 className="text-xl font-black">자료 등록</h3>
               <select name="resourceSubject" className="mt-4 h-11 w-full border border-zinc-300 px-3 text-sm">
-                {subjectFolders.map((folder) => <option key={folder.id}>{folder.subject}</option>)}
+                {subjectFolders.map((folder) => (
+                  <option key={folder.id} value={folder.subject}>
+                    {folder.shortLabel ? `(${folder.shortLabel}) ` : ""}{folder.subject} · {folder.teacher}
+                  </option>
+                ))}
               </select>
               <input name="resourceTitle" placeholder="자료 제목" className="mt-3 h-11 w-full border border-zinc-300 px-3 text-sm" />
               <input name="resourceFile" type="file" className="mt-3 w-full border border-dashed border-zinc-300 p-3 text-sm" />
