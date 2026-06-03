@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, MouseEvent, ReactNode } from "react";
 import { prepare, layout } from "@chenglou/pretext";
 import {
@@ -2658,12 +2658,44 @@ function ExcelSchedule() {
   const [selectedCell, setSelectedCell] = useState("0-0");
   const [selectedCells, setSelectedCells] = useState<Set<string>>(new Set(["0-0"]));
   const [editingCell, setEditingCell] = useState<string | null>(null);
+  const [dragAnchor, setDragAnchor] = useState<string | null>(null);
   const [mergedCells, setMergedCells] = useState<Record<string, number>>({});
   const [hiddenCells, setHiddenCells] = useState<Set<string>>(new Set());
   const [cellStyles, setCellStyles] = useState<Record<string, CellStyle>>({});
   const [cellTexts, setCellTexts] = useState<Record<string, string>>({});
+  const cellRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const activeAlign = cellStyles[selectedCell]?.align ?? "center";
   const AlignIcon = activeAlign === "left" ? AlignLeft : activeAlign === "center" ? AlignCenter : AlignRight;
+
+  useEffect(() => {
+    function handleMouseUp() {
+      setDragAnchor(null);
+    }
+
+    window.addEventListener("mouseup", handleMouseUp);
+    return () => window.removeEventListener("mouseup", handleMouseUp);
+  }, []);
+
+  useEffect(() => {
+    if (!editingCell) {
+      return;
+    }
+
+    const element = cellRefs.current[editingCell];
+    if (!element) {
+      return;
+    }
+
+    element.focus();
+
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    range.collapse(false);
+
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  }, [editingCell]);
 
   function defaultCellText(cell: ScheduleCell) {
     return [cell.subject, cell.teacher].filter(Boolean).join("\n");
@@ -2743,10 +2775,10 @@ function ExcelSchedule() {
   }
 
   function beginEdit(cellKey: string, event: MouseEvent<HTMLDivElement>) {
+    event.preventDefault();
     setSelectedCell(cellKey);
     setSelectedCells(new Set([cellKey]));
     setEditingCell(cellKey);
-    window.setTimeout(() => event.currentTarget.focus(), 0);
   }
 
   function toggleMerge() {
@@ -2886,12 +2918,21 @@ function ExcelSchedule() {
             return (
               <div
                 key={`${day}-${row.label}`}
+                ref={(node) => {
+                  cellRefs.current[cellKey] = node;
+                }}
                 contentEditable={editing}
                 suppressContentEditableWarning
                 onMouseDown={(event) => {
                   if (!editing) {
                     event.preventDefault();
                     selectCell(cellKey, event);
+                    setDragAnchor(cellKey);
+                  }
+                }}
+                onMouseEnter={(event) => {
+                  if (dragAnchor && !editing && event.buttons === 1) {
+                    setSelectedCells(rangeSelection(dragAnchor, cellKey));
                   }
                 }}
                 onDoubleClick={(event) => beginEdit(cellKey, event)}
@@ -2899,7 +2940,7 @@ function ExcelSchedule() {
                 onInput={(event) =>
                   setCellTexts((current) => ({
                     ...current,
-                    [cellKey]: event.currentTarget.innerText,
+                    [cellKey]: event.currentTarget?.innerText ?? "",
                   }))
                 }
                 style={{

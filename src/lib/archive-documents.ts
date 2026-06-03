@@ -261,10 +261,28 @@ export function splitSourceDocument(documentText: string): ArchiveDoc[] {
     .replace(/\r\n/g, "\n")
     .trim();
   const now = new Date().toISOString();
-  const parts = normalized
+  const underscoreParts = normalized
     .split(/\n_{8,}\n+/g)
     .map((part) => part.trim())
     .filter(Boolean);
+  const htmlRuleParts = normalized
+    .split(/<hr\b[^>]*>/gi)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const headingParts = normalized
+    .split(/(?=<h[12]\b[^>]*>)/gi)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const parts =
+    htmlRuleParts.length > 1
+      ? htmlRuleParts
+      : underscoreParts.length > 1
+        ? underscoreParts
+        : headingParts.length > 1
+          ? headingParts
+          : normalized
+            ? [normalized]
+            : [];
 
   const docs = parts.map((content, index) => {
     const folderId = folderForArchiveContent(content);
