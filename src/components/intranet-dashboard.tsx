@@ -107,6 +107,16 @@ type FeedbackItem = {
   createdAt: string;
 };
 
+type TeacherResourceUpload = {
+  id: string;
+  subject: string;
+  title: string;
+  fileName: string;
+  note: string;
+  createdAt: string;
+  teacher: string;
+};
+
 type CourseCatalogItem = {
   id: string;
   subject: string;
@@ -602,6 +612,18 @@ function isoDate(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+function formatFileSize(size: number) {
+  if (!size) {
+    return "";
+  }
+
+  if (size < 1024 * 1024) {
+    return `${Math.ceil(size / 1024)}KB`;
+  }
+
+  return `${(size / 1024 / 1024).toFixed(1)}MB`;
+}
+
 function subjectsFromSchedule() {
   const map = new Map<string, ResourceFolder>();
   for (const row of classSchedule) {
@@ -650,11 +672,18 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
   const [feedbackItems, setFeedbackItems] = useState<FeedbackItem[]>([]);
   const [teacherPosts, setTeacherPosts] = useState<BoardItem[]>([]);
   const [teacherEvents, setTeacherEvents] = useState<CalendarEvent[]>([]);
+  const [teacherResources, setTeacherResources] = useState<TeacherResourceUpload[]>([]);
 
   const navItems = navBase.filter((item) => item.id !== "manage" || teacher);
   const allBoardItems = [...teacherPosts, ...boardItems];
   const allEvents = [...teacherEvents, ...calendarEvents];
   const subjectFolders = useMemo(() => subjectsFromSchedule(), []);
+  const allResourceFolders = subjectFolders.map((folder) => ({
+    ...folder,
+    count:
+      folder.count +
+      teacherResources.filter((resource) => resource.subject === folder.subject).length,
+  }));
   const notices = allBoardItems.slice(0, 5);
   const dueSoon = allBoardItems.filter((item) => item.due && !item.submitted).slice(0, 4);
   const filteredBoard = allBoardItems
@@ -715,6 +744,48 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
         time: String(form.get("time") ?? "16:00"),
         category: String(form.get("category") ?? "내부행사") as CalendarEvent["category"],
         owner: profile.name,
+      },
+      ...items,
+    ]);
+    event.currentTarget.reset();
+  }
+
+  function createTeacherResource(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const subject = String(form.get("resourceSubject") ?? subjectFolders[0]?.subject ?? "학사관리");
+    const title = String(form.get("resourceTitle") ?? "").trim();
+    const note = String(form.get("resourceNote") ?? "").trim();
+    const file = form.get("resourceFile");
+    const fileName =
+      file instanceof File && file.name
+        ? `${file.name}${formatFileSize(file.size) ? ` · ${formatFileSize(file.size)}` : ""}`
+        : "첨부 파일 없음";
+
+    if (!title) return;
+
+    const id = `teacher-resource-${Date.now()}`;
+    const resource = {
+      id,
+      subject,
+      title,
+      fileName,
+      note: note || "자료 설명이 입력되지 않았습니다.",
+      createdAt: new Date().toLocaleString("ko-KR"),
+      teacher: profile.name,
+    };
+
+    setTeacherResources((items) => [resource, ...items]);
+    setTeacherPosts((items) => [
+      {
+        id,
+        type: "자료",
+        title,
+        subject,
+        teacher: profile.name,
+        date: isoDate(new Date()),
+        summary: resource.note,
+        attachment: fileName,
       },
       ...items,
     ]);
@@ -940,7 +1011,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                 </div>
                 <div className="flex items-center justify-between border-b border-zinc-100 py-3">
                   <span className="text-sm font-bold">자료실</span>
-                  <span className="font-black">{resourceFolders.length}개 폴더</span>
+                  <span className="font-black">{allResourceFolders.length}개 폴더</span>
                 </div>
                 <div className="flex items-center justify-between py-3">
                   <span className="text-sm font-bold">시스템 점검</span>
@@ -1049,7 +1120,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
           <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
             <ViewHeader title="자료실" description="모든 형식의 파일을 과목별 담당 선생님 폴더에 정리합니다." />
             <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {resourceFolders.map((folder) => (
+              {allResourceFolders.map((folder) => (
                 <article key={folder.id} className="border border-zinc-200 bg-white p-5">
                   <div className="flex items-start justify-between gap-4">
                     <FolderOpen size={24} />
@@ -1258,64 +1329,166 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
         ) : null}
 
         {activeView === "manage" && teacher ? (
-          <section className="mx-auto grid max-w-[1920px] gap-5 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_420px] 2xl:p-8">
-            <div>
-              <ViewHeader title="교사용 운영" description="공지, 과제, 일정, 자료를 학생 화면에 바로 반영하는 교사용 콘솔입니다." />
-              <form onSubmit={createTeacherPost} className="mt-5 border border-zinc-200 bg-white p-5">
-                <h3 className="text-xl font-black">게시글 작성</h3>
-                <div className="mt-4 grid gap-3 md:grid-cols-2">
-                  <select name="type" className="h-11 border border-zinc-300 px-3 text-sm">
-                    <option>공지</option>
-                    <option>과제</option>
+          <section className="mx-auto grid max-w-[1920px] gap-5 p-4 md:p-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.75fr)] 2xl:p-8">
+            <div className="min-w-0 space-y-5">
+              <ViewHeader title="교사용 운영" description="공지, 과제, 일정, 자료를 작성하면 학생 홈과 과목 화면에 바로 반영됩니다." />
+
+              <div className="grid gap-3 md:grid-cols-4">
+                {[
+                  ["공지", "전체 안내", allBoardItems.filter((item) => item.type === "공지").length],
+                  ["과제", "마감 관리", allBoardItems.filter((item) => item.type === "과제").length],
+                  ["자료", "첨부 공유", teacherResources.length],
+                  ["일정", "달력 반영", teacherEvents.length],
+                ].map(([title, caption, count]) => (
+                  <div key={title} className="border border-zinc-200 bg-white p-4">
+                    <div className="brand-gradient mb-4 h-1.5 w-10" />
+                    <div className="text-xs font-bold text-zinc-500">{caption}</div>
+                    <div className="mt-1 flex items-end justify-between gap-3">
+                      <div className="text-lg font-black">{title}</div>
+                      <div className="text-2xl font-black">{count}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <form onSubmit={createTeacherPost} className="border border-zinc-200 bg-white p-5">
+                <div className="flex flex-col gap-3 border-b border-zinc-100 pb-4 md:flex-row md:items-end md:justify-between">
+                  <div>
+                    <div className="brand-gradient mb-3 h-1.5 w-14" />
+                    <h3 className="text-2xl font-black">공지·과제 작성</h3>
+                    <p className="mt-2 text-sm text-zinc-500">과목을 고르면 과제 제목에 하이클래스용 줄임표현을 자동으로 붙입니다.</p>
+                  </div>
+                  <button className="h-11 bg-zinc-950 px-5 text-sm font-black text-white">학생 화면에 게시</button>
+                </div>
+                <div className="mt-4 grid gap-3 md:grid-cols-[160px_minmax(0,1fr)]">
+                  <label className="block">
+                    <span className="mb-2 block text-xs font-black text-zinc-500">종류</span>
+                    <select name="type" className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950">
+                      <option>공지</option>
+                      <option>과제</option>
+                      <option>수업</option>
+                      <option>자료</option>
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="mb-2 block text-xs font-black text-zinc-500">과목 / 담당</span>
+                    <select name="subject" className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950">
+                      {subjectFolders.map((folder) => (
+                        <option key={folder.id} value={folder.subject}>
+                          {folder.shortLabel ? `(${folder.shortLabel}) ` : ""}{folder.subject} · {folder.teacher}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block md:col-span-2">
+                    <span className="mb-2 block text-xs font-black text-zinc-500">제목</span>
+                    <input name="title" placeholder="예: 3차시 읽기자료 질문 정리" className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-2 block text-xs font-black text-zinc-500">게시일</span>
+                    <input name="date" type="date" defaultValue="2026-06-03" className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-2 block text-xs font-black text-zinc-500">마감일</span>
+                    <input name="due" type="date" className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950" />
+                  </label>
+                  <label className="block md:col-span-2">
+                    <span className="mb-2 block text-xs font-black text-zinc-500">내용</span>
+                    <textarea name="summary" placeholder="학생이 첫 화면에서 바로 이해할 수 있게 제출물, 분량, 참고자료를 적어주세요." className="min-h-32 w-full resize-none border border-zinc-300 p-3 text-sm outline-none focus:border-zinc-950" />
+                  </label>
+                </div>
+              </form>
+
+              <div className="grid gap-5 lg:grid-cols-2">
+                <form onSubmit={createTeacherEvent} className="border border-zinc-200 bg-white p-5">
+                  <h3 className="text-xl font-black">달력 일정 추가</h3>
+                  <p className="mt-2 text-sm text-zinc-500">내부행사, 외부행사, Masterclass, 마감, 수업 색상이 달력에 다르게 표시됩니다.</p>
+                  <input name="title" placeholder="일정 제목" className="mt-4 h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950" />
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    <input name="date" type="date" defaultValue="2026-06-03" className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950" />
+                    <input name="time" type="time" defaultValue="16:00" className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950" />
+                  </div>
+                  <select name="category" className="mt-3 h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950">
+                    <option>내부행사</option>
+                    <option>외부행사</option>
+                    <option>Masterclass</option>
+                    <option>마감</option>
                     <option>수업</option>
-                    <option>자료</option>
                   </select>
-                  <select name="subject" className="h-11 border border-zinc-300 px-3 text-sm">
+                  <button className="mt-4 h-11 w-full bg-zinc-950 text-sm font-black text-white">달력에 추가</button>
+                </form>
+
+                <form onSubmit={createTeacherResource} className="border border-zinc-200 bg-white p-5">
+                  <h3 className="text-xl font-black">자료 업로드</h3>
+                  <p className="mt-2 text-sm text-zinc-500">PDF, 이미지, 문서, 압축파일 등 모든 자료를 과목 폴더에 연결합니다.</p>
+                  <select name="resourceSubject" className="mt-4 h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950">
                     {subjectFolders.map((folder) => (
                       <option key={folder.id} value={folder.subject}>
                         {folder.shortLabel ? `(${folder.shortLabel}) ` : ""}{folder.subject} · {folder.teacher}
                       </option>
                     ))}
                   </select>
-                  <input name="title" placeholder="제목" className="h-11 border border-zinc-300 px-3 text-sm md:col-span-2" />
-                  <input name="date" type="date" defaultValue="2026-06-03" className="h-11 border border-zinc-300 px-3 text-sm" />
-                  <input name="due" type="date" className="h-11 border border-zinc-300 px-3 text-sm" />
-                  <textarea name="summary" placeholder="요약 및 안내" className="min-h-28 resize-none border border-zinc-300 p-3 text-sm md:col-span-2" />
-                </div>
-                <button className="mt-4 h-11 bg-zinc-950 px-5 text-sm font-black text-white">게시</button>
-              </form>
+                  <input name="resourceTitle" placeholder="자료 제목" className="mt-3 h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950" />
+                  <input name="resourceFile" type="file" className="mt-3 w-full border border-dashed border-zinc-300 bg-zinc-50 p-3 text-sm file:mr-3 file:border-0 file:bg-zinc-950 file:px-3 file:py-2 file:text-xs file:font-black file:text-white" />
+                  <textarea name="resourceNote" placeholder="자료 설명과 사용 차시" className="mt-3 min-h-24 w-full resize-none border border-zinc-300 p-3 text-sm outline-none focus:border-zinc-950" />
+                  <button className="mt-4 h-11 w-full bg-zinc-950 text-sm font-black text-white">자료실에 등록</button>
+                </form>
+              </div>
             </div>
-            <form onSubmit={createTeacherEvent} className="border border-zinc-200 bg-white p-5">
-              <h3 className="text-xl font-black">달력 일정 추가</h3>
-              <input name="title" placeholder="일정 제목" className="mt-4 h-11 w-full border border-zinc-300 px-3 text-sm" />
-              <input name="date" type="date" defaultValue="2026-06-03" className="mt-3 h-11 w-full border border-zinc-300 px-3 text-sm" />
-              <input name="time" type="time" defaultValue="16:00" className="mt-3 h-11 w-full border border-zinc-300 px-3 text-sm" />
-              <select name="category" className="mt-3 h-11 w-full border border-zinc-300 px-3 text-sm">
-                <option>내부행사</option>
-                <option>외부행사</option>
-                <option>Masterclass</option>
-                <option>마감</option>
-                <option>수업</option>
-              </select>
-              <button className="mt-4 h-11 w-full bg-zinc-950 text-sm font-black text-white">일정 추가</button>
-            </form>
-            <form
-              onSubmit={(event) => event.preventDefault()}
-              className="border border-zinc-200 bg-white p-5"
-            >
-              <h3 className="text-xl font-black">자료 등록</h3>
-              <select name="resourceSubject" className="mt-4 h-11 w-full border border-zinc-300 px-3 text-sm">
-                {subjectFolders.map((folder) => (
-                  <option key={folder.id} value={folder.subject}>
-                    {folder.shortLabel ? `(${folder.shortLabel}) ` : ""}{folder.subject} · {folder.teacher}
-                  </option>
-                ))}
-              </select>
-              <input name="resourceTitle" placeholder="자료 제목" className="mt-3 h-11 w-full border border-zinc-300 px-3 text-sm" />
-              <input name="resourceFile" type="file" className="mt-3 w-full border border-dashed border-zinc-300 p-3 text-sm" />
-              <textarea name="resourceNote" placeholder="자료 설명과 사용 차시" className="mt-3 min-h-28 w-full resize-none border border-zinc-300 p-3 text-sm" />
-              <button className="mt-4 h-11 w-full bg-zinc-950 text-sm font-black text-white">자료 저장</button>
-            </form>
+
+            <aside className="min-w-0 space-y-5">
+              <Panel title="최근 등록">
+                <div className="max-h-[380px] space-y-2 overflow-auto thin-scrollbar">
+                  {[...teacherPosts.slice(0, 4), ...teacherResources.slice(0, 3)].length ? (
+                    <>
+                      {teacherPosts.slice(0, 4).map((item) => (
+                        <div key={item.id} className="border border-zinc-200 p-3">
+                          <div className="flex items-center gap-2">
+                            <span className="bg-zinc-950 px-2 py-1 text-[11px] font-black text-white">{item.type}</span>
+                            <span className="text-xs font-bold text-zinc-500">{item.subject}</span>
+                          </div>
+                          <div className="mt-2 text-sm font-black">{item.title}</div>
+                          <div className="mt-1 line-clamp-2 text-xs leading-5 text-zinc-500">{item.summary}</div>
+                        </div>
+                      ))}
+                      {teacherResources.slice(0, 3).map((item) => (
+                        <div key={item.id} className="border border-cyan-100 bg-cyan-50/50 p-3">
+                          <div className="text-xs font-black text-cyan-800">자료 · {item.subject}</div>
+                          <div className="mt-2 text-sm font-black">{item.title}</div>
+                          <div className="mt-1 text-xs text-zinc-500">{item.fileName}</div>
+                        </div>
+                      ))}
+                    </>
+                  ) : (
+                    <div className="bg-zinc-50 p-4 text-sm leading-6 text-zinc-500">
+                      아직 이번 세션에서 등록한 게시물이나 자료가 없습니다.
+                    </div>
+                  )}
+                </div>
+              </Panel>
+
+              <Panel title="과목 폴더 바로가기">
+                <div className="grid max-h-[460px] gap-2 overflow-auto thin-scrollbar">
+                  {allResourceFolders.slice(0, 12).map((folder) => (
+                    <button
+                      key={folder.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedSubject(folder.subject);
+                        openView("resources");
+                      }}
+                      className="flex items-center justify-between gap-3 border border-zinc-200 p-3 text-left transition hover:border-zinc-950"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-black">{folder.subject}</div>
+                        <div className="mt-1 truncate text-xs text-zinc-500">{folder.teacher}</div>
+                      </div>
+                      <span className="shrink-0 bg-zinc-950 px-2 py-1 text-xs font-black text-white">{folder.count}</span>
+                    </button>
+                  ))}
+                </div>
+              </Panel>
+            </aside>
           </section>
         ) : null}
 
