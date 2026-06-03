@@ -56,7 +56,22 @@ function locationSummary(item: {
   return `${item.locationLabel}${coord}${timezone}`;
 }
 
-export default async function RepresentativeConsolePage() {
+const transferMessages: Record<string, { title: string; body: string }> = {
+  "invalid-confirmation": {
+    title: "이전 확인 문구가 맞지 않습니다.",
+    body: "대표 권한 이전은 Confirm 칸에 TRANSFER를 정확히 입력해야 실행됩니다.",
+  },
+  "missing-account": {
+    title: "이전 대상 계정을 찾을 수 없습니다.",
+    body: "새 대표 이메일은 먼저 회원가입 또는 운영 계정 등록을 통해 로그인 가능한 계정이어야 합니다.",
+  },
+};
+
+export default async function RepresentativeConsolePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ transfer?: string }>;
+}) {
   const user = await getSession();
 
   if (!user || !(await canUseRepresentativeConsole(user))) {
@@ -82,6 +97,10 @@ export default async function RepresentativeConsolePage() {
   ]);
   const pendingRequests = requests.filter((request) => request.status === "pending");
   const recentDecisions = requests.filter((request) => request.status !== "pending");
+  const params = await searchParams;
+  const transferMessage = params.transfer
+    ? transferMessages[params.transfer]
+    : null;
   const activeCount = activities.filter(
     (activity) => activityState(activity.lastSeenAt).label === "active",
   ).length;
@@ -120,7 +139,7 @@ export default async function RepresentativeConsolePage() {
             대표 운영 콘솔
           </h1>
           <p className="mt-3 max-w-4xl text-sm leading-6 text-zinc-600">
-            김안석 대표 계정은 일반 인트라넷 사용과 별개로 모든 아카이브 문서,
+            {authority.name} 대표 계정은 일반 인트라넷 사용과 별개로 모든 아카이브 문서,
             승인 요청, 접근자 활성 상태, 감사 기록을 확인할 수 있습니다.
           </p>
         </div>
@@ -179,13 +198,20 @@ export default async function RepresentativeConsolePage() {
                 <h2 className="mt-3 text-2xl font-black">대표 권한 이전</h2>
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-600">
                   새 대표의 계정은 다음 로그인부터 전체 문서, 감사, 승인 콘솔에
-                  접근합니다. 이전 실행 후 현재 세션은 로그인 화면으로 이동합니다.
+                  접근합니다. 이전 대상 이메일은 먼저 로그인 가능한 계정이어야 하며,
+                  이전 실행 후 현재 세션은 로그인 화면으로 이동합니다.
                 </p>
               </div>
               <span className="shrink-0 bg-amber-50 px-3 py-2 text-xs font-black uppercase tracking-[0.16em] text-amber-700">
                 irreversible
               </span>
             </div>
+            {transferMessage ? (
+              <div className="mt-5 border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800">
+                <div className="font-black">{transferMessage.title}</div>
+                <div className="mt-1">{transferMessage.body}</div>
+              </div>
+            ) : null}
             <div className="mt-5 grid gap-3 md:grid-cols-[minmax(180px,0.7fr)_minmax(220px,1fr)_minmax(140px,0.5fr)]">
               <label className="block">
                 <span className="mb-2 block text-xs font-bold uppercase tracking-[0.16em] text-zinc-500">

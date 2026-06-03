@@ -10,6 +10,7 @@ import {
 import { getRequestAuditContext } from "@/lib/request-context";
 import { transferRepresentativeAuthority } from "@/lib/representative-store";
 import { clearSession, getSession } from "@/lib/session";
+import { findUserByEmail } from "@/lib/users";
 
 export async function decideArchiveAccessRequestAction(formData: FormData) {
   const user = await getSession();
@@ -48,13 +49,29 @@ export async function transferRepresentativeAuthorityAction(formData: FormData) 
   const confirm = String(formData.get("confirm") ?? "").trim();
 
   if (!name || !email || confirm !== "TRANSFER") {
-    return;
+    redirect("/admin/representative?transfer=invalid-confirmation");
   }
 
   const context = await getRequestAuditContext();
+  const nextRepresentative = await findUserByEmail(email);
+
+  if (!nextRepresentative) {
+    await recordArchiveAuditEvent({
+      eventType: "representative.authority.transfer_blocked",
+      actor: user,
+      context,
+      metadata: {
+        reason: "missing-login-account",
+        attemptedRepresentativeName: name,
+        attemptedRepresentativeEmail: email,
+      },
+    });
+    redirect("/admin/representative?transfer=missing-account");
+  }
+
   const authority = await transferRepresentativeAuthority({
-    name,
-    email,
+    name: nextRepresentative.name || name,
+    email: nextRepresentative.email,
     actor: user,
     context,
   });

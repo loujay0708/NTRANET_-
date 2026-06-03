@@ -105,6 +105,11 @@ export function configuredUsersCount() {
 
 export async function authenticateGoogleUser(email: string) {
   const normalizedEmail = email.trim().toLowerCase();
+  return findUserByEmail(normalizedEmail);
+}
+
+export async function findUserByEmail(email: string) {
+  const normalizedEmail = email.trim().toLowerCase();
   const demo = demoUsersEnabled()
     ? demoUsers.find((item) => item.email === normalizedEmail)
     : null;

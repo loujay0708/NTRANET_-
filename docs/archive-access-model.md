@@ -83,6 +83,9 @@ NTRANET은 정부기관의 공식 보안등급을 모방해 명명하지 않는�
 - 최초 부팅 뒤에는 `representative_authority`의 `current` record가 대표 기준이다.
   대표 콘솔의 `대표 권한 이전` 폼에서 새 이름/이메일을 지정하고 `TRANSFER`를
   입력하면 다음 로그인부터 새 계정이 전체 대표 권한을 가진다.
+- 대표 권한 이전 대상 이메일은 이미 로그인 가능한 계정이어야 한다. 등록되지 않은
+  이메일로 이전을 시도하면 실행하지 않고 `representative.authority.transfer_blocked`
+  감사 이벤트만 남긴다.
 - 대표 권한 이전은 `representative.authority.transferred` 감사 이벤트로 남기고,
   이전 실행 직후 현재 세션은 로그인 화면으로 이동한다.
 - A6 이상 문서는 대표가 아니면 기본 권한이 있어도 바로 표시하지 않는다.
