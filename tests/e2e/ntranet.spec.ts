@@ -471,6 +471,36 @@ test.describe("student intranet workspace", () => {
     await expect(page.getByText(/자료 등록과 폴더 권한 관리는 교사 계정/)).toBeVisible();
   });
 
+  test("home news and system panels clear the fixed desktop footer", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(800);
+
+    const metrics = await page.evaluate(() => {
+      const footer = document.querySelector("footer");
+      const article = [...document.querySelectorAll("article")].find((node) =>
+        node.textContent?.includes("AI 산업 플레이어 정리"),
+      );
+      const systemPanel = [...document.querySelectorAll("h2")]
+        .find((node) => node.textContent?.trim() === "시스템 상태")
+        ?.closest("section");
+
+      function bottom(node: Element | null | undefined) {
+        return node?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY;
+      }
+
+      return {
+        footerTop: footer?.getBoundingClientRect().top ?? 0,
+        newsCardBottom: bottom(article),
+        systemBottom: bottom(systemPanel),
+      };
+    });
+
+    expect(metrics.newsCardBottom).toBeLessThanOrEqual(metrics.footerTop - 12);
+    expect(metrics.systemBottom).toBeLessThanOrEqual(metrics.footerTop - 12);
+  });
+
   test("planner supports Excel-like select, merge, and double-click edit flow", async ({
     page,
   }) => {

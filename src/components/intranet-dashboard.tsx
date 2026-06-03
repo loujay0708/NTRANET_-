@@ -1887,40 +1887,40 @@ export function IntranetDashboard({
         </header>
 
         {activeView === "home" ? (
-          <section className="mx-auto grid min-h-[calc(100dvh-180px)] max-w-[1920px] gap-5 overflow-visible p-4 pb-40 md:p-6 md:pb-40 lg:grid-cols-[minmax(0,1.25fr)_380px] xl:h-[calc(100dvh-116px)] xl:overflow-hidden xl:pb-6 2xl:p-8">
+          <section className="mx-auto grid min-h-[calc(100dvh-180px)] max-w-[1920px] gap-5 overflow-visible p-4 pb-40 md:p-6 md:pb-40 lg:grid-cols-[minmax(0,1.25fr)_380px] xl:h-[calc(100dvh-64px)] xl:overflow-hidden xl:pb-16 2xl:p-8 2xl:pb-16">
             <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-5">
-              <div className="grid-field-dark relative overflow-hidden border border-zinc-800 p-5 text-white md:p-7">
+              <div className="grid-field-dark relative overflow-hidden border border-zinc-800 p-4 text-white 2xl:p-7">
                 <div className="brand-gradient absolute left-0 top-0 h-1 w-full" />
                 <div className="flex items-start justify-between gap-5">
                   <div>
                     <p className="brand-display text-[11px] font-black uppercase tracking-[0.24em] text-cyan-200">
                       NCS 학교 현황
                     </p>
-                    <h1 className="mt-4 max-w-3xl text-3xl font-black leading-tight md:text-5xl">
+                    <h1 className="mt-2 max-w-3xl text-3xl font-black leading-tight 2xl:mt-4 2xl:text-5xl">
                       홈에서 확인할 공지와 과제
                     </h1>
-                    <p className="mt-4 max-w-2xl text-sm leading-6 text-white/70">
+                    <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70 2xl:mt-4">
                       하이클래스형 소식, 마감, 자료, 일정 정보를 한 화면 안에서 정리합니다.
                     </p>
                   </div>
                   <RepresentativeConsoleTrigger enabled={representative} />
                 </div>
-                <div className="mt-8 grid grid-cols-3 gap-3">
+                <div className="mt-4 grid grid-cols-3 gap-3 2xl:mt-8">
                   {[
                     ["새 소식", allBoardItems.length],
                     ["미제출", dueSoon.length],
                     ["이번 달 일정", allEvents.length],
                   ].map(([label, value]) => (
-                    <div key={label} className="border border-white/14 bg-white/[0.045] p-3">
-                      <div className="brand-gradient mb-3 h-1.5 w-10" />
+                    <div key={label} className="border border-white/14 bg-white/[0.045] p-2.5 2xl:p-3">
+                      <div className="brand-gradient mb-2 h-1.5 w-10 2xl:mb-3" />
                       <div className="text-xs text-white/55">{label}</div>
-                      <div className="mt-1 text-2xl font-black">{value}</div>
+                      <div className="mt-1 text-xl font-black 2xl:text-2xl">{value}</div>
                     </div>
                   ))}
                 </div>
               </div>
 
-              <div className="min-h-0 border border-zinc-200 bg-white">
+              <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border border-zinc-200 bg-white">
                 <div className="flex flex-col gap-3 border-b border-zinc-100 p-4 md:flex-row md:items-center md:justify-between">
                   <div>
                     <h2 className="text-2xl font-black">내 소식</h2>
@@ -1936,7 +1936,7 @@ export function IntranetDashboard({
                     />
                   </label>
                 </div>
-                <div className="max-h-full min-h-0 overflow-auto p-4 thin-scrollbar">
+                <div className="min-h-0 overflow-auto p-4 thin-scrollbar">
                   <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {filteredBoard.map((item) => (
                       <BoardCard key={item.id} item={item} compact onOpen={openAssignment} />
@@ -1946,9 +1946,9 @@ export function IntranetDashboard({
               </div>
             </div>
 
-            <aside className="grid min-h-0 gap-5 overflow-hidden xl:grid-rows-[minmax(230px,0.82fr)_minmax(360px,1.18fr)]">
-              <Panel title="다가오는 마감">
-                <div className="max-h-[290px] space-y-2 overflow-auto pr-1 thin-scrollbar xl:max-h-[202px] 2xl:max-h-[280px]">
+            <aside className="grid min-h-0 gap-5 overflow-hidden xl:grid-rows-[minmax(260px,0.78fr)_minmax(0,1.22fr)]">
+              <Panel title="다가오는 마감" className="min-h-0">
+                <div className="max-h-[290px] space-y-2 overflow-auto pr-1 thin-scrollbar xl:max-h-[198px] 2xl:max-h-[238px]">
                   {dueSoon.map((item) => (
                     <button
                       key={item.id}
@@ -1966,7 +1966,7 @@ export function IntranetDashboard({
                   ))}
                 </div>
               </Panel>
-              <Panel title="시스템 상태">
+              <Panel title="시스템 상태" className="min-h-0">
                 <div className="flex items-center justify-between border-b border-zinc-100 py-3">
                   <span className="text-sm font-bold">공지 동기화</span>
                   {archiveEntryTargetId === "notice-sync-status" ? (
@@ -2013,8 +2013,8 @@ export function IntranetDashboard({
                     </button>
                   )}
                 </div>
-                <div className="mt-2 border-t border-zinc-100 pt-2">
-                  <WolfModelScene className="h-[190px] md:h-[198px] xl:h-[202px] 2xl:h-[236px]" />
+                <div className="mt-3 border-t border-zinc-100 pt-3">
+                  <WolfModelScene className="h-[190px] md:h-[200px] xl:h-[218px] 2xl:h-[250px]" />
                 </div>
               </Panel>
             </aside>
@@ -2985,9 +2985,17 @@ function ViewHeader({ title, description }: { title: string; description: string
   );
 }
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+function Panel({
+  title,
+  children,
+  className = "",
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <section className="border border-zinc-200 bg-white p-5">
+    <section className={`border border-zinc-200 bg-white p-5 ${className}`}>
       <h2 className="text-xl font-black">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
@@ -3925,7 +3933,7 @@ function BoardCard({
   onOpen?: (item: BoardItem) => void;
 }) {
   return (
-    <article className="border border-zinc-200 bg-white p-4 transition hover:border-zinc-950">
+    <article className={`border border-zinc-200 bg-white transition hover:border-zinc-950 ${compact ? "p-2.5" : "p-4"}`}>
       <div className="flex items-center gap-2">
         <span className="bg-zinc-950 px-2 py-1 text-[11px] font-black text-white">{item.type}</span>
         {item.required ? <span className="bg-rose-50 px-2 py-1 text-[11px] font-black text-rose-700">필독</span> : null}
@@ -3934,13 +3942,13 @@ function BoardCard({
       <button
         type="button"
         onClick={() => onOpen?.(item)}
-        className="mt-3 block w-full text-left text-lg font-black leading-snug hover:underline"
+        className={`block w-full text-left font-black leading-snug hover:underline ${compact ? "mt-2 text-[15px]" : "mt-3 text-lg"}`}
       >
         <span className="line-clamp-2">{item.title}</span>
       </button>
-      <div className="mt-2 text-xs font-bold text-zinc-500">{item.teacher} · {item.subject}</div>
-      <p className={`mt-3 text-sm leading-6 text-zinc-600 ${compact ? "line-clamp-2" : ""}`}>{item.summary}</p>
-      <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-zinc-500">
+      <div className={`${compact ? "mt-1.5" : "mt-2"} truncate text-xs font-bold text-zinc-500`}>{item.teacher} · {item.subject}</div>
+      <p className={`${compact ? "mt-1.5 line-clamp-1 text-xs leading-5" : "mt-3 text-sm leading-6"} text-zinc-600`}>{item.summary}</p>
+      <div className={`${compact ? "mt-2" : "mt-4"} flex flex-wrap gap-2 text-xs font-semibold text-zinc-500`}>
         <span>{formatDate(item.date)}</span>
         {item.due ? <span className="text-rose-600">마감 {formatDate(item.due)}</span> : null}
         {item.attachment ? <span>{item.attachment}</span> : null}
