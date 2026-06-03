@@ -13,11 +13,11 @@ export async function isRepresentativeRoot(
   const authority = await getRepresentativeAuthority();
   const authorityEmail = authority.email?.toLowerCase();
 
-  return Boolean(
-    (authorityEmail &&
-      user.email.trim().toLowerCase() === authorityEmail) ||
-      user.name.trim() === authority.name.trim(),
-  );
+  if (authorityEmail) {
+    return user.email.trim().toLowerCase() === authorityEmail;
+  }
+
+  return user.name.trim() === authority.name.trim();
 }
 
 export async function withRepresentativeOverride<T extends SessionUser | null>(

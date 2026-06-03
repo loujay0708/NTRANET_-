@@ -99,6 +99,14 @@ type ResourceFolder = {
   count: number;
 };
 
+type FeedbackItem = {
+  id: string;
+  ownerId: string;
+  author: string;
+  text: string;
+  createdAt: string;
+};
+
 type CourseCatalogItem = {
   id: string;
   subject: string;
@@ -639,7 +647,7 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
   });
   const [feedback, setFeedback] = useState("");
   const [feedbackAnonymous, setFeedbackAnonymous] = useState(true);
-  const [feedbackItems, setFeedbackItems] = useState<{ author: string; text: string; createdAt: string }[]>([]);
+  const [feedbackItems, setFeedbackItems] = useState<FeedbackItem[]>([]);
   const [teacherPosts, setTeacherPosts] = useState<BoardItem[]>([]);
   const [teacherEvents, setTeacherEvents] = useState<CalendarEvent[]>([]);
 
@@ -1148,6 +1156,8 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
                   if (!feedback.trim()) return;
                   setFeedbackItems((items) => [
                     {
+                      id: `feedback-${Date.now()}`,
+                      ownerId: user.id,
                       author: feedbackAnonymous ? "익명" : profile.name,
                       text: feedback.trim(),
                       createdAt: new Date().toLocaleString("ko-KR"),
@@ -1183,9 +1193,21 @@ export function IntranetDashboard({ user }: IntranetDashboardProps) {
               </form>
               <div className="mt-4 max-h-56 space-y-2 overflow-auto thin-scrollbar">
                 {feedbackItems.length ? feedbackItems.map((item) => (
-                  <div key={`${item.createdAt}-${item.text}`} className="bg-zinc-50 p-3 text-sm">
-                    <div className="text-xs text-zinc-500">{item.author} · {item.createdAt}</div>
-                    <div className="mt-2">{item.text}</div>
+                  <div key={item.id} className="bg-zinc-50 p-3 text-sm">
+                    <div className="flex items-start justify-between gap-3 text-xs text-zinc-500">
+                      <div>{item.author} · {item.createdAt}</div>
+                      {item.ownerId === user.id ? (
+                        <button
+                          type="button"
+                          onClick={() => setFeedbackItems((items) => items.filter((entry) => entry.id !== item.id))}
+                          className="shrink-0 border border-zinc-200 bg-white px-2 py-1 text-[11px] font-black transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+                          aria-label="내 건의 삭제"
+                        >
+                          삭제
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="mt-2 leading-6">{item.text}</div>
                   </div>
                 )) : <div className="bg-zinc-50 p-4 text-sm text-zinc-500">아직 등록된 건의가 없습니다.</div>}
               </div>
