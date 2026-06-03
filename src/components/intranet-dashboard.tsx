@@ -23,6 +23,7 @@ import {
   LayoutDashboard,
   LockKeyhole,
   Megaphone,
+  Menu,
   Search,
   Sparkles,
   Trophy,
@@ -71,6 +72,13 @@ type ViewId =
   | "people"
   | "profile"
   | "manage";
+
+const mobilePrimaryNavIds: ViewId[] = [
+  "home",
+  "assignments",
+  "calendar",
+  "resources",
+];
 
 type ScheduleCell = {
   subject: string;
@@ -973,6 +981,8 @@ export function IntranetDashboard({
   const representative = isRepresentative(user);
   const [activeView, setActiveView] = useState<ViewId>("home");
   const [noticeOpen, setNoticeOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedSubject, setSelectedSubject] = useState(subjectsFromSchedule()[0]?.subject ?? "혁신가 스토리");
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
@@ -1006,6 +1016,18 @@ export function IntranetDashboard({
   const [cardNewsPending, setCardNewsPending] = useState(false);
 
   const navItems = navBase.filter((item) => item.id !== "manage" || teacher);
+  const activeNavItem = navItems.find((item) => item.id === activeView) ?? navItems[0];
+  const mobilePrimaryNav = navItems.filter((item) =>
+    mobilePrimaryNavIds.includes(item.id),
+  );
+  const mobileMoreNav = navItems.filter(
+    (item) => !mobilePrimaryNavIds.includes(item.id),
+  );
+  const mobileMoreItems = [
+    ...mobileMoreNav,
+    { id: "profile", label: "내 정보", icon: UserCircle },
+  ] satisfies { id: ViewId; label: string; icon: typeof LayoutDashboard }[];
+  const mobileMoreActive = mobileMoreItems.some((item) => item.id === activeView);
   const allBoardItems = [...teacherPosts, ...boardItems];
   const allEvents = [...teacherEvents, ...calendarEvents];
   const subjectFolders = useMemo(() => subjectsFromSchedule(), []);
@@ -1088,6 +1110,12 @@ export function IntranetDashboard({
   }
 
   function openView(view: ViewId) {
+    setMobileMoreOpen(false);
+    setNoticeOpen(false);
+    if (view !== "home") {
+      setMobileSearchOpen(false);
+    }
+
     if (view === "manage" && !teacher) {
       notify("교사용 운영 화면은 교사 계정에서만 열 수 있습니다.");
       setActiveView("home");
@@ -1189,7 +1217,7 @@ export function IntranetDashboard({
   }
 
   return (
-    <main className="min-h-dvh bg-[#f4f6fa] pb-20 text-zinc-950">
+    <main className="min-h-dvh bg-[#f4f6fa] pb-44 text-zinc-950 xl:pb-20">
       <ActivityHeartbeat page="/" />
       <aside className="fixed left-0 top-0 z-30 hidden h-dvh w-72 border-r border-zinc-200 bg-white xl:block">
         <div className="grid-field-dark h-44 p-6 text-white">
@@ -1237,7 +1265,7 @@ export function IntranetDashboard({
 
       <div className="xl:pl-72">
         <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/95 backdrop-blur">
-          <div className="flex h-16 items-center justify-between px-4 md:px-8">
+          <div className="hidden h-16 items-center justify-between px-8 xl:flex">
             <BrandMark compact className="min-w-0" />
             <div className="flex items-center gap-2">
               <button
@@ -1301,7 +1329,101 @@ export function IntranetDashboard({
               </form>
             </div>
           </div>
-          <nav aria-label="모바일 인트라넷 메뉴" className="flex gap-2 overflow-x-auto border-t border-zinc-100 px-4 py-2 md:px-8 xl:hidden">
+          <div className="flex min-h-16 items-center justify-between gap-3 px-4 py-3 xl:hidden">
+            <button
+              type="button"
+              onClick={() => openView("home")}
+              className="min-w-0 text-left"
+              aria-label="홈으로 이동"
+            >
+              <p className="brand-display text-[10px] font-black uppercase tracking-[0.24em] text-zinc-400">
+                NTRANET
+              </p>
+              <h1 className="mt-0.5 truncate text-2xl font-black tracking-normal">
+                {activeNavItem?.label ?? "홈"}
+              </h1>
+            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                aria-label="검색"
+                onClick={() => {
+                  openView("home");
+                  setMobileSearchOpen((value) => !value);
+                }}
+                className="flex h-10 w-10 items-center justify-center border border-zinc-200 bg-white transition active:bg-zinc-100"
+              >
+                <Search size={19} />
+              </button>
+              <button
+                type="button"
+                aria-label="알림"
+                onClick={() => setNoticeOpen((value) => !value)}
+                className="relative flex h-10 w-10 items-center justify-center border border-zinc-200 bg-white transition active:bg-zinc-100"
+              >
+                <Bell size={19} />
+                {notices.length ? (
+                  <span className="absolute right-1.5 top-1.5 h-2 w-2 bg-[#D6589F]" />
+                ) : null}
+              </button>
+              <button
+                type="button"
+                aria-label="내 정보"
+                onClick={() => openView("profile")}
+                className="brand-gradient flex h-10 w-10 items-center justify-center text-sm font-black text-zinc-950"
+              >
+                {profile.name.slice(0, 1)}
+              </button>
+            </div>
+          </div>
+
+          {mobileSearchOpen ? (
+            <div className="border-t border-zinc-100 px-4 pb-3 xl:hidden">
+              <label className="flex h-11 items-center gap-2 border border-zinc-300 bg-zinc-50 px-3">
+                <Search size={16} className="text-zinc-500" />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="공지, 과제, 과목 검색"
+                  className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {noticeOpen ? (
+            <div className="absolute right-4 top-[72px] z-50 w-[min(360px,calc(100vw-24px))] border border-zinc-200 bg-white p-4 shadow-[0_24px_80px_rgba(12,18,30,0.16)] xl:hidden">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-black">알림</h2>
+                <button
+                  type="button"
+                  onClick={() => setNoticeOpen(false)}
+                  className="flex h-7 w-7 items-center justify-center border border-zinc-200"
+                  aria-label="알림 닫기"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+              <div className="mt-3 max-h-80 space-y-2 overflow-auto thin-scrollbar">
+                {notices.map((notice) => (
+                  <button
+                    key={notice.id}
+                    type="button"
+                    onClick={() => {
+                      setNoticeOpen(false);
+                      openView(notice.type === "과제" ? "assignments" : "home");
+                    }}
+                    className="w-full border border-zinc-100 bg-zinc-50 p-3 text-left hover:border-zinc-950 hover:bg-white"
+                  >
+                    <div className="text-xs font-bold text-zinc-500">{notice.teacher}</div>
+                    <div className="mt-1 line-clamp-2 text-sm font-black">{notice.title}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <nav aria-label="모바일 인트라넷 메뉴" className="hidden gap-2 overflow-x-auto border-t border-zinc-100 px-4 py-2 md:px-8 xl:hidden">
             {navItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -1322,7 +1444,7 @@ export function IntranetDashboard({
         </header>
 
         {activeView === "home" ? (
-          <section className="mx-auto grid h-[calc(100dvh-116px)] max-w-[1920px] gap-5 overflow-hidden p-4 md:p-6 lg:grid-cols-[minmax(0,1.25fr)_380px] 2xl:p-8">
+          <section className="mx-auto grid min-h-[calc(100dvh-180px)] max-w-[1920px] gap-5 overflow-visible p-4 pb-40 md:p-6 md:pb-40 lg:grid-cols-[minmax(0,1.25fr)_380px] xl:h-[calc(100dvh-116px)] xl:overflow-hidden xl:pb-6 2xl:p-8">
             <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-5">
               <div className="grid-field-dark relative overflow-hidden border border-zinc-800 p-5 text-white md:p-7">
                 <div className="brand-gradient absolute left-0 top-0 h-1 w-full" />
@@ -2141,6 +2263,94 @@ export function IntranetDashboard({
           </section>
         ) : null}
 
+        {mobileMoreOpen ? (
+          <div className="fixed bottom-40 left-4 right-4 z-50 border border-zinc-200 bg-white p-4 shadow-[0_24px_80px_rgba(12,18,30,0.18)] xl:hidden">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="brand-display text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400">
+                  Menu
+                </p>
+                <h2 className="mt-1 text-lg font-black">더보기</h2>
+              </div>
+              <button
+                type="button"
+                aria-label="더보기 닫기"
+                onClick={() => setMobileMoreOpen(false)}
+                className="flex h-9 w-9 items-center justify-center border border-zinc-200"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {mobileMoreItems.map((item) => {
+                const Icon = item.icon;
+                const selected = activeView === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => openView(item.id)}
+                    className={`flex h-12 items-center gap-3 border px-3 text-left text-sm font-black transition ${
+                      selected
+                        ? "border-zinc-950 bg-zinc-950 text-white"
+                        : "border-zinc-200 bg-white text-zinc-700 active:bg-zinc-100"
+                    }`}
+                  >
+                    <Icon size={18} />
+                    <span className="min-w-0 truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <form action={logoutAction} className="mt-3">
+              <button
+                type="submit"
+                className="flex h-11 w-full items-center justify-center gap-2 border border-zinc-300 text-sm font-black transition active:bg-zinc-100"
+              >
+                <LockKeyhole size={17} />
+                로그아웃
+              </button>
+            </form>
+          </div>
+        ) : null}
+
+        <nav
+          aria-label="모바일 하단 메뉴"
+          className="fixed bottom-16 left-4 right-4 z-50 flex items-center justify-around border border-zinc-200 bg-white/96 px-2 py-2 shadow-[0_18px_60px_rgba(18,22,33,0.18)] backdrop-blur xl:hidden"
+        >
+          {mobilePrimaryNav.map((item) => {
+            const Icon = item.icon;
+            const selected = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => openView(item.id)}
+                className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-black transition ${
+                  selected
+                    ? "bg-zinc-100 text-zinc-950"
+                    : "text-zinc-500 active:bg-zinc-50"
+                }`}
+              >
+                <Icon size={22} strokeWidth={2.2} />
+                <span className="max-w-full truncate">{item.label}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileMoreOpen((value) => !value)}
+            className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-black transition ${
+              mobileMoreActive || mobileMoreOpen
+                ? "bg-zinc-100 text-zinc-950"
+                : "text-zinc-500 active:bg-zinc-50"
+            }`}
+          >
+            <Menu size={22} strokeWidth={2.2} />
+            <span>더보기</span>
+          </button>
+        </nav>
+
         <footer className="fixed bottom-0 left-0 right-0 z-30 border-t border-zinc-200 bg-white/95 px-4 py-3 text-xs text-zinc-500 backdrop-blur md:px-8 xl:left-72">
           <div className="mx-auto flex max-w-[1920px] flex-col gap-1 md:flex-row md:items-center md:justify-between">
             <div className="font-semibold">@NC SCHOOL INTERNAL</div>
@@ -2148,7 +2358,7 @@ export function IntranetDashboard({
           </div>
         </footer>
         {actionNotice ? (
-          <div className="fixed bottom-20 right-4 z-40 max-w-sm border border-zinc-200 bg-white p-4 text-sm font-bold text-zinc-800 shadow-[0_16px_50px_rgba(18,22,33,0.14)] md:right-8">
+          <div className="fixed bottom-44 right-4 z-40 max-w-sm border border-zinc-200 bg-white p-4 text-sm font-bold text-zinc-800 shadow-[0_16px_50px_rgba(18,22,33,0.14)] md:bottom-20 md:right-8">
             <div className="flex items-start gap-3">
               <Bell size={18} className="mt-0.5 shrink-0 text-zinc-500" />
               <div className="min-w-0 flex-1 leading-6">{actionNotice}</div>
