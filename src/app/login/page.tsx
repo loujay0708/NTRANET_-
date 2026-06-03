@@ -6,6 +6,36 @@ import { LoginForm } from "@/components/login-form";
 import { getSession } from "@/lib/session";
 import { configuredUsersCount } from "@/lib/users";
 
+function googleErrorMessage(error: string | undefined) {
+  if (!error) {
+    return null;
+  }
+
+  const isLocal = process.env.NODE_ENV !== "production";
+
+  if (error === "google-not-configured" && isLocal) {
+    return "로컬 Google OAuth 환경변수가 비어 있습니다. .env.local의 GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI를 Google Cloud Console 값으로 다시 채워주세요.";
+  }
+
+  if (error === "google-token" && isLocal) {
+    return "Google 토큰 교환에 실패했습니다. .env.local의 GOOGLE_REDIRECT_URI가 Google Cloud Console의 허용된 리디렉션 URI와 완전히 같은지 확인하세요.";
+  }
+
+  if (error === "google-denied") {
+    return "승인된 NTRANET 계정 이메일만 Google 로그인으로 접근할 수 있습니다.";
+  }
+
+  if (error === "teacher-required") {
+    return "교사용 화면은 교사 또는 대표 권한이 있는 계정만 들어갈 수 있습니다.";
+  }
+
+  if (error.startsWith("google")) {
+    return "Google 로그인을 사용할 수 없습니다. 관리자에게 OAuth 설정 확인을 요청하세요.";
+  }
+
+  return null;
+}
+
 export default async function LoginPage({
   searchParams,
 }: {
@@ -18,7 +48,7 @@ export default async function LoginPage({
   }
 
   const params = await searchParams;
-  const googleError = params.error?.startsWith("google") || params.error === "teacher-required";
+  const googleError = googleErrorMessage(params.error);
   const userCount = configuredUsersCount();
 
   return (
@@ -86,7 +116,7 @@ export default async function LoginPage({
               </p>
               {googleError ? (
                 <div className="mt-5 border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700">
-                  Google 로그인을 사용할 수 없습니다. Google Cloud OAuth Client ID/Secret과 허용된 리디렉션 URL을 확인하세요.
+                  {googleError}
                 </div>
               ) : null}
               <div className="mt-6">

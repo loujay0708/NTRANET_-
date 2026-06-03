@@ -7,6 +7,11 @@ NTRANET uses a server-side OAuth flow and only requests `openid email`.
 - Local: `http://localhost:3456/api/auth/google/callback`
 - Production: `https://ntranet.vercel.app/api/auth/google/callback`
 
+## Authorized JavaScript origins
+
+- Local: `http://localhost:3456`
+- Production: `https://ntranet.vercel.app`
+
 ## Required environment variables
 
 Local `.env.local`:
@@ -16,6 +21,12 @@ GOOGLE_CLIENT_ID=your-google-web-client-id.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=your-google-web-client-secret
 GOOGLE_REDIRECT_URI=http://localhost:3456/api/auth/google/callback
 ```
+
+Vercel sensitive variables are not a reliable way to recover the local secret.
+If `vercel env pull .env.local --environment=production` writes
+`GOOGLE_CLIENT_ID=""` or `GOOGLE_CLIENT_SECRET=""`, copy the Client ID and
+Client Secret again from the Google Cloud Console OAuth client. Do not commit
+`.env.local`.
 
 Vercel Production:
 
@@ -36,6 +47,23 @@ the new encrypted environment variables.
 
 Google OAuth is only for user sign-in. Archive source import uses a separate
 Google Docs service account; see `docs/archive-google-docs-sync.md`.
+
+## Local verification
+
+After editing `.env.local`, restart the dev server. Next.js only reads env files
+when the server starts.
+
+```powershell
+npm run dev -- -p 3456
+curl.exe -I -L --max-redirs 0 "http://localhost:3456/api/auth/google/start?audience=student"
+```
+
+Expected result after local credentials are present:
+
+```text
+HTTP/1.1 307 Temporary Redirect
+location: https://accounts.google.com/o/oauth2/v2/auth...
+```
 
 ## Verification
 
