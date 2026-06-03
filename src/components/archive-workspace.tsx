@@ -768,6 +768,7 @@ export function ArchiveWorkspace({
         levelLabel={archiveLevelLabel}
         returnHref={returnHref}
         returnLabel={returnLabel}
+        adminNav={returnHref === "/admin/representative"}
         subtle={!hasVisibleArchiveMaterial}
       />
 
@@ -1552,13 +1553,22 @@ function ArchiveHeader({
   levelLabel,
   returnHref,
   returnLabel,
+  adminNav = false,
   subtle = false,
 }: {
   levelLabel: string;
   returnHref: string;
   returnLabel: string;
+  adminNav?: boolean;
   subtle?: boolean;
 }) {
+  const adminNavItems = [
+    ["Archive", "/archive?from=admin"],
+    ["Audit", "/admin/archive-audit"],
+    ["Access", "/admin/access"],
+    ["System", "/admin/system"],
+  ];
+
   return (
     <header className="sticky top-0 z-20 border-b border-white/10 bg-zinc-950 text-white">
       <div className="brand-gradient h-1 w-full" />
@@ -1585,9 +1595,32 @@ function ArchiveHeader({
             </div>
           </div>
         </div>
-        <div className="brand-display hidden items-center gap-2 border border-white/15 px-3 py-2 text-[11px] font-black uppercase tracking-[0.16em] text-white/70 md:flex">
-          <ShieldCheck size={15} />
-          {levelLabel}
+        <div className="flex items-center gap-2">
+          {adminNav ? (
+            <nav
+              aria-label="Admin navigation"
+              className="hidden items-center gap-2 lg:flex"
+            >
+              {adminNavItems.map(([label, href]) => (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={label === "Archive" ? "page" : undefined}
+                  className={`brand-display border px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] transition ${
+                    label === "Archive"
+                      ? "border-white bg-white text-zinc-950"
+                      : "border-white/15 text-white/70 hover:bg-white hover:text-zinc-950"
+                  }`}
+                >
+                  {label}
+                </Link>
+              ))}
+            </nav>
+          ) : null}
+          <div className="brand-display hidden items-center gap-2 border border-white/15 px-3 py-2 text-[11px] font-black uppercase tracking-[0.16em] text-white/70 md:flex">
+            <ShieldCheck size={15} />
+            {levelLabel}
+          </div>
         </div>
       </div>
     </header>

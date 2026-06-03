@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ActivityHeartbeat } from "@/components/activity-heartbeat";
-import { BrandMark } from "@/components/brand-mark";
+import { AdminNav } from "@/components/admin-nav";
 import { canUseRepresentativeConsole } from "@/lib/admin-policy";
 import { recordSessionActivity } from "@/lib/activity-store";
 import {
@@ -108,25 +107,7 @@ export default async function RepresentativeConsolePage({
   return (
     <main className="grid-field-light min-h-screen bg-[#f4f6fa] px-4 py-6 text-zinc-950 md:px-8 2xl:px-10">
       <ActivityHeartbeat page="/admin/representative" />
-      <header className="mx-auto mb-6 flex w-full max-w-[1920px] items-center justify-between gap-4">
-        <BrandMark compact />
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {[
-            ["Archive", "/archive?from=admin"],
-            ["Audit", "/admin/archive-audit"],
-            ["Access", "/admin/access"],
-            ["System", "/admin/system"],
-          ].map(([label, href]) => (
-            <Link
-              key={href}
-              href={href}
-              className="brand-display border border-zinc-300 bg-white px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
-            >
-              {label}
-            </Link>
-          ))}
-        </div>
-      </header>
+      <AdminNav />
 
       <section className="mx-auto w-full max-w-[1920px] border border-zinc-200 bg-white shadow-[0_24px_70px_rgba(18,22,33,0.08)]">
         <div className="border-b border-zinc-200 p-5 md:p-6">

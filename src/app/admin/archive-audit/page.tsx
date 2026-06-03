@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AdminNav } from "@/components/admin-nav";
 import { AuditLocationMap } from "@/components/audit-location-map";
-import { BrandMark } from "@/components/brand-mark";
 import { canInspectArchiveAudit } from "@/lib/admin-policy";
 import {
   listArchiveAuditEvents,
@@ -64,23 +63,7 @@ export default async function ArchiveAuditPage() {
 
   return (
     <main className="grid-field-light min-h-screen bg-[#f4f6fa] px-4 py-6 text-zinc-950 md:px-8 2xl:px-10">
-      <header className="mx-auto mb-6 flex w-full max-w-[1920px] items-center justify-between gap-4">
-        <BrandMark compact />
-        <div className="flex items-center gap-2">
-          <Link
-            href="/archive?from=admin"
-            className="brand-display border border-zinc-300 bg-white px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
-          >
-            Archive
-          </Link>
-          <Link
-            href="/admin/representative"
-            className="brand-display border border-zinc-300 bg-white px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
-          >
-            Console
-          </Link>
-        </div>
-      </header>
+      <AdminNav active="audit" />
 
       <AuditLocationMap points={locationPoints} />
 

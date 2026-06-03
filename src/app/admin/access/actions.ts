@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import type { AccessLevel } from "@/lib/access-policy";
 import { hasScope } from "@/lib/access-policy";
 import { getSession } from "@/lib/session";
-import { updateStudentAccess } from "@/lib/auth-store";
+import { updateStudentAccess, updateTeacherAccess } from "@/lib/auth-store";
 
 export async function updateStudentAccessAction(formData: FormData) {
   const session = await getSession();
@@ -29,6 +29,31 @@ export async function updateStudentAccessAction(formData: FormData) {
   await updateStudentAccess(subjectId, {
     assignedEmail: assignedEmail || null,
     level,
+    status,
+  });
+  revalidatePath("/admin/access");
+}
+
+export async function updateTeacherAccessAction(formData: FormData) {
+  const session = await getSession();
+
+  if (!hasScope(session, "admin:manage")) {
+    redirect("/login");
+  }
+
+  const teacherId = String(formData.get("teacherId") ?? "");
+  const assignedEmail = String(formData.get("assignedEmail") ?? "").trim();
+  const status = String(formData.get("status") ?? "active") as
+    | "active"
+    | "leave"
+    | "suspended";
+
+  if (!teacherId) {
+    return;
+  }
+
+  await updateTeacherAccess(teacherId, {
+    assignedEmail: assignedEmail || null,
     status,
   });
   revalidatePath("/admin/access");

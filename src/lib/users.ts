@@ -10,6 +10,7 @@ import {
 import {
   authenticateStoredAccount,
   findStoredAccountUserByEmail,
+  findTeacherAccessUserByEmail,
 } from "./auth-store";
 
 type UserRecord = SessionUser & {
@@ -173,7 +174,10 @@ export async function findUserByEmail(email: string) {
     };
   }
 
-  return findStoredAccountUserByEmail(email);
+  return (
+    (await findTeacherAccessUserByEmail(email)) ??
+    findStoredAccountUserByEmail(email)
+  );
 }
 
 export function makeUser(

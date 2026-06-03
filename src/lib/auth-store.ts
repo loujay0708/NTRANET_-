@@ -17,12 +17,30 @@ import {
   normalizeStudentName,
   type AllowedStudent,
 } from "./student-registry";
+import {
+  createTeacherId,
+  listAllowedTeachers,
+  normalizeTeacherName,
+  type AllowedTeacher,
+} from "./teacher-registry";
 
 export type StudentAccessRecord = {
   subjectId: string;
   name: string;
   cohort: string;
   grade: string;
+  status: "active" | "leave" | "suspended";
+  level: AccessLevel;
+  scopes: AccessScope[];
+  assignedEmail: string | null;
+  emailVerifiedAt: string | null;
+  updatedAt: string;
+};
+
+export type TeacherAccessRecord = {
+  teacherId: string;
+  name: string;
+  title: string;
   status: "active" | "leave" | "suspended";
   level: AccessLevel;
   scopes: AccessScope[];
@@ -50,6 +68,7 @@ type VerificationRecord = {
 
 type AuthStoreData = {
   students: StudentAccessRecord[];
+  teachers: TeacherAccessRecord[];
   accounts: AuthAccountRecord[];
   verifications: VerificationRecord[];
 };
@@ -119,14 +138,115 @@ function studentFromAllowed(student: AllowedStudent): StudentAccessRecord {
   };
 }
 
+function teacherFromAllowed(teacher: AllowedTeacher): TeacherAccessRecord {
+  const now = new Date().toISOString();
+  const status = teacher.status === "leave" ? "leave" : "active";
+
+  return {
+    teacherId: `teacher-${createTeacherId(teacher)}`,
+    name: teacher.name,
+    title: teacher.title,
+    status,
+    level: 0,
+    scopes: [],
+    assignedEmail: null,
+    emailVerifiedAt: null,
+    updatedAt: now,
+  };
+}
+
 function seedStudents(data: AuthStoreData) {
+  data.students ??= [];
+  data.accounts ??= [];
+  data.verifications ??= [];
   const existingIds = new Set(data.students.map((student) => student.subjectId));
 
   for (const allowed of listAllowedStudents()) {
     const student = studentFromAllowed(allowed);
+    const existingById = data.students.find(
+      (item) => item.subjectId === student.subjectId,
+    );
+    const existingByName = data.students.find(
+      (item) =>
+        item.subjectId !== student.subjectId &&
+        normalizeStudentName(item.name) === normalizeStudentName(student.name),
+    );
+
+    if (existingById) {
+      existingById.name = student.name;
+      existingById.cohort = student.cohort;
+      existingById.grade = student.grade;
+      existingById.updatedAt = new Date().toISOString();
+      continue;
+    }
+
+    if (existingByName && !existingIds.has(student.subjectId)) {
+      const previousId = existingByName.subjectId;
+
+      existingByName.subjectId = student.subjectId;
+      existingByName.name = student.name;
+      existingByName.cohort = student.cohort;
+      existingByName.grade = student.grade;
+      existingByName.updatedAt = new Date().toISOString();
+      data.accounts = data.accounts.map((account) =>
+        account.subjectId === previousId
+          ? { ...account, subjectId: student.subjectId }
+          : account,
+      );
+      data.verifications = data.verifications.map((verification) =>
+        verification.subjectId === previousId
+          ? { ...verification, subjectId: student.subjectId }
+          : verification,
+      );
+      existingIds.add(student.subjectId);
+      continue;
+    }
 
     if (!existingIds.has(student.subjectId)) {
       data.students.push(student);
+      existingIds.add(student.subjectId);
+    }
+  }
+}
+
+function seedTeachers(data: AuthStoreData) {
+  data.teachers ??= [];
+  const existingIds = new Set(data.teachers.map((teacher) => teacher.teacherId));
+
+  for (const allowed of listAllowedTeachers()) {
+    const teacher = teacherFromAllowed(allowed);
+    const existingById = data.teachers.find(
+      (item) => item.teacherId === teacher.teacherId,
+    );
+    const existingByName = data.teachers.find(
+      (item) =>
+        item.teacherId !== teacher.teacherId &&
+        normalizeTeacherName(item.name) === normalizeTeacherName(teacher.name),
+    );
+
+    if (existingById) {
+      existingById.name = teacher.name;
+      existingById.title = teacher.title;
+      existingById.level = 0;
+      existingById.scopes = [];
+      existingById.updatedAt = new Date().toISOString();
+      continue;
+    }
+
+    if (existingByName && !existingIds.has(teacher.teacherId)) {
+      existingByName.teacherId = teacher.teacherId;
+      existingByName.name = teacher.name;
+      existingByName.title = teacher.title;
+      existingByName.level = 0;
+      existingByName.scopes = [];
+      existingByName.updatedAt = new Date().toISOString();
+      existingIds.add(teacher.teacherId);
+      continue;
+    }
+
+    if (!existingIds.has(teacher.teacherId)) {
+      data.teachers.push(teacher);
+      existingIds.add(teacher.teacherId);
     }
   }
 }
@@ -135,10 +255,12 @@ async function readLocalData() {
   if (hasCloudflareStore()) {
     const data = await readCloudflareStore<AuthStoreData>("auth-store", {
       students: [],
+      teachers: [],
       accounts: [],
       verifications: [],
     });
     seedStudents(data);
+    seedTeachers(data);
     await writeLocalData(data);
     return data;
   }
@@ -150,15 +272,18 @@ async function readLocalData() {
       await fs.readFile(localStorePath, "utf8"),
     ) as AuthStoreData;
     seedStudents(data);
+    seedTeachers(data);
     await writeLocalData(data);
     return data;
   } catch {
     const data = {
       students: [],
+      teachers: [],
       accounts: [],
       verifications: [],
     } satisfies AuthStoreData;
     seedStudents(data);
+    seedTeachers(data);
     await writeLocalData(data);
     return data;
   }
@@ -217,6 +342,22 @@ function rowToStudent(row: Record<string, unknown>): StudentAccessRecord {
   };
 }
 
+function rowToTeacher(row: Record<string, unknown>): TeacherAccessRecord {
+  return {
+    teacherId: String(row.teacher_id),
+    name: String(row.name),
+    title: String(row.title),
+    status: String(row.status) as TeacherAccessRecord["status"],
+    level: Number(row.level) as AccessLevel,
+    scopes: parseScopes(row.scopes),
+    assignedEmail: row.assigned_email ? String(row.assigned_email) : null,
+    emailVerifiedAt: row.email_verified_at
+      ? String(row.email_verified_at)
+      : null,
+    updatedAt: String(row.updated_at),
+  };
+}
+
 function rowToAccount(row: Record<string, unknown>): AuthAccountRecord {
   return {
     subjectId: String(row.subject_id),
@@ -249,6 +390,17 @@ function userFromStudent(student: StudentAccessRecord, email: string) {
   } satisfies SessionUser;
 }
 
+function userFromTeacher(teacher: TeacherAccessRecord, email: string) {
+  return {
+    id: teacher.teacherId,
+    email,
+    name: teacher.name,
+    role: `NCS faculty · ${teacher.title}`,
+    level: teacher.level,
+    scopes: teacher.scopes,
+  } satisfies SessionUser;
+}
+
 async function ensureSqlSchema() {
   const sql = await getSql();
 
@@ -265,6 +417,19 @@ async function ensureSqlSchema() {
       status TEXT NOT NULL DEFAULT 'active',
       level INTEGER NOT NULL DEFAULT 1,
       scopes JSONB NOT NULL DEFAULT '["intranet:read"]',
+      assigned_email TEXT UNIQUE,
+      email_verified_at TEXT,
+      updated_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS teacher_access (
+      teacher_id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      title TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      level INTEGER NOT NULL DEFAULT 0,
+      scopes JSONB NOT NULL DEFAULT '[]',
       assigned_email TEXT UNIQUE,
       email_verified_at TEXT,
       updated_at TEXT NOT NULL
@@ -310,6 +475,31 @@ async function ensureSqlSchema() {
     `;
   }
 
+  for (const allowed of listAllowedTeachers()) {
+    const teacher = teacherFromAllowed(allowed);
+    await sql`
+      INSERT INTO teacher_access (
+        teacher_id, name, title, status, level, scopes, updated_at
+      )
+      VALUES (
+        ${teacher.teacherId},
+        ${teacher.name},
+        ${teacher.title},
+        ${teacher.status},
+        ${teacher.level},
+        ${JSON.stringify(teacher.scopes)},
+        ${teacher.updatedAt}
+      )
+      ON CONFLICT (teacher_id)
+      DO UPDATE SET
+        name = EXCLUDED.name,
+        title = EXCLUDED.title,
+        level = 0,
+        scopes = '[]',
+        updated_at = EXCLUDED.updated_at
+    `;
+  }
+
   return sql;
 }
 
@@ -337,6 +527,27 @@ export async function listStudentAccess() {
   );
 }
 
+export async function listTeacherAccess() {
+  const sql = await ensureSqlSchema();
+
+  if (sql) {
+    const rows = await sql`
+      SELECT * FROM teacher_access
+      ORDER BY name
+    `;
+    return rows.map((row) => rowToTeacher(row as Record<string, unknown>));
+  }
+
+  if (!canUseLocalStore()) {
+    return listAllowedTeachers().map((teacher) => teacherFromAllowed(teacher));
+  }
+
+  const data = await readLocalData();
+  return data.teachers.sort((a, b) =>
+    `${a.name}${a.title}`.localeCompare(`${b.name}${b.title}`, "ko-KR"),
+  );
+}
+
 export async function findStudentAccessByName(name: string) {
   const normalizedName = normalizeStudentName(name);
   const students = await listStudentAccess();
@@ -344,6 +555,44 @@ export async function findStudentAccessByName(name: string) {
   return students.find(
     (student) => normalizeStudentName(student.name) === normalizedName,
   );
+}
+
+export async function findTeacherAccessUserByEmail(email: string) {
+  const normalized = normalizeEmail(email);
+  const sql = await ensureSqlSchema();
+
+  if (sql) {
+    const rows = await sql`
+      SELECT * FROM teacher_access
+      WHERE assigned_email = ${normalized}
+      LIMIT 1
+    `;
+    const teacher = rows[0]
+      ? rowToTeacher(rows[0] as Record<string, unknown>)
+      : null;
+
+    return teacher && teacher.status === "active"
+      ? userFromTeacher(teacher, normalized)
+      : null;
+  }
+
+  if (!canUseLocalStore()) {
+    const teacher = listAllowedTeachers()
+      .map((item) => teacherFromAllowed(item))
+      .find((item) => normalizeEmail(item.assignedEmail ?? "") === normalized);
+    return teacher && teacher.status === "active"
+      ? userFromTeacher(teacher, normalized)
+      : null;
+  }
+
+  const data = await readLocalData();
+  const teacher = data.teachers.find(
+    (item) => item.assignedEmail && normalizeEmail(item.assignedEmail) === normalized,
+  );
+
+  return teacher && teacher.status === "active"
+    ? userFromTeacher(teacher, normalized)
+    : null;
 }
 
 async function getAccountByEmail(email: string) {
@@ -618,6 +867,54 @@ export async function updateStudentAccess(
   );
   data.accounts = data.accounts.filter(
     (account) => account.subjectId !== subjectId,
+  );
+  await writeLocalData(data);
+}
+
+export async function updateTeacherAccess(
+  teacherId: string,
+  patch: {
+    assignedEmail: string | null;
+    status: TeacherAccessRecord["status"];
+  },
+) {
+  const now = new Date().toISOString();
+  const assignedEmail = patch.assignedEmail
+    ? normalizeEmail(patch.assignedEmail)
+    : null;
+  const sql = await ensureSqlSchema();
+
+  if (sql) {
+    await sql`
+      UPDATE teacher_access
+      SET assigned_email = ${assignedEmail},
+          email_verified_at = ${assignedEmail ? now : null},
+          level = 0,
+          scopes = '[]',
+          status = ${patch.status},
+          updated_at = ${now}
+      WHERE teacher_id = ${teacherId}
+    `;
+    return;
+  }
+
+  if (!canUseLocalStore()) {
+    throw databaseRequiredError();
+  }
+
+  const data = await readLocalData();
+  data.teachers = data.teachers.map((teacher) =>
+    teacher.teacherId === teacherId
+      ? {
+          ...teacher,
+          assignedEmail,
+          emailVerifiedAt: assignedEmail ? now : null,
+          level: 0,
+          scopes: [],
+          status: patch.status,
+          updatedAt: now,
+        }
+      : teacher,
   );
   await writeLocalData(data);
 }
