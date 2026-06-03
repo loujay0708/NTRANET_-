@@ -9,10 +9,7 @@ export type LoginState = {
 };
 
 function isTeacherLike(user: NonNullable<Awaited<ReturnType<typeof authenticateUser>>>) {
-  return (
-    user.level >= 2 ||
-    /teacher|faculty|admin|ops|교사|선생/i.test(user.role)
-  );
+  return /teacher|faculty|ops|교사|선생/i.test(user.role);
 }
 
 function isRootLike(user: NonNullable<Awaited<ReturnType<typeof authenticateUser>>>) {

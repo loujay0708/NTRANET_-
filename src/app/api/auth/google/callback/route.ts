@@ -28,10 +28,7 @@ async function getBaseUrl() {
 type AuthenticatedGoogleUser = NonNullable<Awaited<ReturnType<typeof authenticateGoogleUser>>>;
 
 function isTeacherLike(user: AuthenticatedGoogleUser) {
-  return (
-    user.level >= 2 ||
-    /teacher|faculty|admin|교사|선생|ops/i.test(user.role)
-  );
+  return /teacher|faculty|ops|교사|선생/i.test(user.role);
 }
 
 function isRootLike(user: AuthenticatedGoogleUser) {
