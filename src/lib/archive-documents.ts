@@ -99,6 +99,41 @@ function splitNames(value: string) {
     .filter(Boolean);
 }
 
+function decodeArchiveEntities(value: string) {
+  const namedEntities: Record<string, string> = {
+    amp: "&",
+    apos: "'",
+    gt: ">",
+    lt: "<",
+    nbsp: " ",
+    quot: "\"",
+  };
+
+  return value
+    .replace(/&#(\d+);/g, (_, decimal: string) =>
+      String.fromCodePoint(Number(decimal)),
+    )
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) =>
+      String.fromCodePoint(Number.parseInt(hex, 16)),
+    )
+    .replace(
+      /&([a-z]+);/gi,
+      (match, key: string) => namedEntities[key.toLowerCase()] ?? match,
+    );
+}
+
+export function plainArchiveText(content: string) {
+  return decodeArchiveEntities(
+    content
+      .replace(/<\s*br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|h[1-6]|li|td|th|tr|div|pre|table)>/gi, "\n")
+      .replace(/<[^>]+>/g, ""),
+  )
+    .replace(/\u00a0/g, " ")
+    .replace(/[ \t]+\n/g, "\n")
+    .trim();
+}
+
 function grantedPolicyIds(policies: PolicyWithGrant[]) {
   return new Set(policies.filter((policy) => policy.granted).map((policy) => policy.id));
 }
@@ -143,33 +178,35 @@ export function approvalRequiredForLevel(level: ArchiveAccessLevel) {
 }
 
 export function folderForArchiveContent(content: string): ArchiveFolderId {
-  if (content.includes("선거") || content.includes("투표")) {
+  const plainText = plainArchiveText(content);
+
+  if (plainText.includes("선거") || plainText.includes("투표")) {
     return "election";
   }
 
   if (
-    content.includes("해고") ||
-    content.includes("교사-학생") ||
-    content.includes("학부모") ||
-    content.includes("인사")
+    plainText.includes("해고") ||
+    plainText.includes("교사-학생") ||
+    plainText.includes("학부모") ||
+    plainText.includes("인사")
   ) {
     return "people";
   }
 
   if (
-    content.includes("재정") ||
-    content.includes("운영") ||
-    content.includes("종합 평가") ||
-    content.includes("커리큘럼")
+    plainText.includes("재정") ||
+    plainText.includes("운영") ||
+    plainText.includes("종합 평가") ||
+    plainText.includes("커리큘럼")
   ) {
     return "operations";
   }
 
   if (
-    content.includes("행정") ||
-    content.includes("권력") ||
-    content.includes("이사장") ||
-    content.includes("통제")
+    plainText.includes("행정") ||
+    plainText.includes("권력") ||
+    plainText.includes("이사장") ||
+    plainText.includes("통제")
   ) {
     return "governance";
   }
@@ -179,7 +216,7 @@ export function folderForArchiveContent(content: string): ArchiveFolderId {
 
 export function titleForArchiveContent(content: string, index: number) {
   return (
-    content
+    plainArchiveText(content)
       .split("\n")
       .map((line) => line.trim())
       .find(
@@ -196,7 +233,7 @@ export function titleForArchiveContent(content: string, index: number) {
 export function extractExcludedSubjectNames(content: string) {
   const names = new Set<string>();
 
-  for (const line of content.split(/\r?\n/g)) {
+  for (const line of plainArchiveText(content).split(/\r?\n/g)) {
     const normalizedLine = line.trim();
     const matchedLabel = explicitExclusionLabels.find((label) =>
       normalizedLine.toLowerCase().startsWith(label.toLowerCase()),
@@ -280,10 +317,11 @@ export function isArchiveDocExcludedForUser(doc: ArchiveDoc, user: SessionUser) 
     return true;
   }
 
-  const normalizedContent = normalizeSubjectName(doc.content);
+  const plainContent = plainArchiveText(doc.content);
+  const normalizedContent = normalizeSubjectName(plainContent);
   const contentMentionsUser = normalizedContent.includes(userName);
   const hasSelfExclusionSignal = selfExclusionSignals.some((signal) =>
-    doc.content.includes(signal),
+    plainContent.includes(signal),
   );
 
   return doc.folderId === "people" && contentMentionsUser && hasSelfExclusionSignal;

@@ -1,0 +1,48 @@
+# Archive Google Docs sync
+
+The archive keeps sensitive source text out of the repository. At runtime the
+server tries these sources in order:
+
+1. Google Docs API with `includeTabsContent=true`
+2. public Google Docs HTML export URL
+3. encrypted local vault file
+
+The API path preserves document tabs, headings, bold/italic/underline, font
+size, font family, text color, tables, horizontal rules, and fixed-width tree
+diagrams much better than plain export.
+
+## Required env
+
+```env
+NTRANET_GOOGLE_DOCS_DOCUMENT_ID=1PP57KtEJQCUatPNGnps-NtGWqwbOoGeL6oTCRzU6cvk
+GOOGLE_SERVICE_ACCOUNT_JSON_B64=base64-encoded-google-service-account-json
+```
+
+Keep `NTRANET_GOOGLE_DOCS_HTML_EXPORT_URL` as a fallback if the document can be
+exported publicly or through a controlled share link.
+
+## Service account setup
+
+1. In Google Cloud Console, enable the Google Docs API.
+2. Create a service account and download its JSON key.
+3. Share the source Google Doc with the service account email as Viewer.
+4. Base64-encode the whole JSON file:
+
+```powershell
+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((Get-Content .\service-account.json -Raw)))
+```
+
+5. Add the encoded value to local `.env.local` and Vercel:
+
+```powershell
+vercel env add NTRANET_GOOGLE_DOCS_DOCUMENT_ID production
+vercel env add GOOGLE_SERVICE_ACCOUNT_JSON_B64 production
+```
+
+Redeploy after adding or rotating the service account key.
+
+## Security note
+
+Google login OAuth credentials and the Google Docs service account are separate.
+The login OAuth client signs users into NTRANET. The service account only reads
+the private archive source document on the server.

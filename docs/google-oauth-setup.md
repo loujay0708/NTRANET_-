@@ -34,6 +34,9 @@ https://ntranet.vercel.app/api/auth/google/callback
 After adding or rotating credentials, redeploy production so the runtime picks up
 the new encrypted environment variables.
 
+Google OAuth is only for user sign-in. Archive source import uses a separate
+Google Docs service account; see `docs/archive-google-docs-sync.md`.
+
 ## Verification
 
 Before credentials are configured, `/api/auth/google/start` redirects to:
