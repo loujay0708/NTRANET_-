@@ -39,9 +39,15 @@ export function ActivityHeartbeat({
         : "unsupported",
     );
   const [requestingLocation, setRequestingLocation] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const locationRef = useRef<ClientLocation | null>(null);
   const pageRef = useRef(page);
   const watchIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setHydrated(true), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     pageRef.current = page;
@@ -194,6 +200,7 @@ export function ActivityHeartbeat({
   }, [postActivity, startWatch]);
 
   const canRequestLocation =
+    hydrated &&
     showLocationControl &&
     (permissionState === "prompt" || permissionState === "unknown");
 
@@ -206,12 +213,14 @@ export function ActivityHeartbeat({
       type="button"
       onClick={requestPreciseLocation}
       disabled={requestingLocation}
-      className="fixed bottom-12 right-4 z-40 inline-flex h-9 items-center gap-2 border border-zinc-300 bg-white/92 px-3 text-[11px] font-black text-zinc-700 shadow-[0_14px_40px_rgba(18,22,33,0.16)] backdrop-blur transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:cursor-wait disabled:opacity-65"
+      className="fixed bottom-28 right-4 z-40 inline-flex h-10 w-10 items-center justify-center gap-2 border border-zinc-300 bg-white/92 px-0 text-[11px] font-black text-zinc-700 shadow-[0_14px_40px_rgba(18,22,33,0.16)] backdrop-blur transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:cursor-wait disabled:opacity-65 md:bottom-12 md:w-auto md:px-3"
       aria-label="GPS 위치 동기화 허용"
       title="GPS 권한을 허용하면 감사 지도에 IP보다 정확한 좌표가 표시됩니다."
     >
       <MapPin size={14} />
-      {requestingLocation ? "동기화 중" : "GPS 동기화"}
+      <span className="hidden md:inline">
+        {requestingLocation ? "동기화 중" : "GPS 동기화"}
+      </span>
     </button>
   );
 }

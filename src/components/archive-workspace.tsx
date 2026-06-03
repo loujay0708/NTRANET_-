@@ -34,6 +34,7 @@ import {
   List,
   ListOrdered,
   Loader2,
+  Menu,
   Plus,
   RotateCcw,
   Save,
@@ -46,6 +47,7 @@ import {
   Underline,
   UserCircle,
   UsersRound,
+  X,
 } from "lucide-react";
 import {
   hasScope,
@@ -365,6 +367,7 @@ export function ArchiveWorkspace({
     "operations",
     "source",
   ]);
+  const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -809,7 +812,7 @@ export function ArchiveWorkspace({
   }
 
   return (
-    <main className="grid-field-light min-h-screen bg-[#f3f5f8] pb-40 text-zinc-950">
+    <main className="grid-field-light min-h-screen bg-[#f3f5f8] pb-28 text-zinc-950 md:pb-40">
       <ActivityHeartbeat page="/archive" />
       <ArchiveHeader
         levelLabel={archiveLevelLabel}
@@ -819,8 +822,38 @@ export function ArchiveWorkspace({
         subtle={!hasVisibleArchiveMaterial}
       />
 
+      <div className="border-b border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileTreeOpen(true)}
+          className="inline-flex h-10 items-center gap-2 border border-zinc-300 px-3 text-sm font-black"
+        >
+          <Menu size={17} />
+          문서 탭 열기
+        </button>
+      </div>
+
       <div className="grid min-h-[calc(100vh-64px)] md:grid-cols-[280px_1fr] xl:grid-cols-[330px_1fr]">
-        <aside className="border-r border-zinc-200 bg-white/96 backdrop-blur">
+        {mobileTreeOpen ? (
+          <button
+            type="button"
+            aria-label="문서 사이드바 닫기"
+            onClick={() => setMobileTreeOpen(false)}
+            className="fixed inset-0 z-50 bg-zinc-950/55 md:hidden"
+          />
+        ) : null}
+        <aside className={`fixed inset-y-0 left-0 z-[60] w-[min(86vw,340px)] overflow-y-auto border-r border-zinc-200 bg-white/96 backdrop-blur transition-transform duration-200 md:static md:inset-auto md:z-auto md:w-auto md:translate-x-0 md:overflow-visible ${mobileTreeOpen ? "translate-x-0" : "-translate-x-full"}`}>
+          <div className="flex h-14 items-center justify-between border-b border-zinc-200 px-3 md:hidden">
+            <div className="text-sm font-black">문서 탭</div>
+            <button
+              type="button"
+              aria-label="문서 사이드바 닫기"
+              onClick={() => setMobileTreeOpen(false)}
+              className="flex h-9 w-9 items-center justify-center border border-zinc-200"
+            >
+              <X size={16} />
+            </button>
+          </div>
           <div className="border-b border-zinc-200 p-3 xl:p-4">
             <div className="brand-display flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.22em] text-zinc-500">
               <KeyRound size={15} />
@@ -901,7 +934,10 @@ export function ArchiveWorkspace({
                             key={doc.id}
                             type="button"
                             data-testid={`archive-doc-${doc.id}`}
-                            onClick={() => setActiveDocId(doc.id)}
+                            onClick={() => {
+                              setActiveDocId(doc.id);
+                              setMobileTreeOpen(false);
+                            }}
                             className={`flex w-full items-start gap-2 px-2 py-2 text-left text-sm transition ${
                               doc.id === activeDoc?.id
                                 ? "bg-zinc-950 text-white"

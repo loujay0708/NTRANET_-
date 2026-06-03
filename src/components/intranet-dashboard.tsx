@@ -1147,6 +1147,10 @@ export function IntranetDashboard({
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [mobileAssignmentDetailOpen, setMobileAssignmentDetailOpen] = useState(false);
+  const [mobileResourceDetailOpen, setMobileResourceDetailOpen] = useState(false);
+  const [mobileProjectDetailOpen, setMobileProjectDetailOpen] = useState(false);
+  const [mobileMasterclassDetailOpen, setMobileMasterclassDetailOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedSubject, setSelectedSubject] = useState(subjectsFromSchedule()[0]?.subject ?? "혁신가 스토리");
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
@@ -1247,6 +1251,7 @@ export function IntranetDashboard({
     setSelectedSubject(item.subject);
     setSelectedAssignmentId(item.id);
     openView("assignments");
+    setMobileAssignmentDetailOpen(true);
   }
 
   function notify(message: string) {
@@ -1302,6 +1307,16 @@ export function IntranetDashboard({
     }
     if (view !== "assignments") {
       setSelectedAssignmentId(null);
+      setMobileAssignmentDetailOpen(false);
+    }
+    if (view !== "resources") {
+      setMobileResourceDetailOpen(false);
+    }
+    if (view !== "projects") {
+      setMobileProjectDetailOpen(false);
+    }
+    if (view !== "masterclass") {
+      setMobileMasterclassDetailOpen(false);
     }
     setActiveView(view);
   }
@@ -1396,7 +1411,7 @@ export function IntranetDashboard({
   }
 
   return (
-    <main className="min-h-dvh bg-[#f4f6fa] pb-44 text-zinc-950 xl:pb-20">
+    <main className="min-h-dvh bg-[#f4f6fa] pb-28 text-zinc-950 xl:pb-20">
       <ActivityHeartbeat page="/" />
       <aside className="fixed left-0 top-0 z-30 hidden h-dvh w-72 border-r border-zinc-200 bg-white xl:block">
         <div className="grid-field-dark h-44 p-6 text-white">
@@ -1807,7 +1822,7 @@ export function IntranetDashboard({
 
         {activeView === "assignments" ? (
           <section className="mx-auto grid max-w-[1920px] gap-5 p-4 md:p-6 lg:grid-cols-[320px_minmax(0,1fr)] 2xl:p-8">
-            <aside className="border border-zinc-200 bg-white">
+            <aside className={`${mobileAssignmentDetailOpen ? "hidden md:block" : "block"} border border-zinc-200 bg-white`}>
               <div className="border-b border-zinc-100 p-4">
                 <h2 className="text-xl font-black">과목 폴더</h2>
                 <p className="mt-1 text-sm text-zinc-500">class 플래너 기준 과목과 선생님을 정리했습니다.</p>
@@ -1820,6 +1835,7 @@ export function IntranetDashboard({
                     onClick={() => {
                       setSelectedSubject(folder.subject);
                       setSelectedAssignmentId(null);
+                      setMobileAssignmentDetailOpen(true);
                     }}
                     className={`mb-2 w-full border p-3 text-left transition ${
                       selectedSubject === folder.subject ? "border-zinc-950 bg-zinc-950 text-white" : "border-zinc-200 bg-white hover:border-zinc-950"
@@ -1833,7 +1849,15 @@ export function IntranetDashboard({
                 ))}
               </div>
             </aside>
-            <div className="min-w-0">
+            <div className={`${mobileAssignmentDetailOpen ? "block" : "hidden md:block"} min-w-0`}>
+              <button
+                type="button"
+                onClick={() => setMobileAssignmentDetailOpen(false)}
+                className="mb-3 inline-flex h-10 items-center gap-2 border border-zinc-300 bg-white px-3 text-sm font-black md:hidden"
+              >
+                <ChevronLeft size={17} />
+                과목 폴더
+              </button>
               <AssignmentClassroom
                 item={selectedAssignment}
                 items={selectedSubjectItems.length ? selectedSubjectItems : allBoardItems.slice(0, 6)}
@@ -1853,6 +1877,8 @@ export function IntranetDashboard({
             setActiveKind={setActiveProjectKind}
             selectedProjectId={selectedProjectId}
             setSelectedProjectId={setSelectedProjectId}
+            mobileDetailOpen={mobileProjectDetailOpen}
+            setMobileDetailOpen={setMobileProjectDetailOpen}
             teacher={teacher}
             masterclasses={masterclassItems}
             onNotice={notify}
@@ -1895,13 +1921,16 @@ export function IntranetDashboard({
           <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
             <ViewHeader title="자료실" description="모든 형식의 파일을 과목별 담당 선생님 폴더에 정리합니다." />
             <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
-              <div className="grid max-h-[calc(100dvh-210px)] gap-3 overflow-auto thin-scrollbar">
+              <div className={`${mobileResourceDetailOpen ? "hidden md:grid" : "grid"} max-h-[calc(100dvh-190px)] gap-2 overflow-auto thin-scrollbar md:max-h-[calc(100dvh-210px)] md:gap-3`}>
                 {allResourceFolders.map((folder) => (
                   <button
                     key={folder.id}
                     type="button"
-                    onClick={() => setSelectedSubject(folder.subject)}
-                    className={`border p-4 text-left transition ${
+                    onClick={() => {
+                      setSelectedSubject(folder.subject);
+                      setMobileResourceDetailOpen(true);
+                    }}
+                    className={`border p-3 text-left transition md:p-4 ${
                       selectedSubject === folder.subject ? "border-zinc-950 bg-zinc-950 text-white" : "border-zinc-200 bg-white hover:border-zinc-950"
                     }`}
                   >
@@ -1914,21 +1943,31 @@ export function IntranetDashboard({
                   </button>
                 ))}
               </div>
-              <ResourceFolderWorkspace
-                folder={allResourceFolders.find((folder) => folder.subject === selectedSubject) ?? allResourceFolders[0]}
-                boardItems={allBoardItems.filter((item) => item.subject === selectedSubject)}
-                resources={teacherResources.filter((item) => item.subject === selectedSubject)}
-                onOpenFile={(file) => setFilePreview(file)}
-                onUpload={() => {
-                  if (teacher) {
-                    openView("manage");
-                  } else {
-                    notify("자료 업로드는 교사 계정에서 사용할 수 있습니다.");
-                  }
-                }}
-                onPermission={() => notify("폴더 권한은 관리자 콘솔의 접근 권한 정책과 연결됩니다.")}
-                canManage={teacher}
-              />
+              <div className={`${mobileResourceDetailOpen ? "block" : "hidden md:block"} min-w-0`}>
+                <button
+                  type="button"
+                  onClick={() => setMobileResourceDetailOpen(false)}
+                  className="mb-3 inline-flex h-10 items-center gap-2 border border-zinc-300 bg-white px-3 text-sm font-black md:hidden"
+                >
+                  <ChevronLeft size={17} />
+                  자료 폴더
+                </button>
+                <ResourceFolderWorkspace
+                  folder={allResourceFolders.find((folder) => folder.subject === selectedSubject) ?? allResourceFolders[0]}
+                  boardItems={allBoardItems.filter((item) => item.subject === selectedSubject)}
+                  resources={teacherResources.filter((item) => item.subject === selectedSubject)}
+                  onOpenFile={(file) => setFilePreview(file)}
+                  onUpload={() => {
+                    if (teacher) {
+                      openView("manage");
+                    } else {
+                      notify("자료 업로드는 교사 계정에서 사용할 수 있습니다.");
+                    }
+                  }}
+                  onPermission={() => notify("폴더 권한은 관리자 콘솔의 접근 권한 정책과 연결됩니다.")}
+                  canManage={teacher}
+                />
+              </div>
             </div>
           </section>
         ) : null}
@@ -1940,7 +1979,10 @@ export function IntranetDashboard({
             setActiveId={(id) => {
               setActiveMasterclassId(id);
               setActiveCardNewsIndex(0);
+              setMobileMasterclassDetailOpen(true);
             }}
+            mobileDetailOpen={mobileMasterclassDetailOpen}
+            setMobileDetailOpen={setMobileMasterclassDetailOpen}
             onNotice={notify}
           />
         ) : null}
@@ -2572,7 +2614,7 @@ export function IntranetDashboard({
         ) : null}
 
         {mobileMoreOpen ? (
-          <div className="fixed bottom-40 left-4 right-4 z-50 border border-zinc-200 bg-white p-4 shadow-[0_24px_80px_rgba(12,18,30,0.18)] xl:hidden">
+          <div className="fixed bottom-28 left-4 right-4 z-50 border border-zinc-200 bg-white p-4 shadow-[0_24px_80px_rgba(12,18,30,0.18)] xl:hidden">
             <div className="flex items-center justify-between">
               <div>
                 <p className="brand-display text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400">
@@ -2624,7 +2666,7 @@ export function IntranetDashboard({
 
         <nav
           aria-label="모바일 하단 메뉴"
-          className="fixed bottom-16 left-4 right-4 z-50 flex items-center justify-around border border-zinc-200 bg-white/96 px-2 py-2 shadow-[0_18px_60px_rgba(18,22,33,0.18)] backdrop-blur xl:hidden"
+          className="fixed bottom-4 left-4 right-4 z-50 flex items-center justify-around border border-zinc-200 bg-white/96 px-2 py-2 shadow-[0_18px_60px_rgba(18,22,33,0.18)] backdrop-blur xl:hidden"
         >
           {mobilePrimaryNav.map((item) => {
             const Icon = item.icon;
@@ -2660,14 +2702,14 @@ export function IntranetDashboard({
           </button>
         </nav>
 
-        <footer className="fixed bottom-0 left-0 right-0 z-30 border-t border-zinc-200 bg-white/95 px-4 py-3 text-xs text-zinc-500 backdrop-blur md:px-8 xl:left-72">
+        <footer className="fixed bottom-0 left-0 right-0 z-30 hidden border-t border-zinc-200 bg-white/95 px-4 py-3 text-xs text-zinc-500 backdrop-blur md:px-8 xl:left-72 xl:block">
           <div className="mx-auto flex max-w-[1920px] flex-col gap-1 md:flex-row md:items-center md:justify-between">
             <div className="font-semibold">@NC SCHOOL INTERNAL</div>
             <div>Next Challenge School operational intranet. Indexing disabled.</div>
           </div>
         </footer>
         {actionNotice ? (
-          <div className="fixed bottom-44 right-4 z-40 max-w-sm border border-zinc-200 bg-white p-4 text-sm font-bold text-zinc-800 shadow-[0_16px_50px_rgba(18,22,33,0.14)] md:bottom-20 md:right-8">
+          <div className="fixed bottom-28 right-4 z-40 max-w-sm border border-zinc-200 bg-white p-4 text-sm font-bold text-zinc-800 shadow-[0_16px_50px_rgba(18,22,33,0.14)] md:bottom-20 md:right-8">
             <div className="flex items-start gap-3">
               <Bell size={18} className="mt-0.5 shrink-0 text-zinc-500" />
               <div className="min-w-0 flex-1 leading-6">{actionNotice}</div>
@@ -2796,6 +2838,8 @@ function ProjectBoard({
   setActiveKind,
   selectedProjectId,
   setSelectedProjectId,
+  mobileDetailOpen,
+  setMobileDetailOpen,
   teacher,
   masterclasses,
   onNotice,
@@ -2806,6 +2850,8 @@ function ProjectBoard({
   setActiveKind: (kind: ProjectKind) => void;
   selectedProjectId: string;
   setSelectedProjectId: (id: string) => void;
+  mobileDetailOpen: boolean;
+  setMobileDetailOpen: (open: boolean) => void;
   teacher: boolean;
   masterclasses: MasterclassItem[];
   onNotice: (message: string) => void;
@@ -2861,7 +2907,7 @@ function ProjectBoard({
         }
       />
 
-      <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className={`${mobileDetailOpen ? "hidden md:grid" : "grid"} mt-5 gap-3 md:grid-cols-2 xl:grid-cols-3`}>
         {projectKinds.map((kind) => {
           const count = visibleProjects.filter((project) => project.kind === kind.id).length;
 
@@ -2876,6 +2922,7 @@ function ProjectBoard({
                   visibleProjects.find((project) => project.kind === kind.id)?.id ?? "";
                 setActiveKind(kind.id);
                 setSelectedProjectId(nextProjectId);
+                setMobileDetailOpen(true);
               }}
               className={`min-h-32 border p-5 text-left transition ${
                 activeKind === kind.id
@@ -2901,7 +2948,15 @@ function ProjectBoard({
         })}
       </div>
 
-      <section className="mt-5 border border-zinc-200 bg-white p-4 md:p-5" data-testid="project-kind-panel">
+      <section className={`${mobileDetailOpen ? "block" : "hidden md:block"} mt-5 border border-zinc-200 bg-white p-4 md:p-5`} data-testid="project-kind-panel">
+        <button
+          type="button"
+          onClick={() => setMobileDetailOpen(false)}
+          className="mb-3 inline-flex h-10 items-center gap-2 border border-zinc-300 bg-white px-3 text-sm font-black md:hidden"
+        >
+          <ChevronLeft size={17} />
+          프로젝트 유형
+        </button>
         <div className="flex flex-col gap-2 border-b border-zinc-100 pb-4 md:flex-row md:items-end md:justify-between">
           <div>
             <div className="brand-gradient mb-3 h-1.5 w-16" />
@@ -3099,11 +3154,15 @@ function MasterclassCompactView({
   sessions,
   activeId,
   setActiveId,
+  mobileDetailOpen,
+  setMobileDetailOpen,
   onNotice,
 }: {
   sessions: MasterclassItem[];
   activeId: string;
   setActiveId: (id: string) => void;
+  mobileDetailOpen: boolean;
+  setMobileDetailOpen: (open: boolean) => void;
   onNotice: (message: string) => void;
 }) {
   const active = sessions.find((session) => session.id === activeId) ?? sessions[0];
@@ -3120,12 +3179,15 @@ function MasterclassCompactView({
         description="공식 포스터와 핵심 정보, 후기 작성 흐름을 한 화면에서 다룹니다."
       />
       <div className="mt-5 grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)_360px]">
-        <aside className="min-w-0 space-y-2 overflow-auto xl:max-h-[calc(100dvh-230px)] thin-scrollbar">
+        <aside className={`${mobileDetailOpen ? "hidden md:block" : "block"} min-w-0 space-y-2 overflow-auto xl:max-h-[calc(100dvh-230px)] thin-scrollbar`}>
           {sessions.map((session) => (
             <button
               key={session.id}
               type="button"
-              onClick={() => setActiveId(session.id)}
+              onClick={() => {
+                setActiveId(session.id);
+                setMobileDetailOpen(true);
+              }}
               className={`grid w-full grid-cols-[54px_minmax(0,1fr)] gap-3 border p-2 text-left transition ${
                 session.id === active.id
                   ? "border-zinc-950 bg-zinc-950 text-white"
@@ -3158,7 +3220,15 @@ function MasterclassCompactView({
           ))}
         </aside>
 
-        <main className="min-w-0 border border-zinc-200 bg-white p-4 md:p-5">
+        <main className={`${mobileDetailOpen ? "block" : "hidden md:block"} min-w-0 border border-zinc-200 bg-white p-4 md:p-5`}>
+          <button
+            type="button"
+            onClick={() => setMobileDetailOpen(false)}
+            className="mb-3 inline-flex h-10 items-center gap-2 border border-zinc-300 bg-white px-3 text-sm font-black md:hidden"
+          >
+            <ChevronLeft size={17} />
+            Masterclass 목록
+          </button>
           <div className="grid gap-5 lg:grid-cols-[minmax(220px,320px)_minmax(0,1fr)]">
             <div className="flex items-start justify-center overflow-hidden border border-zinc-200 bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -3296,7 +3366,7 @@ function MasterclassCompactView({
           </section>
         </main>
 
-        <aside className="min-w-0">
+        <aside className={`${mobileDetailOpen ? "block" : "hidden md:block"} min-w-0`}>
           <Panel title="후기·정리 작성">
             <form
               onSubmit={(event) => {
@@ -3926,16 +3996,16 @@ function ResourceFolderWorkspace({
 
   return (
     <section className="border border-zinc-200 bg-white">
-      <div className="border-b border-zinc-100 p-5">
+      <div className="border-b border-zinc-100 p-4 md:p-5">
         <div className="brand-gradient mb-4 h-1.5 w-16" />
-        <h2 className="text-2xl font-black">{folder.subject}</h2>
+        <h2 className="break-keep text-xl font-black md:text-2xl">{folder.subject}</h2>
         <p className="mt-2 text-sm text-zinc-500">{folder.teacher} · {folder.room}</p>
-        <p className="mt-4 text-sm leading-6 text-zinc-600">{folder.description}</p>
+        <p className="mt-3 line-clamp-3 break-keep text-sm leading-6 text-zinc-600 md:mt-4">{folder.description}</p>
       </div>
-      <div className="grid gap-4 p-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="grid gap-4 p-4 md:p-5 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div className="space-y-3">
           {(files.length ? files : [{ id: "empty", title: "등록된 자료가 없습니다", meta: "교사용 운영에서 업로드하면 여기에 표시됩니다.", note: "", fileName: "첨부 파일 없음", url: undefined, mimeType: undefined }]).map((file) => (
-            <article key={file.id} className="flex items-start gap-4 border border-zinc-200 bg-zinc-50 p-4">
+            <article key={file.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 border border-zinc-200 bg-zinc-50 p-3 md:flex md:items-start md:gap-4 md:p-4">
               <FileText size={20} className="mt-1 shrink-0 text-zinc-700" />
               <div className="min-w-0 flex-1">
                 <h3 className="truncate text-sm font-black">{file.title}</h3>
@@ -3954,7 +4024,7 @@ function ResourceFolderWorkspace({
                     note: file.note,
                   })
                 }
-                className="shrink-0 border border-zinc-300 px-3 py-2 text-xs font-black hover:border-zinc-950"
+                className="col-span-2 h-9 shrink-0 border border-zinc-300 px-3 text-xs font-black hover:border-zinc-950 md:col-auto md:h-auto md:py-2"
               >
                 열기
               </button>
@@ -4409,28 +4479,28 @@ function CalendarView({
   const todayIso = isoDate(new Date());
 
   return (
-    <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
-      <div className="border border-zinc-200 bg-white p-5">
+    <section className="mx-auto max-w-[1920px] p-3 md:p-6 2xl:p-8">
+      <div className="border border-zinc-200 bg-white p-4 md:p-5">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
-            <h1 className="text-2xl font-black">학사 달력</h1>
+            <h1 className="text-xl font-black md:text-2xl">학사 달력</h1>
             <p className="mt-1 text-sm text-zinc-500">{monthLabel}</p>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => onMove(-1)} aria-label="이전 달" className="flex h-10 w-10 items-center justify-center border border-zinc-300"><ChevronLeft size={18} /></button>
-            <button type="button" onClick={onToday} className="h-10 border border-zinc-300 px-4 text-sm font-black">오늘</button>
-            <button type="button" onClick={() => onMove(1)} aria-label="다음 달" className="flex h-10 w-10 items-center justify-center border border-zinc-300"><ChevronRight size={18} /></button>
+            <button type="button" onClick={() => onMove(-1)} aria-label="이전 달" className="flex h-9 w-9 items-center justify-center border border-zinc-300 md:h-10 md:w-10"><ChevronLeft size={18} /></button>
+            <button type="button" onClick={onToday} className="h-9 border border-zinc-300 px-3 text-sm font-black md:h-10 md:px-4">오늘</button>
+            <button type="button" onClick={() => onMove(1)} aria-label="다음 달" className="flex h-9 w-9 items-center justify-center border border-zinc-300 md:h-10 md:w-10"><ChevronRight size={18} /></button>
           </div>
         </div>
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-nowrap gap-2 overflow-x-auto pb-1 thin-scrollbar md:mt-5 md:flex-wrap md:overflow-visible md:pb-0">
           {Object.keys(eventTone).map((category) => (
             <span key={category} className={`border px-2 py-1 text-xs font-black ${eventTone[category as CalendarEvent["category"]]}`}>{category}</span>
           ))}
         </div>
       </div>
-      <div className="mt-5 overflow-hidden border border-zinc-200 bg-white">
+      <div className="mt-3 overflow-hidden border border-zinc-200 bg-white md:mt-5">
         <div className="grid grid-cols-7 border-b border-zinc-200 bg-zinc-50 text-center text-xs font-black text-zinc-500">
-          {["일", "월", "화", "수", "목", "금", "토"].map((day) => <div key={day} className="p-3">{day}</div>)}
+          {["일", "월", "화", "수", "목", "금", "토"].map((day) => <div key={day} className="p-2 md:p-3">{day}</div>)}
         </div>
         <div className="grid grid-cols-7">
           {monthDays.map((day) => {
@@ -4439,12 +4509,24 @@ function CalendarView({
             const muted = day.getMonth() !== cursor.getMonth();
             const isToday = date === todayIso;
             return (
-              <button key={date} type="button" className={`min-h-28 border-b border-r border-zinc-100 p-2 text-left align-top hover:bg-zinc-50 ${isToday ? "shadow-[inset_0_0_0_2px_#18181b]" : ""}`}>
+              <button key={date} type="button" className={`min-h-[58px] border-b border-r border-zinc-100 p-1.5 text-left align-top hover:bg-zinc-50 md:min-h-28 md:p-2 ${isToday ? "shadow-[inset_0_0_0_2px_#18181b]" : ""}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className={`text-sm font-black ${muted ? "text-zinc-300" : "text-zinc-950"}`}>{day.getDate()}</span>
-                  {isToday ? <span className="bg-zinc-950 px-1.5 py-0.5 text-[10px] font-black text-white">오늘</span> : null}
+                  <span className={`text-xs font-black md:text-sm ${muted ? "text-zinc-300" : "text-zinc-950"}`}>{day.getDate()}</span>
+                  {isToday ? <span className="bg-zinc-950 px-1 py-0.5 text-[9px] font-black text-white md:px-1.5 md:text-[10px]">오늘</span> : null}
                 </div>
-                <div className="mt-2 space-y-1">
+                <div className="mt-1 flex flex-wrap gap-1 md:hidden">
+                  {dayEvents.slice(0, 3).map((event) => (
+                    <span
+                      key={event.id}
+                      className={`h-1.5 w-1.5 rounded-full border ${eventTone[event.category]}`}
+                      aria-label={`${event.time} ${event.title}`}
+                    />
+                  ))}
+                  {dayEvents.length > 3 ? (
+                    <span className="text-[10px] font-black text-zinc-500">+{dayEvents.length - 3}</span>
+                  ) : null}
+                </div>
+                <div className="mt-2 hidden space-y-1 md:block">
                   {dayEvents.slice(0, 3).map((event) => (
                     <div key={event.id} className={`truncate border px-1.5 py-1 text-[11px] font-bold ${eventTone[event.category]}`}>
                       {event.time} {event.title}
