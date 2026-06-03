@@ -195,11 +195,21 @@ export default async function AdminSystemPage() {
         </section>
 
         <section className="border-b border-zinc-200 p-5">
-          <h2 className="text-xl font-black">Archive source probe</h2>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-500">
-            이 값은 env 추정이 아니라 서버가 원문을 실제로 한 번 읽은 결과입니다.
-            문서 본문은 표시하지 않고 로드 경로와 크기만 남깁니다.
-          </p>
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div>
+              <h2 className="text-xl font-black">Archive source probe</h2>
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-500">
+                이 값은 env 추정이 아니라 서버가 원문을 실제로 한 번 읽은 결과입니다.
+                문서 본문은 표시하지 않고 로드 경로와 크기만 남깁니다.
+              </p>
+            </div>
+            <Link
+              href="/api/archive/source-probe"
+              className="brand-display inline-flex h-10 items-center justify-center border border-zinc-300 bg-white px-3 text-[10px] font-black uppercase tracking-[0.16em] text-zinc-500 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+            >
+              Open probe API
+            </Link>
+          </div>
           <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             {(archiveProbe.ok
               ? [

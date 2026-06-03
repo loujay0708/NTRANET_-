@@ -28,6 +28,15 @@ probe. That probe reads the source once on the server and displays only
 metadata such as `ACTUAL_SOURCE`, byte size, and loaded time. It does not render
 the confidential body on the system status page.
 
+The same metadata is available to the representative account at:
+
+```text
+/api/archive/source-probe
+```
+
+Use this endpoint after env changes to verify whether production is actually
+loading `google-docs-api`, `html-export-fallback`, or `encrypted-vault-fallback`.
+
 ## Required env
 
 ```env
