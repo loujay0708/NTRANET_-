@@ -1698,9 +1698,9 @@ export function IntranetDashboard({
               </div>
             </div>
 
-            <aside className="min-h-0 space-y-5 overflow-auto thin-scrollbar">
+            <aside className="grid min-h-0 gap-5 overflow-hidden xl:grid-rows-[minmax(230px,0.82fr)_minmax(360px,1.18fr)]">
               <Panel title="다가오는 마감">
-                <div className="space-y-3">
+                <div className="max-h-[290px] space-y-2 overflow-auto pr-1 thin-scrollbar xl:max-h-[202px] 2xl:max-h-[280px]">
                   {dueSoon.map((item) => (
                     <button
                       key={item.id}
@@ -1708,10 +1708,12 @@ export function IntranetDashboard({
                       onClick={() => {
                         openAssignment(item);
                       }}
-                      className="w-full border border-zinc-200 p-3 text-left hover:border-zinc-950"
+                      className="w-full border border-zinc-200 p-2.5 text-left hover:border-zinc-950"
                     >
-                      <div className="text-sm font-black">{item.title}</div>
-                      <div className="mt-2 text-xs text-zinc-500">{item.due ? formatDate(item.due) : "마감 없음"}</div>
+                      <div className="truncate text-sm font-black">{item.title}</div>
+                      <div className="mt-1.5 text-xs text-zinc-500">
+                        {item.due ? formatDate(item.due) : "마감 없음"}
+                      </div>
                     </button>
                   ))}
                 </div>
@@ -1764,7 +1766,7 @@ export function IntranetDashboard({
                   )}
                 </div>
                 <div className="mt-2 border-t border-zinc-100 pt-2">
-                  <WolfModelScene className="h-[128px] md:h-[138px]" />
+                  <WolfModelScene className="h-[190px] md:h-[198px] xl:h-[202px] 2xl:h-[236px]" />
                 </div>
               </Panel>
             </aside>

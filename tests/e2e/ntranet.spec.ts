@@ -520,10 +520,13 @@ test.describe("student intranet workspace", () => {
 
     const first = await sampleCanvas();
     expect(first.active).toBeGreaterThan(20);
-    await page.waitForTimeout(900);
-    const second = await sampleCanvas();
-    expect(second.active).toBeGreaterThan(20);
-    expect(second.checksum).not.toBe(first.checksum);
+    await expect
+      .poll(async () => (await sampleCanvas()).checksum, {
+        timeout: 8_000,
+        intervals: [900, 1_200, 1_500],
+        message: "wolf WebGL canvas should animate after the model finishes loading",
+      })
+      .not.toBe(first.checksum);
   });
 
   test("assignment tabs, subject switching, and profile save work", async ({

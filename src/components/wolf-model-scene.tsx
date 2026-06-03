@@ -13,12 +13,15 @@ import type {
 } from "three";
 
 const modelUrl = "/models/gray_wolf_from_cotw_game.glb";
+const wolfBaseYaw = -0.5;
 
 type WolfBones = {
   head: Bone[];
   spine: Bone[];
   tail: Bone[];
 };
+
+type ThreeModule = typeof import("three");
 
 function collectWolfBones(object: Object3D, bones: WolfBones) {
   if (object.type !== "Bone") {
@@ -55,22 +58,33 @@ function disposeScene(scene: Scene | null) {
   });
 }
 
-function suppressThreeTextureConsoleErrors() {
-  const originalConsoleError = console.error;
+function tuneWolfMaterial(material: unknown, THREE: ThreeModule) {
+  const candidate = material as {
+    side?: number;
+    needsUpdate?: boolean;
+    roughness?: number;
+    map?: {
+      colorSpace?: string;
+      needsUpdate?: boolean;
+    } | null;
+  } | null;
 
-  console.error = (...args) => {
-    const message = args.map((arg) => String(arg)).join(" ");
+  if (!candidate) {
+    return;
+  }
 
-    if (message.includes("THREE.GLTFLoader: Couldn't load texture")) {
-      return;
-    }
+  candidate.side = THREE.DoubleSide;
 
-    originalConsoleError(...args);
-  };
+  if (candidate.map) {
+    candidate.map.colorSpace = THREE.SRGBColorSpace;
+    candidate.map.needsUpdate = true;
+  }
 
-  return () => {
-    console.error = originalConsoleError;
-  };
+  if (typeof candidate.roughness === "number") {
+    candidate.roughness = Math.max(candidate.roughness, 0.74);
+  }
+
+  candidate.needsUpdate = true;
 }
 
 export function WolfModelScene({ className = "" }: { className?: string }) {
@@ -87,7 +101,6 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
     let camera: PerspectiveCamera | null = null;
     let mixer: AnimationMixer | null = null;
     let wolfGroup: Group | null = null;
-    let restoreConsoleError: (() => void) | null = null;
 
     async function setupScene() {
       const canvas = canvasRef.current;
@@ -106,9 +119,9 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
 
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0xf8fbff);
-      camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
-      camera.position.set(2.15, 0.95, 2.75);
-      camera.lookAt(0, 0.08, 0);
+      camera = new THREE.PerspectiveCamera(25, 1, 0.1, 100);
+      camera.position.set(1.55, 0.72, 3.35);
+      camera.lookAt(-0.05, 0.0, 0);
 
       renderer = new THREE.WebGLRenderer({
         alpha: false,
@@ -119,30 +132,41 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
 
       const hemisphere = new THREE.HemisphereLight(0xeaf7ff, 0x222026, 2.15);
       scene.add(hemisphere);
 
       const keyLight = new THREE.DirectionalLight(0xffffff, 2.65);
       keyLight.position.set(3, 4, 5);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.near = 0.1;
+      keyLight.shadow.camera.far = 12;
+      keyLight.shadow.camera.left = -2.4;
+      keyLight.shadow.camera.right = 2.4;
+      keyLight.shadow.camera.top = 2;
+      keyLight.shadow.camera.bottom = -2;
+      keyLight.shadow.bias = -0.00035;
       scene.add(keyLight);
 
       const rimLight = new THREE.DirectionalLight(0x85e4ff, 1.4);
       rimLight.position.set(-4, 2.5, -2);
       scene.add(rimLight);
 
-      const floorShadow = new THREE.Mesh(
-        new THREE.CircleGeometry(1.25, 48),
-        new THREE.MeshBasicMaterial({
-          color: 0x0f172a,
-          opacity: 0.18,
+      const groundShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.2, 2.2),
+        new THREE.ShadowMaterial({
+          color: 0x101827,
+          opacity: 0.24,
           transparent: true,
         }),
       );
-      floorShadow.rotation.x = -Math.PI / 2;
-      floorShadow.position.set(0.08, -0.42, 0);
-      floorShadow.scale.set(1.1, 0.36, 1);
-      scene.add(floorShadow);
+      groundShadow.rotation.x = -Math.PI / 2;
+      groundShadow.position.set(0, -0.66, 0);
+      groundShadow.receiveShadow = true;
+      scene.add(groundShadow);
 
       const startedAt = window.performance.now();
       let previousFrameAt = startedAt;
@@ -175,19 +199,9 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
         mixer?.update(delta);
 
         if (wolfGroup) {
-          const breath = Math.sin(elapsed * 2.1);
-          wolfGroup.rotation.y = -0.92 + Math.sin(elapsed * 0.62) * 0.08;
-          wolfGroup.position.y = 0.06 + Math.sin(elapsed * 1.5) * 0.028;
-          wolfGroup.scale.y = wolfGroup.scale.x * (1 + breath * 0.012);
-          wolfGroup.userData.bones?.head.forEach((bone: Bone, index: number) => {
-            bone.rotation.y = Math.sin(elapsed * 0.88 + index * 0.15) * 0.08;
-          });
-          wolfGroup.userData.bones?.spine.forEach((bone: Bone, index: number) => {
-            bone.rotation.z = Math.sin(elapsed * 1.25 + index * 0.32) * 0.012;
-          });
-          wolfGroup.userData.bones?.tail.forEach((bone: Bone, index: number) => {
-            bone.rotation.y = Math.sin(elapsed * 1.65 + index * 0.22) * 0.14;
-          });
+          wolfGroup.rotation.y = wolfBaseYaw + Math.sin(elapsed * 0.75) * 0.045;
+          wolfGroup.position.x = Math.sin(elapsed * 1.15) * 0.018;
+          wolfGroup.position.y = -0.08 + Math.sin(elapsed * 1.8) * 0.02;
         }
 
         renderer.render(scene, camera);
@@ -197,7 +211,6 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
       renderFrame();
 
       const loader = new GLTFLoader();
-      restoreConsoleError = suppressThreeTextureConsoleErrors();
       loader.load(
         modelUrl,
         (gltf) => {
@@ -214,13 +227,9 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
             const mesh = object as Mesh;
             if (mesh.isMesh) {
               const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-              materials.forEach((material) => material?.dispose());
-              mesh.material = new THREE.MeshStandardMaterial({
-                color: 0x5f5d58,
-                metalness: 0.02,
-                roughness: 0.86,
-                side: THREE.DoubleSide,
-              });
+              materials.forEach((material) => tuneWolfMaterial(material, THREE));
+              mesh.castShadow = true;
+              mesh.receiveShadow = false;
               mesh.frustumCulled = false;
             }
           });
@@ -234,18 +243,36 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
 
           const maxAxis = Math.max(size.x, size.y, size.z, 1);
           wolfGroup = new THREE.Group();
-          wolfGroup.scale.setScalar(2.45 / maxAxis);
-          wolfGroup.position.set(0, 0.06, 0);
-          wolfGroup.rotation.y = -0.92;
+          wolfGroup.scale.setScalar(1.72 / maxAxis);
+          wolfGroup.position.set(0, -0.08, 0);
+          wolfGroup.rotation.y = wolfBaseYaw;
           wolfGroup.userData.bones = bones;
           wolfGroup.add(root);
           scene.add(wolfGroup);
 
-          if (gltf.animations.length > 0) {
+          const targetClip =
+            gltf.animations.find((clip) => {
+              const normalized = clip.name.toLowerCase().trim();
+              const motionName = normalized.split("|").pop()?.trim();
+
+              return motionName === "walk fwd";
+            }) ??
+            gltf.animations.find((clip) =>
+              clip.name.toLowerCase().trim() === "gray.wolf|walk fwd",
+            ) ??
+            gltf.animations.find((clip) =>
+              /^gray\.wolf\|walk fwd\b/.test(clip.name.toLowerCase().trim()),
+            ) ??
+            gltf.animations[0];
+
+          if (targetClip) {
             mixer = new THREE.AnimationMixer(root);
-            gltf.animations.forEach((clip) => {
-              mixer?.clipAction(clip).play();
-            });
+            mixer
+              .clipAction(targetClip)
+              .setLoop(THREE.LoopRepeat, Infinity)
+              .setEffectiveTimeScale(0.82)
+              .setEffectiveWeight(1)
+              .play();
           }
 
           setStatus("ready");
@@ -265,7 +292,6 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
       disposed = true;
       window.cancelAnimationFrame(animationFrame);
       resizeObserver?.disconnect();
-      restoreConsoleError?.();
       disposeScene(scene);
       renderer?.dispose();
     };
