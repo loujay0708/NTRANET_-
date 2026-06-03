@@ -3,7 +3,7 @@ import { ActivityHeartbeat } from "@/components/activity-heartbeat";
 import { AdminNav } from "@/components/admin-nav";
 import { AuditLocationMap } from "@/components/audit-location-map";
 import { canInspectArchiveAudit } from "@/lib/admin-policy";
-import { listSessionActivity } from "@/lib/activity-store";
+import { listLatestSessionActivityByPerson } from "@/lib/activity-store";
 import {
   listArchiveAuditEvents,
   listArchiveRevisions,
@@ -50,7 +50,7 @@ export default async function ArchiveAuditPage() {
   const [events, revisions, activities] = await Promise.all([
     listArchiveAuditEvents(250),
     listArchiveRevisions(250),
-    listSessionActivity(200),
+    listLatestSessionActivityByPerson(200),
   ]);
   const locationPoints = activities.map((activity) => ({
     id: `activity-${activity.userId}`,

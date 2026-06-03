@@ -2,7 +2,11 @@ import { redirect } from "next/navigation";
 import { ArchiveWorkspace } from "@/components/archive-workspace";
 import { archivePolicy, canAccess } from "@/lib/access-policy";
 import { isRepresentativeRoot } from "@/lib/admin-policy";
-import { listSessionActivity, recordSessionActivity } from "@/lib/activity-store";
+import {
+  collapseSessionActivityByPerson,
+  listSessionActivity,
+  recordSessionActivity,
+} from "@/lib/activity-store";
 import { hasValidArchiveGate } from "@/lib/archive-gate";
 import {
   filterArchiveDocsForPoliciesAndUser,
@@ -117,8 +121,9 @@ export default async function ArchivePage() {
     canReadSource ? listArchiveRevisions() : Promise.resolve([]),
     listSessionActivity(80),
   ]);
-  const activeArchiveUsers = activityRecords
-    .filter((activity) => isActiveArchiveActivity(activity, user.email))
+  const activeArchiveUsers = collapseSessionActivityByPerson(
+    activityRecords.filter((activity) => isActiveArchiveActivity(activity, user.email)),
+  )
     .map((activity) => ({
       userId: activity.userId,
       name: activity.name,

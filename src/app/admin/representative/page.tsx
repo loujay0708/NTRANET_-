@@ -2,13 +2,15 @@ import { redirect } from "next/navigation";
 import { ActivityHeartbeat } from "@/components/activity-heartbeat";
 import { AdminNav } from "@/components/admin-nav";
 import { canUseRepresentativeConsole } from "@/lib/admin-policy";
-import { recordSessionActivity } from "@/lib/activity-store";
+import {
+  listLatestSessionActivityByPerson,
+  recordSessionActivity,
+} from "@/lib/activity-store";
 import {
   listArchiveAccessRequests,
   listArchiveAuditEvents,
   recordArchiveAuditEvent,
 } from "@/lib/archive-store";
-import { listSessionActivity } from "@/lib/activity-store";
 import { getRepresentativeAuthority } from "@/lib/representative-store";
 import { getRequestAuditContext } from "@/lib/request-context";
 import { getSession } from "@/lib/session";
@@ -91,7 +93,7 @@ export default async function RepresentativeConsolePage({
   const [authority, requests, activities, events] = await Promise.all([
     getRepresentativeAuthority(),
     listArchiveAccessRequests(200),
-    listSessionActivity(200),
+    listLatestSessionActivityByPerson(200),
     listArchiveAuditEvents(80),
   ]);
   const pendingRequests = requests.filter((request) => request.status === "pending");

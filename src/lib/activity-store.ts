@@ -119,6 +119,42 @@ function normalizeActivityRecord(activity: SessionActivityRecord) {
   } satisfies SessionActivityRecord;
 }
 
+function activityPersonKey(activity: Pick<SessionActivityRecord, "name" | "email" | "userId">) {
+  const name = activity.name.trim().replace(/\s+/g, " ").toLowerCase();
+
+  if (name) {
+    return `name:${name}`;
+  }
+
+  const email = activity.email.trim().toLowerCase();
+
+  if (email) {
+    return `email:${email}`;
+  }
+
+  return `id:${activity.userId}`;
+}
+
+export function collapseSessionActivityByPerson(
+  activities: SessionActivityRecord[],
+  limit = activities.length,
+) {
+  const latestByPerson = new Map<string, SessionActivityRecord>();
+
+  for (const activity of activities.map(normalizeActivityRecord)) {
+    const key = activityPersonKey(activity);
+    const current = latestByPerson.get(key);
+
+    if (!current || activity.lastSeenAt.localeCompare(current.lastSeenAt) > 0) {
+      latestByPerson.set(key, activity);
+    }
+  }
+
+  return [...latestByPerson.values()]
+    .toSorted((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt))
+    .slice(0, limit);
+}
+
 function validClientLocation(location?: ClientLocation | null) {
   if (!location) {
     return null;
@@ -346,16 +382,24 @@ export async function recordSessionActivity(
   }
 
   const data = await readLocalData();
-  const existing = data.activities.findIndex((item) => item.userId === user.id);
+  const personKey = activityPersonKey(activity);
+  const matchingActivities = data.activities.filter(
+    (item) => activityPersonKey(normalizeActivityRecord(item)) === personKey,
+  );
+  const firstSeenAt =
+    matchingActivities
+      .toSorted((a, b) => a.firstSeenAt.localeCompare(b.firstSeenAt))[0]
+      ?.firstSeenAt ?? activity.firstSeenAt;
 
-  if (existing >= 0) {
-    data.activities[existing] = {
+  data.activities = [
+    ...data.activities.filter(
+      (item) => activityPersonKey(normalizeActivityRecord(item)) !== personKey,
+    ),
+    {
       ...activity,
-      firstSeenAt: data.activities[existing].firstSeenAt,
-    };
-  } else {
-    data.activities.push(activity);
-  }
+      firstSeenAt,
+    },
+  ];
 
   await writeLocalData(data);
   return activity;
@@ -384,4 +428,11 @@ export async function listSessionActivity(limit = 200) {
     .map(normalizeActivityRecord)
     .toSorted((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt))
     .slice(0, limit);
+}
+
+export async function listLatestSessionActivityByPerson(limit = 200) {
+  return collapseSessionActivityByPerson(
+    await listSessionActivity(Math.max(limit * 4, limit)),
+    limit,
+  );
 }

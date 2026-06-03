@@ -240,6 +240,33 @@ test.describe("NTRANET access control", () => {
     await expect(page.getByRole("link", { name: /관리자 콘솔로 돌아가기/ })).toBeVisible();
   });
 
+  test("representative activity table keeps one latest row per person", async ({
+    browser,
+  }) => {
+    const studentContext = await browser.newContext();
+    await setSession(studentContext, studentUser);
+    const studentPage = await studentContext.newPage();
+    await studentPage.goto(`${baseURL}/`);
+    await studentPage.waitForLoadState("load");
+    await studentContext.close();
+
+    const adminContext = await browser.newContext();
+    await setSession(adminContext, rootAdminUser);
+    const page = await adminContext.newPage();
+    await page.goto(`${baseURL}/admin/representative`);
+    await page.waitForLoadState("load");
+
+    const activitySection = page.locator(
+      'xpath=//h2[normalize-space()="실시간 활성 상태"]/ancestor::section[1]',
+    );
+    const kimRows = activitySection.locator("tbody tr", { hasText: "김안석" });
+
+    await expect(kimRows).toHaveCount(1);
+    await expect(kimRows).toContainText("anseokkim@gmail.com");
+
+    await adminContext.close();
+  });
+
   test("admin scope without representative authority cannot open access control", async ({
     context,
     page,
