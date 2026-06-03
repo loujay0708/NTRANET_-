@@ -53,12 +53,19 @@ function rootAdminPassword() {
   );
 }
 
+function rootAdminEmail() {
+  return (
+    process.env.NTRANET_ROOT_ADMIN_EMAIL?.trim().toLowerCase() ||
+    "anseokkim@gmail.com"
+  );
+}
+
 function rootAdminName() {
   return process.env.NTRANET_ROOT_ADMIN_NAME?.trim() || "김안석";
 }
 
 function authenticateRootAdmin(input: string, password: string) {
-  if (input !== "admin") {
+  if (input !== rootAdminEmail()) {
     return null;
   }
 
@@ -70,9 +77,7 @@ function authenticateRootAdmin(input: string, password: string) {
 
   return {
     id: "representative-root-admin",
-    email: (process.env.NTRANET_ROOT_ADMIN_EMAIL || "admin@ntranet.local")
-      .trim()
-      .toLowerCase(),
+    email: rootAdminEmail(),
     name: rootAdminName(),
     role: "Representative root admin",
     level: 5,
@@ -116,10 +121,7 @@ export async function authenticateUser(email: string, password: string) {
     return rootAdmin;
   }
 
-  const normalizedEmail =
-    normalizedInput === "admin"
-      ? (process.env.NTRANET_ROOT_ADMIN_EMAIL ?? normalizedInput).trim().toLowerCase()
-      : normalizedInput;
+  const normalizedEmail = normalizedInput;
   const demo = demoUsersEnabled()
     ? demoUsers.find((item) => item.email === normalizedEmail)
     : null;

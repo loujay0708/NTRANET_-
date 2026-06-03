@@ -3,10 +3,18 @@ import "server-only";
 import { allAccessScopes, hasScope, type SessionUser } from "./access-policy";
 import { getRepresentativeAuthority } from "./representative-store";
 
+function hasRootAdminSession(user: SessionUser | null): user is SessionUser {
+  return Boolean(
+    user &&
+      user.role === "Representative root admin" &&
+      hasScope(user, "admin:manage"),
+  );
+}
+
 export async function isRepresentativeRoot(
   user: SessionUser | null,
 ): Promise<boolean> {
-  if (!user) {
+  if (!hasRootAdminSession(user)) {
     return false;
   }
 
