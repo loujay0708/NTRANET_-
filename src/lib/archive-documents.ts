@@ -103,11 +103,24 @@ function decodeArchiveEntities(value: string) {
   const namedEntities: Record<string, string> = {
     amp: "&",
     apos: "'",
+    bull: "•",
+    emsp: " ",
+    ensp: " ",
     gt: ">",
+    hellip: "…",
+    laquo: "«",
+    larr: "←",
+    ldquo: "“",
+    lsquo: "‘",
     lt: "<",
     mdash: "—",
+    middot: "·",
     nbsp: " ",
     ndash: "–",
+    raquo: "»",
+    rarr: "→",
+    rdquo: "”",
+    rsquo: "’",
     quot: "\"",
   };
 
@@ -137,17 +150,12 @@ export function plainArchiveText(content: string) {
 }
 
 function firstMeaningfulArchiveLine(content: string) {
-  return (
-    plainArchiveText(content)
-      .split("\n")
-      .map((line) => line.trim())
-      .find(
-        (line) =>
-          line &&
-          !line.includes("________________") &&
-          !line.includes("문서개요"),
-      ) ?? ""
-  );
+  const lines = plainArchiveText(content)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line && !line.includes("________________"));
+
+  return lines.find((line) => !line.includes("문서개요")) ?? lines[0] ?? "";
 }
 
 function normalizeArchiveTitle(value: string, fallback: string) {
@@ -159,7 +167,12 @@ function normalizeArchiveTitle(value: string, fallback: string) {
       .trim()
       .slice(0, 72) || fallback;
 
-  return normalized.replace(/&mdash;?/gi, "—").replace(/&ndash;?/gi, "–");
+  return normalized
+    .replace(/&mdash;?/gi, "—")
+    .replace(/&ndash;?/gi, "–")
+    .replace(/&middot;?/gi, "·")
+    .replace(/&rarr;?/gi, "→")
+    .replace(/&larr;?/gi, "←");
 }
 
 function isMajorArchiveAnchor(line: string) {
@@ -202,6 +215,13 @@ function splitPartAtMajorAnchors(content: string) {
   return parts;
 }
 
+function splitPartAtArchiveHeadings(content: string) {
+  return content
+    .split(/(?=<(?:h[12]\b[^>]*|p\b(?=[^>]*\bclass=(?:"[^"]*\btitle\b[^"]*"|'[^']*\btitle\b[^']*'))[^>]*)>)/gi)
+    .map((part) => part.trim())
+    .filter((part) => plainArchiveText(part).length > 0);
+}
+
 function splitArchiveSourceParts(normalized: string) {
   const underscoreParts = normalized
     .split(/\n_{8,}\n+/g)
@@ -211,22 +231,16 @@ function splitArchiveSourceParts(normalized: string) {
     .split(/<hr\b[^>]*>/gi)
     .map((part) => part.trim())
     .filter(Boolean);
-  const headingParts = normalized
-    .split(/(?=<h[12]\b[^>]*>)/gi)
-    .map((part) => part.trim())
-    .filter(Boolean);
   const parts =
     htmlRuleParts.length > 1
       ? htmlRuleParts
       : underscoreParts.length > 1
         ? underscoreParts
-        : headingParts.length > 1
-          ? headingParts
-          : normalized
-            ? [normalized]
-            : [];
+        : normalized
+          ? [normalized]
+          : [];
 
-  return parts.flatMap(splitPartAtMajorAnchors);
+  return parts.flatMap(splitPartAtArchiveHeadings).flatMap(splitPartAtMajorAnchors);
 }
 
 function grantedPolicyIds(policies: PolicyWithGrant[]) {
@@ -289,7 +303,7 @@ function semanticFolderForArchiveContent(
 
   if (
     /^NCS\s+행정구조\s+분석안/i.test(title) ||
-    /^(공식 행정 구조|5월 핵심 구조 변화|실질 권력 구조|정보 독점 및 통제 패턴|이사장의 행동 패턴 분석|학생 자치 구조)/.test(
+    /^(넥스트챌린지스쿨 내부 구조 분석|공식 행정 구조|5월 핵심 구조 변화|실질 권력 구조|정보 독점 및 통제 패턴|이사장의 행동 패턴 분석|학생 자치 구조)/.test(
       title,
     )
   ) {
@@ -325,7 +339,10 @@ function semanticFolderForArchiveContent(
     /베트남\s+스타트업위크|집단음주|집단 음주|사건 전말 종합 분석 보고서/.test(
       title,
     ) ||
-    /^(사건 개요|등장인물|전체 타임라인|학교 확보 증거|주요 분석|시나리오 분석|현재 진행 상황|잔여 불확실 변수)/.test(
+    /^(사건 개요|등장인물|음주자|교사 권력 구조|전체 타임라인|학교 확보 증거|주요 분석|시나리오 분석|현재 진행 상황|잔여 불확실 변수)/.test(
+      title,
+    ) ||
+    /^(D-\d|귀국|며칠 전|학교 측 인지|\d+-\d+\.)/.test(
       title,
     )
   ) {

@@ -352,14 +352,24 @@ test.describe("archive gate", () => {
     await expect(page.getByText("Confidential tree")).toBeVisible();
 
     const operationsFolder = page.getByTestId("archive-folder-operations");
+    const peopleFolder = page.getByTestId("archive-folder-people");
     const electionFolder = page.getByTestId("archive-folder-election");
 
+    await expect(operationsFolder.getByText(/재정·운영 구조 추정/)).toBeVisible();
+    await expect(peopleFolder.getByText(/재정·운영 구조 추정/)).toHaveCount(0);
+    await expect(operationsFolder.getByText(/사건 및 사안들/)).toBeVisible();
+    await expect(peopleFolder.getByText(/사건 및 사안들/)).toHaveCount(0);
     await expect(operationsFolder.getByText(/시나리오 분석/)).toBeVisible();
     await expect(electionFolder.getByText(/시나리오 분석/)).toHaveCount(0);
     await expect(electionFolder.getByText(/재투표 결과/)).toBeVisible();
     await expect(
       page.locator('[data-testid^="archive-doc-"]').filter({
-        hasText: /&mdash|&ndash/i,
+        hasText: /&(?:mdash|ndash|middot|rarr|larr);?/i,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('[data-testid^="archive-doc-"]').filter({
+        hasText: /Archive Note/i,
       }),
     ).toHaveCount(0);
   });
