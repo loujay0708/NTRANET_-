@@ -459,6 +459,35 @@ test.describe("archive gate", () => {
       }),
     ).toHaveCount(0);
   });
+
+  test("root archive can switch the full workspace area to the Google Docs edit iframe", async ({
+    context,
+    page,
+  }) => {
+    await setSession(context, rootAdminUser);
+    await page.goto("/archive?from=admin");
+    await expect(page.getByText("Confidential tree")).toBeVisible();
+
+    await page
+      .getByRole("button", { name: "Google Docs 원문 편집기 열기" })
+      .click();
+
+    const frame = page.getByTitle("Google Docs 원문 편집기");
+    await expect(page.getByTestId("archive-google-docs-frame")).toBeVisible();
+    await expect(frame).toBeVisible();
+    await expect(frame).toHaveAttribute(
+      "src",
+      /https:\/\/docs\.google\.com\/document\/d\/1PP57KtEJQCUatPNGnps-NtGWqwbOoGeL6oTCRzU6cvk\/edit/,
+    );
+    await expect(page.getByText("Confidential tree")).toHaveCount(0);
+    await expect(page.getByTestId("archive-folder-operations")).toHaveCount(0);
+
+    await page
+      .getByRole("button", { name: "내부 아카이브 편집기로 돌아가기" })
+      .click();
+
+    await expect(page.getByText("Confidential tree")).toBeVisible();
+  });
 });
 
 test.describe("student intranet workspace", () => {

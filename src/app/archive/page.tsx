@@ -23,6 +23,9 @@ import { getRequestAuditContext } from "@/lib/request-context";
 import { getSession } from "@/lib/session";
 import { readConfidentialDocumentWithMetadata } from "@/server/vault";
 
+const fallbackArchiveSourceDocumentId =
+  "1PP57KtEJQCUatPNGnps-NtGWqwbOoGeL6oTCRzU6cvk";
+
 function isActiveArchiveActivity(
   activity: { email: string; page: string; lastSeenAt: string },
   userEmail: string,
@@ -32,6 +35,16 @@ function isActiveArchiveActivity(
   const activeMs = Date.now() - new Date(activity.lastSeenAt).getTime();
 
   return !isSelf && isArchivePage && activeMs >= 0 && activeMs <= 120_000;
+}
+
+function getArchiveSourceDocumentId() {
+  return (
+    process.env.NTRANET_GOOGLE_DOCS_DOCUMENT_ID ??
+    process.env.NTRANET_GOOGLE_DOCS_HTML_EXPORT_URL?.match(
+      /\/document\/d\/([^/]+)/,
+    )?.[1] ??
+    fallbackArchiveSourceDocumentId
+  );
 }
 
 export default async function ArchivePage() {
@@ -159,6 +172,7 @@ export default async function ArchivePage() {
       assistantAvailable={assistantProvider.available}
       assistantProviderLabel={assistantProvider.label}
       assistantUnavailableReason={assistantProvider.unavailableReason}
+      sourceDocumentId={canReadSource ? getArchiveSourceDocumentId() : null}
       returnHref={returnToAdmin ? "/admin/representative" : "/"}
       returnLabel={returnToAdmin ? "관리자 콘솔로 돌아가기" : "인트라넷으로 돌아가기"}
       user={user}

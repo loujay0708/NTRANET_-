@@ -89,6 +89,7 @@ type ArchiveWorkspaceProps = {
   assistantAvailable: boolean;
   assistantProviderLabel: string;
   assistantUnavailableReason?: string;
+  sourceDocumentId?: string | null;
   returnHref?: string;
   returnLabel?: string;
 };
@@ -342,6 +343,7 @@ export function ArchiveWorkspace({
   assistantAvailable,
   assistantProviderLabel,
   assistantUnavailableReason,
+  sourceDocumentId,
   returnHref = "/",
   returnLabel = "인트라넷으로 돌아가기",
 }: ArchiveWorkspaceProps) {
@@ -387,6 +389,7 @@ export function ArchiveWorkspace({
   ]);
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(true);
+  const [sourceFrameOpen, setSourceFrameOpen] = useState(false);
   const activeDoc = docs.find((doc) => doc.id === activeDocId) ?? docs[0];
   const activeDocRevisions = revisionsForDocument(revisionItems, activeDoc?.id);
   const hasVisibleArchiveMaterial = policies.length > 0 || initialDocs.length > 0;
@@ -402,6 +405,19 @@ export function ArchiveWorkspace({
     documentText && hasScope(user, "archive:source") && hasScope(user, "archive:edit"),
   );
   const canUseAssistant = canEdit && assistantAvailable;
+  const sourceFrameUrl = useMemo(() => {
+    if (!sourceDocumentId || !canEdit) {
+      return null;
+    }
+
+    const url = new URL(
+      `https://docs.google.com/document/d/${sourceDocumentId}/edit`,
+    );
+    url.searchParams.set("usp", "sharing");
+    url.searchParams.set("rm", "minimal");
+
+    return url.toString();
+  }, [canEdit, sourceDocumentId]);
   const activeDocIdRef = useRef(activeDoc?.id ?? "");
   const canEditRef = useRef(canEdit);
   const activeDocIsDraft = Boolean(activeDoc?.id.startsWith("draft-"));
@@ -513,6 +529,12 @@ export function ArchiveWorkspace({
     canEditRef.current = canEdit;
     editor?.setEditable(canEdit);
   }, [activeDoc?.id, canEdit, editor]);
+
+  useEffect(() => {
+    if (!sourceFrameUrl) {
+      setSourceFrameOpen(false);
+    }
+  }, [sourceFrameUrl]);
 
   useEffect(() => {
     if (!editor || !activeDoc) {
@@ -812,7 +834,11 @@ export function ArchiveWorkspace({
   }
 
   return (
-    <main className="grid-field-light min-h-screen bg-[#f3f5f8] pb-28 text-zinc-950 md:pb-40">
+    <main
+      className={`grid-field-light min-h-screen bg-[#f3f5f8] text-zinc-950 ${
+        sourceFrameOpen ? "pb-0" : "pb-28 md:pb-40"
+      }`}
+    >
       <ActivityHeartbeat page="/archive" />
       <ArchiveHeader
         levelLabel={archiveLevelLabel}
@@ -820,9 +846,16 @@ export function ArchiveWorkspace({
         returnLabel={returnLabel}
         adminNav={returnHref === "/admin/representative"}
         subtle={!hasVisibleArchiveMaterial}
+        sourceFrameAvailable={Boolean(sourceFrameUrl)}
+        sourceFrameOpen={sourceFrameOpen}
+        onSourceFrameToggle={() => setSourceFrameOpen((value) => !value)}
       />
 
-      <div className="border-b border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
+      {sourceFrameOpen && sourceFrameUrl ? (
+        <GoogleDocsSourceFrame src={sourceFrameUrl} />
+      ) : (
+        <>
+          <div className="border-b border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
         <button
           type="button"
           onClick={() => setMobileTreeOpen(true)}
@@ -1344,21 +1377,23 @@ export function ArchiveWorkspace({
               )}
           </div>
         </section>
-      </div>
+          </div>
 
-      <ArchiveAssistantDock
-        busy={assistantBusy}
-        canEdit={canEdit}
-        available={assistantAvailable}
-        providerLabel={assistantProviderLabel}
-        unavailableReason={assistantUnavailableReason}
-        input={assistantInput}
-        messages={assistantMessages}
-        open={assistantOpen}
-        onInputChange={setAssistantInput}
-        onOpenChange={setAssistantOpen}
-        onSubmit={submitAssistantPrompt}
-      />
+          <ArchiveAssistantDock
+            busy={assistantBusy}
+            canEdit={canEdit}
+            available={assistantAvailable}
+            providerLabel={assistantProviderLabel}
+            unavailableReason={assistantUnavailableReason}
+            input={assistantInput}
+            messages={assistantMessages}
+            open={assistantOpen}
+            onInputChange={setAssistantInput}
+            onOpenChange={setAssistantOpen}
+            onSubmit={submitAssistantPrompt}
+          />
+        </>
+      )}
 
       <style jsx global>{`
         .tool-button {
@@ -1599,6 +1634,39 @@ function ArchiveAssistantDock({
   );
 }
 
+function GoogleDocsSourceFrame({ src }: { src: string }) {
+  const [loaded, setLoaded] = useState(false);
+
+  return (
+    <section
+      className="relative min-h-[calc(100vh-68px)] bg-zinc-100"
+      data-testid="archive-google-docs-frame"
+    >
+      {!loaded ? (
+        <div className="absolute inset-0 z-10 grid place-items-center bg-[#f3f5f8]">
+          <div className="w-[min(420px,82vw)] border border-white/70 bg-white/76 p-6 text-center shadow-[0_24px_80px_rgba(12,18,30,0.16)] backdrop-blur-xl">
+            <div className="brand-gradient mx-auto h-1 w-28" />
+            <div className="mt-5 text-lg font-black">Google Docs 원문 편집기 연결 중</div>
+            <p className="mt-3 text-sm leading-6 text-zinc-500">
+              공유 문서 권한이 있는 Google 계정으로 로그인되어 있으면 이 영역에서
+              바로 편집할 수 있습니다.
+            </p>
+            <Loader2 className="mx-auto mt-5 animate-spin text-zinc-500" size={22} />
+          </div>
+        </div>
+      ) : null}
+      <iframe
+        title="Google Docs 원문 편집기"
+        src={src}
+        onLoad={() => setLoaded(true)}
+        className="h-[calc(100vh-68px)] w-full border-0 bg-white"
+        allow="clipboard-read; clipboard-write"
+        referrerPolicy="no-referrer"
+      />
+    </section>
+  );
+}
+
 function ArchiveApprovalNotice() {
   return (
     <section className="mt-3 border border-amber-200 bg-amber-50 p-3">
@@ -1709,12 +1777,18 @@ function ArchiveHeader({
   returnLabel,
   adminNav = false,
   subtle = false,
+  sourceFrameAvailable = false,
+  sourceFrameOpen = false,
+  onSourceFrameToggle,
 }: {
   levelLabel: string;
   returnHref: string;
   returnLabel: string;
   adminNav?: boolean;
   subtle?: boolean;
+  sourceFrameAvailable?: boolean;
+  sourceFrameOpen?: boolean;
+  onSourceFrameToggle?: () => void;
 }) {
   const adminNavItems = [
     ["Console", "/admin/representative"],
@@ -1771,6 +1845,32 @@ function ArchiveHeader({
                 </Link>
               ))}
             </nav>
+          ) : null}
+          {sourceFrameAvailable ? (
+            <button
+              type="button"
+              onClick={onSourceFrameToggle}
+              className={`brand-display inline-flex items-center border px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] transition ${
+                sourceFrameOpen
+                  ? "border-cyan-200 bg-cyan-200 text-zinc-950"
+                  : "border-white/15 text-white/70 hover:bg-white hover:text-zinc-950"
+              }`}
+              aria-label={
+                sourceFrameOpen
+                  ? "내부 아카이브 편집기로 돌아가기"
+                  : "Google Docs 원문 편집기 열기"
+              }
+              title={
+                sourceFrameOpen
+                  ? "내부 아카이브 편집기로 돌아가기"
+                  : "Google Docs 원문 편집기 열기"
+              }
+            >
+              <FileText size={14} />
+              <span className="ml-2">
+                {sourceFrameOpen ? "Internal Editor" : "Google Docs Edit"}
+              </span>
+            </button>
           ) : null}
           <div className="brand-display hidden items-center gap-2 border border-white/15 px-3 py-2 text-[11px] font-black uppercase tracking-[0.16em] text-white/70 md:flex">
             <ShieldCheck size={15} />
