@@ -11,15 +11,12 @@ import type {
   Object3D,
   PerspectiveCamera,
   Scene,
-  Texture,
   WebGLRenderer,
 } from "three";
 
-const modelUrl = "/models/gray_wolf_from_cotw_game.glb?v=ntranet-wolf-original-texture-7";
-const originalTextureUrl = "/models/gray_wolf_from_cotw_game_texture.png?v=ntranet-wolf-original-texture-1";
+const modelUrl = "/models/gray_wolf_from_cotw_game.glb?v=ntranet-wolf-embedded-texture-1";
 const wolfBaseYaw = -0.62;
 let cachedWolfPromise: Promise<{ scene: Group; animations: AnimationClip[] }> | null = null;
-let cachedWolfTexturePromise: Promise<Texture> | null = null;
 
 export type WolfInteractionMode =
   | "walking"
@@ -80,28 +77,16 @@ function disposeScene(scene: Scene | null) {
   });
 }
 
-function tuneWolfMaterial(material: unknown, THREE: ThreeModule, originalTexture: Texture) {
+function tuneWolfMaterial(material: unknown, THREE: ThreeModule, maxAnisotropy: number) {
   const candidate = material as {
     side?: number;
     needsUpdate?: boolean;
-    roughness?: number;
-    metalness?: number;
     userData?: Record<string, unknown>;
-    color?: {
-      r: number;
-      g: number;
-      b: number;
-    };
-    emissive?: {
-      r: number;
-      g: number;
-      b: number;
-    };
-    emissiveIntensity?: number;
-    map?: Texture | {
+    map?: {
       colorSpace?: string;
       flipY?: boolean;
       needsUpdate?: boolean;
+      anisotropy?: number;
     } | null;
   } | null;
 
@@ -115,82 +100,51 @@ function tuneWolfMaterial(material: unknown, THREE: ThreeModule, originalTexture
   }
 
   candidate.side = THREE.DoubleSide;
-  candidate.map = originalTexture;
 
   if (candidate.map) {
     candidate.map.colorSpace = THREE.SRGBColorSpace;
     candidate.map.flipY = false;
+    candidate.map.anisotropy = Math.min(maxAnisotropy, 8);
     candidate.map.needsUpdate = true;
-  }
-
-  if (candidate.color) {
-    candidate.color.r = 1.18;
-    candidate.color.g = 1.16;
-    candidate.color.b = 1.12;
-  }
-
-  if (typeof candidate.roughness === "number") {
-    candidate.roughness = Math.min(Math.max(candidate.roughness, 0.5), 0.72);
-  }
-
-  if (typeof candidate.metalness === "number") {
-    candidate.metalness = Math.min(candidate.metalness, 0.05);
-  }
-
-  if (candidate.emissive) {
-    candidate.emissive.r = 0;
-    candidate.emissive.g = 0;
-    candidate.emissive.b = 0;
-  }
-
-  if (typeof candidate.emissiveIntensity === "number") {
-    candidate.emissiveIntensity = 0;
   }
 
   candidate.needsUpdate = true;
   candidate.userData.ntranetWolfTuned = true;
 }
 
-async function loadWolfModel() {
+async function loadWolfModel(onProgress?: (progress: number) => void) {
   if (!cachedWolfPromise) {
     cachedWolfPromise = (async () => {
       const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
       const loader = new GLTFLoader();
       loader.setCrossOrigin("anonymous");
-      const gltf = await loader.loadAsync(modelUrl);
+      return new Promise<{ scene: Group; animations: AnimationClip[] }>((resolve, reject) => {
+        loader.load(
+          modelUrl,
+          (gltf) => {
+            onProgress?.(100);
+            resolve({
+              scene: gltf.scene as Group,
+              animations: gltf.animations,
+            });
+          },
+          (event) => {
+            if (!event.lengthComputable || !event.total) {
+              onProgress?.(38);
+              return;
+            }
 
-      return {
-        scene: gltf.scene as Group,
-        animations: gltf.animations,
-      };
+            onProgress?.(Math.min(96, Math.round((event.loaded / event.total) * 100)));
+          },
+          reject,
+        );
+      });
     })();
+  } else {
+    onProgress?.(82);
   }
 
   return cachedWolfPromise;
-}
-
-async function loadOriginalWolfTexture(THREE: ThreeModule) {
-  if (!cachedWolfTexturePromise) {
-    cachedWolfTexturePromise = new Promise((resolve, reject) => {
-      const loader = new THREE.TextureLoader();
-      loader.setCrossOrigin("anonymous");
-      loader.load(
-        originalTextureUrl,
-        (texture) => {
-          texture.colorSpace = THREE.SRGBColorSpace;
-          texture.flipY = false;
-          texture.wrapS = THREE.RepeatWrapping;
-          texture.wrapT = THREE.RepeatWrapping;
-          texture.needsUpdate = true;
-          resolve(texture);
-        },
-        undefined,
-        reject,
-      );
-    });
-  }
-
-  return cachedWolfTexturePromise;
 }
 
 function normalizedClipName(clip: AnimationClip) {
@@ -216,6 +170,7 @@ export function WolfModelScene({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [loadProgress, setLoadProgress] = useState(0);
   const actionsRef = useRef<Record<string, AnimationAction>>({});
   const currentActionRef = useRef<AnimationAction | null>(null);
   const modeRef = useRef(interactionMode);
@@ -403,14 +358,13 @@ export function WolfModelScene({
       renderFrame();
 
       try {
-        const [gltf, originalTexture] = await Promise.all([
-          loadWolfModel(),
-          loadOriginalWolfTexture(THREE),
-        ]);
-        if (renderer?.capabilities.getMaxAnisotropy) {
-          originalTexture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
-          originalTexture.needsUpdate = true;
-        }
+        setLoadProgress(8);
+        const gltf = await loadWolfModel((progress) => {
+          if (!disposed) {
+            setLoadProgress(progress);
+          }
+        });
+        const maxAnisotropy = renderer?.capabilities.getMaxAnisotropy?.() ?? 1;
 
         if (disposed || !scene) {
           return;
@@ -429,7 +383,7 @@ export function WolfModelScene({
                 ? mesh.material.map((material) => material.clone())
                 : mesh.material.clone();
               const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-              materials.forEach((material) => tuneWolfMaterial(material, THREE, originalTexture));
+              materials.forEach((material) => tuneWolfMaterial(material, THREE, maxAnisotropy));
               mesh.castShadow = true;
               mesh.receiveShadow = false;
               mesh.frustumCulled = false;
@@ -530,10 +484,36 @@ export function WolfModelScene({
         aria-label="움직이는 늑대 3D 모델"
       />
       {status !== "ready" ? (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <span className="border border-zinc-200 bg-white/80 px-3 py-2 text-xs font-black text-zinc-500 backdrop-blur">
-            {status === "loading" ? "3D 모델 로딩" : "3D 모델을 불러오지 못했습니다"}
-          </span>
+        <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[radial-gradient(circle_at_50%_38%,rgba(133,228,255,0.22),rgba(255,255,255,0.72)_42%,rgba(255,255,255,0.9)_100%)]">
+          <div className="absolute left-1/2 top-1/2 h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-200/80" />
+          <div className="absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 animate-spin rounded-full border border-transparent border-r-fuchsia-300/70 border-t-cyan-300/80" />
+          <div className="absolute left-[18%] top-[58%] h-2 w-14 animate-pulse rounded-full bg-zinc-900/10 blur-[1px]" />
+          <div className="absolute left-[35%] top-[62%] h-2 w-12 animate-pulse rounded-full bg-zinc-900/10 blur-[1px] [animation-delay:160ms]" />
+          <div className="absolute left-[54%] top-[59%] h-2 w-16 animate-pulse rounded-full bg-zinc-900/10 blur-[1px] [animation-delay:320ms]" />
+          <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-gradient-to-r from-transparent via-cyan-300/60 to-transparent" />
+          <div className="absolute inset-x-0 top-[calc(50%+28px)] h-px bg-gradient-to-r from-transparent via-fuchsia-300/50 to-transparent" />
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.55),transparent)] opacity-60 [animation:loadSweep_1.8s_ease-in-out_infinite]" />
+          <div className="absolute left-1/2 top-1/2 w-[min(78%,300px)] -translate-x-1/2 -translate-y-1/2 border border-white/70 bg-white/72 px-4 py-3 shadow-[0_18px_60px_rgba(15,23,42,0.12)] backdrop-blur-xl">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.26em] text-cyan-700">
+                  NCS Wolf
+                </p>
+                <p className="mt-1 text-sm font-black text-zinc-950">
+                  {status === "loading" ? "원본 3D 텍스처 불러오는 중" : "3D 모델을 불러오지 못했습니다"}
+                </p>
+              </div>
+              <span className="text-lg font-black tabular-nums text-zinc-950">
+                {status === "loading" ? `${Math.max(3, loadProgress)}%` : "!"}
+              </span>
+            </div>
+            <div className="mt-3 h-1.5 overflow-hidden bg-zinc-950/10">
+              <div
+                className="h-full bg-[linear-gradient(90deg,#85E4FF,#D6589F)] transition-[width] duration-300"
+                style={{ width: `${status === "loading" ? Math.max(3, loadProgress) : 100}%` }}
+              />
+            </div>
+          </div>
         </div>
       ) : null}
     </div>

@@ -424,6 +424,17 @@ body.ntranet-glitching main {
   }
 }
 
+@keyframes loadSweep {
+  0% {
+    transform: translateX(-120%);
+  }
+
+  55%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+
 h1,
 h2,
 h3,
