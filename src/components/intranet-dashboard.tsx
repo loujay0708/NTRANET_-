@@ -2005,7 +2005,7 @@ export function IntranetDashboard({
         </header>
 
         {activeView === "home" ? (
-          <section className="mx-auto grid min-h-[calc(100dvh-180px)] max-w-[1920px] gap-4 overflow-visible p-4 pb-40 md:p-6 md:pb-40 lg:grid-cols-[minmax(0,1.25fr)_380px] xl:h-[calc(100dvh-64px)] xl:overflow-hidden xl:pb-14 2xl:gap-5 2xl:p-8 2xl:pb-16">
+          <section className="mx-auto grid min-h-[calc(100dvh-180px)] max-w-[1920px] gap-4 overflow-visible p-4 pb-40 md:p-6 md:pb-40 lg:grid-cols-[minmax(0,1.25fr)_380px] xl:min-h-[calc(100dvh-64px)] xl:overflow-visible xl:pb-14 2xl:gap-5 2xl:p-8 2xl:pb-16">
             <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-4 2xl:gap-5">
               <div className="grid-field-dark relative overflow-hidden border border-zinc-800 p-3 text-white 2xl:p-7">
                 <div className="brand-gradient absolute left-0 top-0 h-1 w-full" />
@@ -2090,7 +2090,7 @@ export function IntranetDashboard({
               </div>
             </div>
 
-            <aside className="grid min-h-0 gap-4 overflow-visible xl:grid-rows-[minmax(180px,0.36fr)_minmax(166px,0.3fr)_minmax(0,1fr)] 2xl:grid-rows-[minmax(220px,0.4fr)_minmax(174px,0.3fr)_minmax(0,1fr)]">
+            <aside className="grid min-h-0 gap-4 overflow-visible xl:grid-rows-[340px_168px_260px] 2xl:grid-rows-[390px_176px_280px]">
               <section
                 data-testid="home-deadline-panel"
                 className="min-h-0 overflow-hidden border border-zinc-200 bg-white p-5"
@@ -2169,7 +2169,7 @@ export function IntranetDashboard({
 
               <section
                 data-testid="wolf-boundary-panel"
-                className="relative min-h-0 overflow-visible border border-cyan-200 bg-[linear-gradient(180deg,rgba(248,252,255,0.96),rgba(238,250,255,0.82))] px-3 pb-5 pt-4"
+                className="relative min-h-0 overflow-visible border border-cyan-200 bg-[linear-gradient(180deg,rgba(248,252,255,0.96),rgba(238,250,255,0.82))] px-3 pb-3 pt-3"
               >
                 {wolfAssistantOpen ? (
                   <div

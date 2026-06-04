@@ -480,42 +480,73 @@ test.describe("student intranet workspace", () => {
     await expect(page.getByText(/자료 등록과 폴더 권한 관리는 교사 계정/)).toBeVisible();
   });
 
-  test("home news and system panels clear the fixed desktop footer", async ({
+  test("home right column keeps long deadlines and full wolf panel", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.waitForTimeout(800);
 
     const metrics = await page.evaluate(() => {
-      const footer = document.querySelector("footer");
-      const article = [...document.querySelectorAll("article")].find((node) =>
-        node.textContent?.includes("AI 산업 플레이어 정리"),
-      );
+      const root = document.documentElement;
+      const deadlinePanel = document.querySelector('[data-testid="home-deadline-panel"]');
       const systemPanel = document.querySelector('[data-testid="home-system-panel"]');
+      const wolfBoundary = document.querySelector('[data-testid="wolf-boundary-panel"]');
+      const wolf = document.querySelector('[data-testid="wolf-model-scene"]');
 
       function bottom(node: Element | null | undefined) {
         return node?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY;
       }
 
+      function height(node: Element | null | undefined) {
+        return node?.getBoundingClientRect().height ?? 0;
+      }
+
       return {
-        footerTop: footer?.getBoundingClientRect().top ?? 0,
-        newsCardBottom: bottom(article),
+        clientHeight: root.clientHeight,
+        scrollHeight: root.scrollHeight,
+        deadlineHeight: height(deadlinePanel),
+        deadlineItemCount: deadlinePanel?.querySelectorAll("button").length ?? 0,
         systemBottom: bottom(systemPanel),
+        systemHeight: height(systemPanel),
+        wolfBoundaryTop: wolfBoundary?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY,
+        wolfBoundaryHeight: height(wolfBoundary),
+        wolfHeight: height(wolf),
       };
     });
 
-    expect(metrics.newsCardBottom).toBeLessThanOrEqual(metrics.footerTop - 12);
-    expect(metrics.systemBottom).toBeLessThanOrEqual(metrics.footerTop - 12);
+    expect(metrics.deadlineHeight).toBeGreaterThanOrEqual(330);
+    expect(metrics.deadlineItemCount).toBeGreaterThanOrEqual(4);
+    expect(metrics.systemHeight).toBeGreaterThanOrEqual(160);
+    expect(metrics.wolfBoundaryTop).toBeGreaterThanOrEqual(metrics.systemBottom);
+    expect(metrics.wolfBoundaryHeight).toBeGreaterThanOrEqual(240);
+    expect(metrics.wolfHeight).toBeGreaterThan(120);
+    expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(400);
+
+    const bottomMetrics = await page.evaluate(() => {
+      const footer = document.querySelector("footer");
+      const wolfBoundary = document.querySelector('[data-testid="wolf-boundary-panel"]');
+
+      return {
+        footerTop: footer?.getBoundingClientRect().top ?? 0,
+        wolfBoundaryBottom:
+          wolfBoundary?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY,
+      };
+    });
+
+    expect(bottomMetrics.wolfBoundaryBottom).toBeLessThanOrEqual(
+      bottomMetrics.footerTop - 12,
+    );
 
     await page.setViewportSize({ width: 1365, height: 768 });
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(800);
 
     const lowDesktopMetrics = await page.evaluate(() => {
-      const footer = document.querySelector("footer");
-      const headings = [...document.querySelectorAll("h2")];
-      const newsPanel = headings
-        .find((node) => node.textContent?.trim() === "내 소식")
-        ?.closest(".grid");
+      const root = document.documentElement;
+      const deadlinePanel = document.querySelector('[data-testid="home-deadline-panel"]');
       const systemPanel = document.querySelector('[data-testid="home-system-panel"]');
       const wolfBoundary = document.querySelector('[data-testid="wolf-boundary-panel"]');
       const wolf = document.querySelector('[data-testid="wolf-model-scene"]');
@@ -529,39 +560,48 @@ test.describe("student intranet workspace", () => {
       }
 
       return {
-        footerTop: footer?.getBoundingClientRect().top ?? 0,
-        newsPanelBottom: bottom(newsPanel),
+        clientHeight: root.clientHeight,
+        scrollHeight: root.scrollHeight,
+        deadlineHeight: height(deadlinePanel),
         systemBottom: bottom(systemPanel),
+        systemHeight: height(systemPanel),
         wolfBoundaryTop: wolfBoundary?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY,
-        wolfBoundaryBottom: bottom(wolfBoundary),
-        wolfBottom: bottom(wolf),
+        wolfBoundaryHeight: height(wolfBoundary),
         wolfHeight: height(wolf),
       };
     });
 
-    expect(lowDesktopMetrics.newsPanelBottom).toBeLessThanOrEqual(
-      lowDesktopMetrics.footerTop - 12,
-    );
-    expect(lowDesktopMetrics.systemBottom).toBeLessThanOrEqual(
-      lowDesktopMetrics.footerTop - 12,
-    );
+    expect(lowDesktopMetrics.deadlineHeight).toBeGreaterThanOrEqual(330);
+    expect(lowDesktopMetrics.systemHeight).toBeGreaterThanOrEqual(160);
     expect(lowDesktopMetrics.wolfBoundaryTop).toBeGreaterThanOrEqual(
       lowDesktopMetrics.systemBottom,
     );
-    expect(lowDesktopMetrics.wolfBoundaryBottom).toBeLessThanOrEqual(
-      lowDesktopMetrics.footerTop - 12,
-    );
-    expect(lowDesktopMetrics.wolfBottom).toBeLessThanOrEqual(
-      lowDesktopMetrics.wolfBoundaryBottom,
-    );
+    expect(lowDesktopMetrics.wolfBoundaryHeight).toBeGreaterThanOrEqual(240);
     expect(lowDesktopMetrics.wolfHeight).toBeGreaterThan(120);
+    expect(lowDesktopMetrics.scrollHeight).toBeGreaterThan(lowDesktopMetrics.clientHeight);
 
-    await page
-      .getByRole("button", { name: "NCS Wolf Assistant 열기" })
-      .click();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(400);
+
+    const lowBottomMetrics = await page.evaluate(() => {
+      const footer = document.querySelector("footer");
+      const wolfBoundary = document.querySelector('[data-testid="wolf-boundary-panel"]');
+
+      return {
+        footerTop: footer?.getBoundingClientRect().top ?? 0,
+        wolfBoundaryBottom:
+          wolfBoundary?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY,
+      };
+    });
+
+    expect(lowBottomMetrics.wolfBoundaryBottom).toBeLessThanOrEqual(
+      lowBottomMetrics.footerTop - 12,
+    );
+
+    await page.getByTestId("wolf-model-scene").click();
+    await expect(page.getByTestId("wolf-assistant-panel")).toBeVisible();
 
     const lowDesktopAssistantMetrics = await page.evaluate(() => {
-      const systemPanel = document.querySelector('[data-testid="home-system-panel"]');
       const wolfBoundary = document.querySelector('[data-testid="wolf-boundary-panel"]');
       const wolf = document.querySelector('[data-testid="wolf-model-scene"]');
 
@@ -574,21 +614,16 @@ test.describe("student intranet workspace", () => {
       }
 
       return {
-        systemBottom: bottom(systemPanel),
-        wolfBoundaryTop: wolfBoundary?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY,
         wolfBoundaryBottom: bottom(wolfBoundary),
         wolfBottom: bottom(wolf),
         wolfHeight: height(wolf),
       };
     });
 
-    expect(lowDesktopAssistantMetrics.wolfBoundaryTop).toBeGreaterThanOrEqual(
-      lowDesktopAssistantMetrics.systemBottom,
-    );
     expect(lowDesktopAssistantMetrics.wolfBottom).toBeLessThanOrEqual(
       lowDesktopAssistantMetrics.wolfBoundaryBottom,
     );
-    expect(lowDesktopAssistantMetrics.wolfHeight).toBeGreaterThan(40);
+    expect(lowDesktopAssistantMetrics.wolfHeight).toBeGreaterThan(120);
   });
 
   test("system check dot opens the archive gate after repeated clicks", async ({
