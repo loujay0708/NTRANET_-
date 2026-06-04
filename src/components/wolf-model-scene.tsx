@@ -82,6 +82,16 @@ function tuneWolfMaterial(material: unknown, THREE: ThreeModule, maxAnisotropy: 
     side?: number;
     needsUpdate?: boolean;
     userData?: Record<string, unknown>;
+    roughness?: number;
+    metalness?: number;
+    color?: {
+      setRGB?: (r: number, g: number, b: number) => void;
+    };
+    emissiveMap?: unknown;
+    emissive?: {
+      setRGB?: (r: number, g: number, b: number) => void;
+    };
+    emissiveIntensity?: number;
     map?: {
       colorSpace?: string;
       flipY?: boolean;
@@ -108,8 +118,40 @@ function tuneWolfMaterial(material: unknown, THREE: ThreeModule, maxAnisotropy: 
     candidate.map.needsUpdate = true;
   }
 
+  candidate.color?.setRGB?.(1, 1, 0.98);
+
+  if (candidate.map) {
+    candidate.emissiveMap = candidate.map;
+  }
+
+  candidate.emissive?.setRGB?.(0.62, 0.66, 0.68);
+
+  if (typeof candidate.emissiveIntensity === "number") {
+    candidate.emissiveIntensity = 0.075;
+  }
+
+  if (typeof candidate.roughness === "number") {
+    candidate.roughness = Math.min(Math.max(candidate.roughness, 0.52), 0.78);
+  }
+
+  if (typeof candidate.metalness === "number") {
+    candidate.metalness = Math.min(candidate.metalness, 0.02);
+  }
+
   candidate.needsUpdate = true;
   candidate.userData.ntranetWolfTuned = true;
+}
+
+function postureGroundOffset(mode: WolfInteractionMode) {
+  if (mode === "sitting" || mode === "scratch" || mode === "speaking" || mode === "waiting") {
+    return -0.17;
+  }
+
+  if (mode === "sleeping") {
+    return -0.2;
+  }
+
+  return -0.07;
 }
 
 async function loadWolfModel(onProgress?: (progress: number) => void) {
@@ -257,8 +299,8 @@ export function WolfModelScene({
       scene = new THREE.Scene();
       scene.background = null;
       camera = new THREE.PerspectiveCamera(23, 1, 0.1, 100);
-      camera.position.set(2.12, 0.98, 5.12);
-      camera.lookAt(-0.08, -0.38, 0);
+      camera.position.set(2.06, 0.98, 5.12);
+      camera.lookAt(-0.08, -0.42, 0);
 
       renderer = new THREE.WebGLRenderer({
         alpha: true,
@@ -269,49 +311,50 @@ export function WolfModelScene({
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.42;
+      renderer.toneMappingExposure = 1.74;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFShadowMap;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-      const ambient = new THREE.AmbientLight(0xffffff, 0.95);
+      const ambient = new THREE.AmbientLight(0xffffff, 1.45);
       scene.add(ambient);
 
-      const hemisphere = new THREE.HemisphereLight(0xf8fbff, 0x67616a, 3.35);
+      const hemisphere = new THREE.HemisphereLight(0xf8fbff, 0xa7b0bc, 4.35);
       scene.add(hemisphere);
 
-      const keyLight = new THREE.DirectionalLight(0xffffff, 2.85);
-      keyLight.position.set(3, 4, 5);
+      const keyLight = new THREE.DirectionalLight(0xffffff, 2.95);
+      keyLight.position.set(0.05, 7.8, 0.1);
       keyLight.castShadow = true;
-      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.mapSize.set(2048, 2048);
       keyLight.shadow.camera.near = 0.1;
       keyLight.shadow.camera.far = 12;
-      keyLight.shadow.camera.left = -2.4;
-      keyLight.shadow.camera.right = 2.4;
-      keyLight.shadow.camera.top = 2;
-      keyLight.shadow.camera.bottom = -2;
-      keyLight.shadow.bias = -0.00035;
+      keyLight.shadow.camera.left = -3.4;
+      keyLight.shadow.camera.right = 3.4;
+      keyLight.shadow.camera.top = 2.8;
+      keyLight.shadow.camera.bottom = -2.8;
+      keyLight.shadow.bias = -0.00016;
+      keyLight.shadow.normalBias = 0.018;
       scene.add(keyLight);
 
-      const rimLight = new THREE.DirectionalLight(0x85e4ff, 1.15);
-      rimLight.position.set(-4, 2.5, -2);
+      const rimLight = new THREE.DirectionalLight(0x85e4ff, 1.12);
+      rimLight.position.set(-4.2, 2.35, -2.2);
       scene.add(rimLight);
 
-      const fillLight = new THREE.DirectionalLight(0xfff6ee, 1.45);
-      fillLight.position.set(-2.5, 1.5, 3);
+      const fillLight = new THREE.DirectionalLight(0xf7fbff, 2.85);
+      fillLight.position.set(-2.25, 2.2, 4.75);
       scene.add(fillLight);
 
       const groundY = -1.25;
       const groundShadow = new THREE.Mesh(
-        new THREE.PlaneGeometry(4.2, 2.2),
+        new THREE.PlaneGeometry(6.4, 3.4),
         new THREE.ShadowMaterial({
           color: 0x101827,
-          opacity: 0.1,
+          opacity: 0.18,
           transparent: true,
         }),
       );
       groundShadow.rotation.x = -Math.PI / 2;
-      groundShadow.position.set(-0.1, groundY, 0);
+      groundShadow.position.set(-0.12, groundY, 0.02);
       groundShadow.receiveShadow = true;
       scene.add(groundShadow);
 
@@ -346,9 +389,12 @@ export function WolfModelScene({
         mixer?.update(delta);
 
         if (wolfGroup) {
+          const mode = modeRef.current;
+          const isResting = mode === "sitting" || mode === "scratch" || mode === "sleeping";
+          const bob = isResting ? Math.sin(elapsed * 0.72) * 0.002 : Math.sin(elapsed * 1.8) * 0.006;
           wolfGroup.rotation.y = wolfBaseYaw + Math.sin(elapsed * 0.75) * 0.045;
           wolfGroup.position.x = Math.sin(elapsed * 1.15) * 0.018;
-          wolfGroup.position.y = wolfRestY + Math.sin(elapsed * 1.8) * 0.006;
+          wolfGroup.position.y = wolfRestY + postureGroundOffset(mode) + bob;
         }
 
         renderer.render(scene, camera);
@@ -399,7 +445,7 @@ export function WolfModelScene({
 
           const maxAxis = Math.max(size.x, size.y, size.z, 1);
           const scale = 1.82 / maxAxis;
-          wolfRestY = groundY + (size.y * scale) / 2 + 0.036;
+          wolfRestY = groundY + (size.y * scale) / 2 - 0.02;
           wolfGroup = new THREE.Group();
           wolfGroup.scale.setScalar(scale);
           wolfGroup.position.set(0, wolfRestY, 0);

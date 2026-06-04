@@ -2169,17 +2169,17 @@ export function IntranetDashboard({
 
               <section
                 data-testid="wolf-boundary-panel"
-                className="relative min-h-0 overflow-visible border border-cyan-200 bg-[linear-gradient(180deg,rgba(248,252,255,0.96),rgba(238,250,255,0.82))] px-3 pb-3 pt-3"
+                className="relative min-h-0 overflow-visible border border-cyan-200 bg-[radial-gradient(circle_at_28%_0%,rgba(133,228,255,0.28),transparent_34%),radial-gradient(circle_at_88%_18%,rgba(198,179,244,0.22),transparent_30%),linear-gradient(180deg,rgba(248,252,255,0.98),rgba(236,250,255,0.9))] px-3 pb-3 pt-3"
               >
                 {wolfAssistantOpen ? (
                   <div
                     data-testid="wolf-assistant-panel"
-                    className="absolute bottom-[calc(100%-18px)] left-3 right-3 z-40 overflow-hidden rounded-[30px] border border-white/70 bg-white/66 shadow-[0_30px_86px_rgba(15,23,42,0.24)] ring-1 ring-cyan-100/80 backdrop-blur-2xl"
+                    className="absolute bottom-[calc(100%-2px)] left-3 right-3 z-40 overflow-hidden rounded-[30px] border border-white/76 bg-[radial-gradient(circle_at_18%_0%,rgba(133,228,255,0.38),transparent_42%),radial-gradient(circle_at_90%_12%,rgba(214,88,159,0.22),transparent_36%),linear-gradient(150deg,rgba(232,252,255,0.9),rgba(255,255,255,0.62)_46%,rgba(242,235,255,0.8))] shadow-[0_34px_96px_rgba(15,23,42,0.24)] ring-1 ring-cyan-100/90 backdrop-blur-2xl"
                   >
                     <div className="h-1 bg-[linear-gradient(90deg,#85E4FF,#D6589F)]" />
-                    <div className="flex items-center justify-between border-b border-white/60 bg-[linear-gradient(135deg,rgba(255,255,255,0.78),rgba(255,255,255,0.44))] px-3 py-2">
+                    <div className="flex items-center justify-between border-b border-white/60 bg-[linear-gradient(135deg,rgba(255,255,255,0.82),rgba(222,247,255,0.56),rgba(248,229,244,0.42))] px-3 py-2.5">
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-2xl border border-white/60 bg-zinc-950/90 text-white shadow-[0_10px_24px_rgba(15,23,42,0.2)]">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-2xl border border-white/70 bg-[linear-gradient(135deg,#07111f,#123e57)] text-white shadow-[0_10px_24px_rgba(15,23,42,0.22)]">
                           <MessageCircle size={14} />
                         </span>
                         <div className="min-w-0">
@@ -2200,17 +2200,17 @@ export function IntranetDashboard({
                         className="flex h-8 w-8 items-center justify-center rounded-2xl border border-white/60 bg-white/70 text-zinc-500 transition hover:border-zinc-950 hover:text-zinc-950"
                         aria-label="Wolf Assistant 창 닫기"
                       >
-                        <X size={15} />
-                      </button>
-                    </div>
-                    <div className="max-h-[226px] min-h-[170px] space-y-2 overflow-auto bg-white/34 p-3 thin-scrollbar 2xl:max-h-[296px] 2xl:min-h-[230px]">
+                          <X size={15} />
+                        </button>
+                      </div>
+                    <div className="max-h-[360px] min-h-[270px] space-y-2 overflow-auto bg-[linear-gradient(180deg,rgba(255,255,255,0.34),rgba(225,249,255,0.28),rgba(255,255,255,0.4))] p-3 thin-scrollbar 2xl:max-h-[420px] 2xl:min-h-[320px]">
                       {wolfAssistantMessages.slice(-8).map((message) => (
                         <div
                           key={message.id}
                           className={`max-w-[94%] rounded-2xl border px-3 py-2 text-[13px] leading-6 shadow-[0_8px_20px_rgba(15,23,42,0.06)] ${
                             message.role === "user"
                               ? "ml-auto border-zinc-950 bg-zinc-950/95 text-white"
-                              : "border-white/80 bg-white/78 text-zinc-700 backdrop-blur"
+                              : "border-white/80 bg-white/82 text-zinc-700 backdrop-blur"
                           }`}
                         >
                           <div className="break-keep">{message.content}</div>
@@ -2231,7 +2231,7 @@ export function IntranetDashboard({
                     </div>
                     <form
                       onSubmit={submitWolfAssistant}
-                      className="grid grid-cols-[minmax(0,1fr)_38px] border-t border-white/60 bg-white/68"
+                      className="grid grid-cols-[minmax(0,1fr)_42px] border-t border-white/64 bg-white/74"
                     >
                       <input
                         value={wolfAssistantInput}
@@ -2242,12 +2242,12 @@ export function IntranetDashboard({
                           setWolfAssistantPhase(event.target.value.trim() ? "typing" : "sitting");
                         }}
                         placeholder="인트라넷에 대해 질문하기"
-                        className="h-9 min-w-0 bg-transparent px-3 text-sm outline-none placeholder:text-zinc-400 disabled:cursor-wait"
+                        className="h-10 min-w-0 bg-transparent px-3 text-sm outline-none placeholder:text-zinc-400 disabled:cursor-wait"
                       />
                       <button
                         type="submit"
                         disabled={!wolfAssistantInput.trim() || wolfAssistantPending}
-                        className="flex h-9 items-center justify-center bg-zinc-950 text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
+                        className="flex h-10 items-center justify-center bg-[linear-gradient(135deg,#07111f,#123e57)] text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:bg-none"
                         aria-label="질문 보내기"
                       >
                         {wolfAssistantPending ? (
