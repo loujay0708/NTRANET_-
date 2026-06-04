@@ -162,6 +162,15 @@ const gateRateLimitUser: TestUser = {
   scopes: ["intranet:read"],
 };
 
+const masterclassEditorUser: TestUser = {
+  id: "student-anga-masterclass-editor",
+  email: "angabeom@ntranet.local",
+  name: "안가범",
+  role: "student masterclass verifier",
+  level: 1,
+  scopes: ["intranet:read"],
+};
+
 function desktopNav(page: Page) {
   return page.getByRole("navigation", { name: "데스크톱 인트라넷 메뉴" });
 }
@@ -641,6 +650,35 @@ test.describe("student intranet workspace", () => {
 
     await page.getByTestId("wolf-model-scene").click();
     await expect(assistant).toHaveCount(0);
+  });
+
+  test("masterclass speaker research editor is visible only to Angabeom", async ({
+    context,
+    page,
+  }) => {
+    await openIntranetView(page, "Masterclass");
+    await expect(page.getByTestId("masterclass-research-locked")).toBeVisible();
+    await expect(page.getByTestId("masterclass-research-editor")).toHaveCount(0);
+
+    await setSession(context, masterclassEditorUser);
+    await page.goto("/");
+    await waitForIntranetReady(page);
+    await openIntranetView(page, "Masterclass");
+
+    const editor = page.getByTestId("masterclass-research-editor");
+    await expect(editor).toBeVisible();
+    await editor
+      .getByLabel("연사 정보 메모")
+      .fill("공식 포스터와 학교 공지, 추가 프로필 확인을 분리해 기록합니다.");
+    await editor
+      .getByLabel("출처 링크")
+      .fill("공식 검증 링크 | https://example.com/profile | profile");
+    await editor
+      .getByRole("button", { name: "검증 보강 저장" })
+      .click();
+
+    await expect(page.getByText("안가범 검증 보강 메모를 저장했습니다.")).toBeVisible();
+    await expect(page.getByText("프로필 · 공식 검증 링크")).toBeVisible();
   });
 
   test("assignment tabs, subject switching, and profile save work", async ({

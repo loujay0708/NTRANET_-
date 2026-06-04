@@ -49,6 +49,10 @@ import type {
   IntranetPostRecord,
   IntranetResourceRecord,
 } from "@/lib/intranet-content-types";
+import {
+  masterclassSpeakerResearch,
+  type MasterclassSpeakerResearch,
+} from "@/lib/masterclass-research";
 import { studentDirectoryNames } from "@/lib/student-roster";
 import { ActivityHeartbeat } from "./activity-heartbeat";
 import { BrandMark } from "./brand-mark";
@@ -87,6 +91,8 @@ const mobilePrimaryNavIds: ViewId[] = [
   "calendar",
   "resources",
 ];
+
+const masterclassResearchEditorName = "안가범";
 
 type ScheduleCell = {
   subject: string;
@@ -1500,6 +1506,8 @@ export function IntranetDashboard({
   ]);
   const [filePreview, setFilePreview] = useState<FilePreview | null>(null);
   const [activeMasterclassId, setActiveMasterclassId] = useState(masterclassItems[0]?.id ?? "");
+  const [masterclassResearchBySession, setMasterclassResearchBySession] =
+    useState<Record<string, MasterclassSpeakerResearch>>(() => masterclassSpeakerResearch);
   const [activeCardNewsIndex, setActiveCardNewsIndex] = useState(0);
   const [cardNewsSpecs, setCardNewsSpecs] = useState<Record<string, CardNewsSpec>>({});
   const [cardNewsPending, setCardNewsPending] = useState(false);
@@ -2630,6 +2638,16 @@ export function IntranetDashboard({
             mobileDetailOpen={mobileMasterclassDetailOpen}
             setMobileDetailOpen={setMobileMasterclassDetailOpen}
             onNotice={notify}
+            researchBySession={masterclassResearchBySession}
+            canEditResearch={user.name.trim() === masterclassResearchEditorName}
+            researchEditorName={masterclassResearchEditorName}
+            onSaveResearch={(sessionId, research) => {
+              setMasterclassResearchBySession((items) => ({
+                ...items,
+                [sessionId]: research,
+              }));
+              notify(`${masterclassResearchEditorName} 검증 보강 메모를 저장했습니다.`);
+            }}
           />
         ) : null}
 
@@ -3490,6 +3508,88 @@ function Panel({
   );
 }
 
+function normalizeResearchUrl(value: string) {
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+      return "";
+    }
+
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
+
+function sourceKindLabel(kind: MasterclassSpeakerResearch["sourceLinks"][number]["kind"]) {
+  if (kind === "official") {
+    return "공식";
+  }
+
+  if (kind === "news") {
+    return "기사";
+  }
+
+  return "프로필";
+}
+
+function parseSourceLinkLines(value: string): MasterclassSpeakerResearch["sourceLinks"] {
+  return value
+    .split(/\r?\n/)
+    .map((line) => {
+      const [rawLabel, rawUrl, rawKind] = line.split("|").map((part) => part.trim());
+      const url = normalizeResearchUrl(rawUrl ?? "");
+      const kind =
+        rawKind === "news" || rawKind === "profile" || rawKind === "official"
+          ? rawKind
+          : "profile";
+
+      if (!rawLabel || !url) {
+        return null;
+      }
+
+      return {
+        label: rawLabel.slice(0, 60),
+        url,
+        kind,
+      };
+    })
+    .filter((item): item is MasterclassSpeakerResearch["sourceLinks"][number] =>
+      Boolean(item),
+    );
+}
+
+function parseSocialLinkLines(value: string): MasterclassSpeakerResearch["socialLinks"] {
+  return value
+    .split(/\r?\n/)
+    .map((line) => {
+      const [rawLabel, rawUrl] = line.split("|").map((part) => part.trim());
+      const url = normalizeResearchUrl(rawUrl ?? "");
+
+      if (!rawLabel || !url) {
+        return null;
+      }
+
+      return {
+        label: rawLabel.slice(0, 60),
+        url,
+      };
+    })
+    .filter((item): item is MasterclassSpeakerResearch["socialLinks"][number] =>
+      Boolean(item),
+    );
+}
+
+function sourceLinksToText(links: MasterclassSpeakerResearch["sourceLinks"]) {
+  return links
+    .map((link) => `${link.label} | ${link.url} | ${link.kind}`)
+    .join("\n");
+}
+
+function socialLinksToText(links: MasterclassSpeakerResearch["socialLinks"]) {
+  return links.map((link) => `${link.label} | ${link.url}`).join("\n");
+}
+
 function ContestCard({ contest }: { contest: Contest }) {
   const titleFit = fitText(contest.title, 310, "900 16px Inter, sans-serif", 22);
   const deadlineText = dDay(contest.deadline);
@@ -4187,6 +4287,10 @@ function MasterclassCompactView({
   mobileDetailOpen,
   setMobileDetailOpen,
   onNotice,
+  researchBySession,
+  canEditResearch,
+  researchEditorName,
+  onSaveResearch,
 }: {
   sessions: MasterclassItem[];
   activeId: string;
@@ -4194,11 +4298,30 @@ function MasterclassCompactView({
   mobileDetailOpen: boolean;
   setMobileDetailOpen: (open: boolean) => void;
   onNotice: (message: string) => void;
+  researchBySession: Record<string, MasterclassSpeakerResearch>;
+  canEditResearch: boolean;
+  researchEditorName: string;
+  onSaveResearch: (sessionId: string, research: MasterclassSpeakerResearch) => void;
 }) {
   const active = sessions.find((session) => session.id === activeId) ?? sessions[0];
   if (!active) {
     return null;
   }
+  const research = researchBySession[active.id] ?? {
+    sessionId: active.id,
+    updatedAt: new Date().toISOString().slice(0, 10),
+    status: "source-limited",
+    summary: active.summary,
+    verifiedFacts: ["NCS 공식 포스터와 학교 공지를 1차 출처로 표시합니다."],
+    sourceLinks: active.links.map((link) => ({
+      label: link.label,
+      url: link.url,
+      kind: "official" as const,
+    })),
+    socialLinks: [],
+    reliabilityNote:
+      "자동화가 찾은 외부 연사 정보는 동일 인물 검증이 끝난 뒤 수동으로 추가합니다.",
+  };
 
   return (
     <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
@@ -4332,6 +4455,183 @@ function MasterclassCompactView({
                 정리 저장
               </button>
             </form>
+          </Panel>
+          <Panel title="검증 보강" className="mt-5">
+            <div className="flex items-center justify-between gap-3">
+              <span
+                className={`border px-2 py-1 text-[11px] font-black uppercase tracking-[0.12em] ${
+                  research.status === "verified"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : "border-amber-200 bg-amber-50 text-amber-700"
+                }`}
+              >
+                {research.status === "verified" ? "verified" : "source-limited"}
+              </span>
+              <span className="text-[11px] font-bold text-zinc-400">
+                {research.updatedAt}
+              </span>
+            </div>
+            <p className="mt-3 break-keep text-xs leading-6 text-zinc-600">
+              {research.summary}
+            </p>
+            <div className="mt-3 border border-zinc-200 bg-zinc-50 p-3">
+              <div className="text-xs font-black">검증 기준</div>
+              <ul className="mt-2 space-y-1.5 text-xs leading-5 text-zinc-600">
+                {research.verifiedFacts.slice(0, 4).map((fact) => (
+                  <li key={fact}>· {fact}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {research.sourceLinks.map((link) => (
+                <a
+                  key={`${link.kind}-${link.url}`}
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-8 items-center gap-1.5 border border-zinc-300 px-2 text-[11px] font-black transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+                >
+                  {sourceKindLabel(link.kind)} · {link.label}
+                  <ExternalLink size={12} />
+                </a>
+              ))}
+            </div>
+            {research.socialLinks.length ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {research.socialLinks.map((link) => (
+                  <a
+                    key={link.url}
+                    href={link.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-8 items-center gap-1.5 border border-cyan-200 bg-cyan-50 px-2 text-[11px] font-black text-cyan-700 transition hover:border-cyan-700"
+                  >
+                    {link.label}
+                    <ExternalLink size={12} />
+                  </a>
+                ))}
+              </div>
+            ) : null}
+            <p className="mt-3 break-keep border-t border-zinc-100 pt-3 text-xs leading-6 text-zinc-500">
+              {research.reliabilityNote}
+            </p>
+            {canEditResearch ? (
+              <form
+                key={active.id}
+                data-testid="masterclass-research-editor"
+                className="mt-4 space-y-3 border border-zinc-300 bg-white p-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const formData = new FormData(event.currentTarget);
+                  const summary = String(formData.get("summary") ?? "").trim();
+                  const reliabilityNote = String(
+                    formData.get("reliabilityNote") ?? "",
+                  ).trim();
+                  const verifiedFacts = String(formData.get("verifiedFacts") ?? "")
+                    .split(/\r?\n/)
+                    .map((line) => line.trim())
+                    .filter(Boolean)
+                    .slice(0, 8);
+                  const sourceLinks = parseSourceLinkLines(
+                    String(formData.get("sourceLinks") ?? ""),
+                  );
+                  const socialLinks = parseSocialLinkLines(
+                    String(formData.get("socialLinks") ?? ""),
+                  );
+                  const status =
+                    formData.get("status") === "verified" ? "verified" : "source-limited";
+
+                  onSaveResearch(active.id, {
+                    sessionId: active.id,
+                    updatedAt: new Date().toISOString().slice(0, 10),
+                    status,
+                    summary: summary || active.summary,
+                    verifiedFacts: verifiedFacts.length
+                      ? verifiedFacts
+                      : ["NCS 공식 포스터와 학교 공지를 1차 출처로 표시합니다."],
+                    sourceLinks: sourceLinks.length
+                      ? sourceLinks
+                      : active.links.map((link) => ({
+                          label: link.label,
+                          url: link.url,
+                          kind: "official" as const,
+                        })),
+                    socialLinks,
+                    reliabilityNote:
+                      reliabilityNote ||
+                      "동일 인물 검증이 끝난 자료만 보강 링크로 유지합니다.",
+                  });
+                }}
+              >
+                <div className="text-xs font-black">
+                  {researchEditorName} 전용 수정 UI
+                </div>
+                <label className="block text-xs font-bold text-zinc-600">
+                  상태
+                  <select
+                    name="status"
+                    defaultValue={research.status}
+                    className="mt-1 h-9 w-full border border-zinc-300 px-2 text-xs outline-none focus:border-zinc-950"
+                  >
+                    <option value="source-limited">source-limited</option>
+                    <option value="verified">verified</option>
+                  </select>
+                </label>
+                <label className="block text-xs font-bold text-zinc-600">
+                  연사 정보 메모
+                  <textarea
+                    name="summary"
+                    defaultValue={research.summary}
+                    className="mt-1 min-h-20 w-full resize-none border border-zinc-300 p-2 text-xs leading-5 outline-none focus:border-zinc-950"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-zinc-600">
+                  검증 기준 한 줄씩
+                  <textarea
+                    name="verifiedFacts"
+                    defaultValue={research.verifiedFacts.join("\n")}
+                    className="mt-1 min-h-20 w-full resize-none border border-zinc-300 p-2 text-xs leading-5 outline-none focus:border-zinc-950"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-zinc-600">
+                  출처 링크
+                  <textarea
+                    name="sourceLinks"
+                    defaultValue={sourceLinksToText(research.sourceLinks)}
+                    placeholder="라벨 | https://... | official/news/profile"
+                    className="mt-1 min-h-20 w-full resize-none border border-zinc-300 p-2 text-xs leading-5 outline-none focus:border-zinc-950"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-zinc-600">
+                  소셜·프로필 링크
+                  <textarea
+                    name="socialLinks"
+                    defaultValue={socialLinksToText(research.socialLinks)}
+                    placeholder="LinkedIn | https://..."
+                    className="mt-1 min-h-16 w-full resize-none border border-zinc-300 p-2 text-xs leading-5 outline-none focus:border-zinc-950"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-zinc-600">
+                  신뢰도 메모
+                  <textarea
+                    name="reliabilityNote"
+                    defaultValue={research.reliabilityNote}
+                    className="mt-1 min-h-16 w-full resize-none border border-zinc-300 p-2 text-xs leading-5 outline-none focus:border-zinc-950"
+                  />
+                </label>
+                <button className="h-10 w-full bg-zinc-950 text-xs font-black text-white">
+                  검증 보강 저장
+                </button>
+              </form>
+            ) : (
+              <div
+                data-testid="masterclass-research-locked"
+                className="mt-4 border border-zinc-200 bg-zinc-50 p-3 text-xs leading-6 text-zinc-500"
+              >
+                연사 프로필과 외부 링크 보강은 {researchEditorName}에게만 열려 있습니다.
+                자동화 결과는 유지하되, 동일 인물 검증이 불명확한 정보는 이곳에서 수동 검수 후 추가합니다.
+              </div>
+            )}
           </Panel>
         </aside>
       </div>
