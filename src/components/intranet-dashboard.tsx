@@ -2427,7 +2427,7 @@ export function IntranetDashboard({
 
         {activeView === "planner" ? (
           <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
-            <ViewHeader title="플래너" description="엑셀처럼 촘촘한 학교 계획표로 수업시간표, 주간 계획, 월간 계획을 수정합니다." />
+            <ViewHeader tone="planner" title="플래너" description="엑셀처럼 촘촘한 학교 계획표로 수업시간표, 주간 계획, 월간 계획을 수정합니다." />
             <div className="mt-4 flex gap-2">
               {(["class", "weekly", "monthly"] as const).map((mode) => (
                 <button
@@ -2541,7 +2541,7 @@ export function IntranetDashboard({
 
         {false ? (
           <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
-            <ViewHeader title="프로젝트" description="수업 과제를 실제 프로젝트 산출물과 포트폴리오 흐름으로 묶어 봅니다." />
+            <ViewHeader tone="projects" title="프로젝트" description="수업 과제를 실제 프로젝트 산출물과 포트폴리오 흐름으로 묶어 봅니다." />
             <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {[
                 ["스타트업 빌드업", "고객 문제, MVP, 비즈니스모델 검증 과제를 한 보드로 정리합니다.", "startup", "스타트업 생태계의 이해 1"],
@@ -2573,7 +2573,7 @@ export function IntranetDashboard({
 
         {activeView === "resources" ? (
           <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
-            <ViewHeader title="자료실" description="모든 형식의 파일을 과목별 담당 선생님 폴더에 정리합니다." />
+            <ViewHeader tone="resources" title="자료실" description="모든 형식의 파일을 과목별 담당 선생님 폴더에 정리합니다." />
             <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
               <div className={`${mobileResourceDetailOpen ? "hidden md:grid" : "grid"} max-h-[calc(100dvh-190px)] gap-2 overflow-auto thin-scrollbar md:max-h-[calc(100dvh-210px)] md:gap-3`}>
                 {allResourceFolders.map((folder) => (
@@ -2653,7 +2653,7 @@ export function IntranetDashboard({
 
         {false ? (
           <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
-            <ViewHeader title="Masterclass" description="공식 포스터를 기반으로 로컬 LLM 카드뉴스 문구를 만들고, 한글 텍스트는 앱에서 직접 오버레이합니다." />
+            <ViewHeader tone="masterclass" title="Masterclass" description="공식 포스터를 기반으로 로컬 LLM 카드뉴스 문구를 만들고, 한글 텍스트는 앱에서 직접 오버레이합니다." />
             {activeMasterclass && activeCardNews && activeSlide ? (
               <div className="mt-5 grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)] 2xl:grid-cols-[380px_minmax(0,1fr)]">
                 <aside className="min-w-0 space-y-4">
@@ -2853,7 +2853,7 @@ export function IntranetDashboard({
         {false ? (
           <section className="mx-auto grid max-w-[1920px] gap-4 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_220px] 2xl:p-8">
             <div>
-              <ViewHeader title="대회·공모전" description="창업, 스타트업, AI/SW, 올림피아드 중심으로 매일 갱신되는 추천 피드입니다." />
+              <ViewHeader tone="contests" title="대회·공모전" description="창업, 스타트업, AI/SW, 올림피아드 중심으로 매일 갱신되는 추천 피드입니다." />
               <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {contests.map((contest) => (
                   <ContestCard key={contest.id} contest={contest} />
@@ -2982,7 +2982,7 @@ export function IntranetDashboard({
 
         {activeView === "profile" ? (
           <section className="mx-auto max-w-[1120px] p-4 pb-36 md:p-6 md:pb-36 2xl:p-8 2xl:pb-36">
-            <ViewHeader title="내 정보" description="프로필, 위치, 소속, 동아리 정보를 인트라넷 사용자 정보로 관리합니다." />
+            <ViewHeader tone="profile" title="내 정보" description="프로필, 위치, 소속, 동아리 정보를 인트라넷 사용자 정보로 관리합니다." />
             <div className="mt-5 grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
               <div className="overflow-hidden border border-zinc-200 bg-white">
                 <div className="grid-field-dark h-28 p-4 text-white">
@@ -3172,7 +3172,7 @@ export function IntranetDashboard({
         {activeView === "manage" && teacher ? (
           <section className="mx-auto grid max-w-[1920px] gap-5 p-4 md:p-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.75fr)] 2xl:p-8">
             <div className="min-w-0 space-y-5">
-              <ViewHeader title="교사용 운영" description="공지, 과제, 일정, 자료를 작성하면 학생 홈과 과목 화면에 바로 반영됩니다." />
+              <ViewHeader tone="manage" title="교사용 운영" description="공지, 과제, 일정, 자료를 작성하면 학생 홈과 과목 화면에 바로 반영됩니다." />
 
               <div className="grid gap-3 md:grid-cols-4">
                 {[
@@ -3482,11 +3482,161 @@ export function IntranetDashboard({
   );
 }
 
-function ViewHeader({ title, description }: { title: string; description: string }) {
+type ViewHeaderTone =
+  | "default"
+  | "planner"
+  | "calendar"
+  | "assignments"
+  | "projects"
+  | "resources"
+  | "masterclass"
+  | "contests"
+  | "people"
+  | "profile"
+  | "manage";
+
+const viewHeaderToneMap: Record<
+  ViewHeaderTone,
+  {
+    eyebrow: string;
+    meta: string[];
+    accent: string;
+    dot: string;
+    surface: string;
+    chip: string;
+  }
+> = {
+  default: {
+    eyebrow: "NCS Workspace",
+    meta: ["공식", "동기화", "모바일 대응"],
+    accent: "from-cyan-300 via-sky-200 to-fuchsia-400",
+    dot: "bg-cyan-300",
+    surface: "bg-white",
+    chip: "border-zinc-200 bg-white text-zinc-600",
+  },
+  planner: {
+    eyebrow: "Planner",
+    meta: ["Class", "Weekly", "Monthly"],
+    accent: "from-cyan-300 via-emerald-200 to-lime-300",
+    dot: "bg-emerald-400",
+    surface: "bg-[#f7fcfb]",
+    chip: "border-emerald-200 bg-white text-emerald-900",
+  },
+  calendar: {
+    eyebrow: "Calendar",
+    meta: ["내부행사", "외부행사", "Masterclass"],
+    accent: "from-sky-300 via-blue-200 to-indigo-300",
+    dot: "bg-sky-400",
+    surface: "bg-[#f7faff]",
+    chip: "border-sky-200 bg-white text-sky-900",
+  },
+  assignments: {
+    eyebrow: "Course Room",
+    meta: ["게시판", "수업 과제", "자료"],
+    accent: "from-zinc-950 via-zinc-500 to-cyan-300",
+    dot: "bg-zinc-950",
+    surface: "bg-white",
+    chip: "border-zinc-200 bg-zinc-50 text-zinc-700",
+  },
+  projects: {
+    eyebrow: "Project Studio",
+    meta: ["팀", "개인", "연구", "투고"],
+    accent: "from-cyan-300 via-violet-300 to-fuchsia-400",
+    dot: "bg-fuchsia-400",
+    surface: "bg-[#fbf9ff]",
+    chip: "border-fuchsia-200 bg-white text-fuchsia-950",
+  },
+  resources: {
+    eyebrow: "Library",
+    meta: ["과목 폴더", "미리보기", "교사용 업로드"],
+    accent: "from-zinc-950 via-cyan-300 to-sky-300",
+    dot: "bg-cyan-300",
+    surface: "bg-[#f8fcff]",
+    chip: "border-cyan-200 bg-white text-cyan-950",
+  },
+  masterclass: {
+    eyebrow: "Speaker Session",
+    meta: ["포스터", "후기", "검증 보강"],
+    accent: "from-amber-300 via-lime-200 to-cyan-300",
+    dot: "bg-amber-300",
+    surface: "bg-[#fffdf7]",
+    chip: "border-amber-200 bg-white text-amber-950",
+  },
+  contests: {
+    eyebrow: "Opportunities",
+    meta: ["창업", "AI/SW", "올림피아드"],
+    accent: "from-rose-300 via-fuchsia-300 to-sky-300",
+    dot: "bg-rose-400",
+    surface: "bg-[#fff8fb]",
+    chip: "border-rose-200 bg-white text-rose-950",
+  },
+  people: {
+    eyebrow: "Community",
+    meta: ["학생", "교사", "연락처"],
+    accent: "from-violet-300 via-cyan-200 to-emerald-300",
+    dot: "bg-violet-400",
+    surface: "bg-[#fafaff]",
+    chip: "border-violet-200 bg-white text-violet-950",
+  },
+  profile: {
+    eyebrow: "Profile",
+    meta: ["사진", "소속", "역할"],
+    accent: "from-cyan-300 via-sky-200 to-zinc-950",
+    dot: "bg-cyan-300",
+    surface: "bg-[#f9fbff]",
+    chip: "border-sky-200 bg-white text-sky-950",
+  },
+  manage: {
+    eyebrow: "Teacher Console",
+    meta: ["공지 작성", "일정 추가", "자료 등록"],
+    accent: "from-zinc-950 via-zinc-700 to-fuchsia-400",
+    dot: "bg-zinc-950",
+    surface: "bg-white",
+    chip: "border-zinc-200 bg-zinc-50 text-zinc-700",
+  },
+};
+
+function ViewHeader({
+  title,
+  description,
+  tone = "default",
+  meta,
+  actions,
+}: {
+  title: string;
+  description: string;
+  tone?: ViewHeaderTone;
+  meta?: string[];
+  actions?: ReactNode;
+}) {
+  const config = viewHeaderToneMap[tone];
+  const chips = meta ?? config.meta;
+
   return (
-    <div className="border border-zinc-200 bg-white p-5">
-      <h1 className="text-2xl font-black">{title}</h1>
-      <p className="mt-2 text-sm leading-6 text-zinc-500">{description}</p>
+    <div className={`relative overflow-hidden border border-zinc-200 ${config.surface} p-5 shadow-[0_1px_0_rgba(18,22,33,0.04)] md:p-6`}>
+      <div className={`absolute left-0 top-0 h-1 w-full bg-gradient-to-r ${config.accent}`} />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-[11px] font-black uppercase text-zinc-500">
+            <span className={`h-2 w-2 shrink-0 ${config.dot}`} />
+            <span>{config.eyebrow}</span>
+          </div>
+          <h1 className="mt-3 break-keep text-2xl font-black leading-tight text-zinc-950 md:text-3xl">
+            {title}
+          </h1>
+          <p className="mt-2 max-w-3xl break-keep text-sm leading-6 text-zinc-500">
+            {description}
+          </p>
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end">
+          {chips.map((item) => (
+            <span key={item} className={`border px-2.5 py-1 text-[11px] font-black ${config.chip}`}>
+              {item}
+            </span>
+          ))}
+          {actions}
+        </div>
+      </div>
     </div>
   );
 }
@@ -3501,8 +3651,11 @@ function Panel({
   className?: string;
 }) {
   return (
-    <section className={`border border-zinc-200 bg-white p-5 ${className}`}>
-      <h2 className="text-xl font-black">{title}</h2>
+    <section className={`border border-zinc-200 bg-white p-5 shadow-[0_1px_0_rgba(18,22,33,0.04)] ${className}`}>
+      <div className="flex items-center gap-2">
+        <span className="brand-gradient h-4 w-1 shrink-0" />
+        <h2 className="text-xl font-black">{title}</h2>
+      </div>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -3655,6 +3808,7 @@ function ContestGallery({ contests }: { contests: Contest[] }) {
   return (
     <section className="mx-auto max-w-[1720px] p-4 md:p-6 2xl:p-8">
       <ViewHeader
+        tone="contests"
         title="대회·공모전"
         description="중·고등학생이 지원 가능한 창업, 스타트업, AI/SW, 올림피아드 중심 기회를 모았습니다."
       />
@@ -3676,6 +3830,53 @@ const projectWorkspaceKinds = new Set<ProjectKind>([
   "startup-personal",
   "academic-research",
 ]);
+
+const projectKindVisualMap: Record<
+  ProjectKind,
+  {
+    card: string;
+    accent: string;
+    badge: string;
+    modeLabel: string;
+  }
+> = {
+  "startup-team": {
+    card: "bg-zinc-950 text-white hover:shadow-[0_22px_60px_rgba(18,22,33,0.22)]",
+    accent: "bg-gradient-to-r from-cyan-300 to-fuchsia-400",
+    badge: "bg-white text-zinc-950",
+    modeLabel: "팀 보드",
+  },
+  "startup-personal": {
+    card: "bg-white text-zinc-950 hover:bg-[#fbf9ff]",
+    accent: "bg-gradient-to-r from-fuchsia-300 to-violet-300",
+    badge: "bg-fuchsia-50 text-fuchsia-950",
+    modeLabel: "개인 빌드",
+  },
+  "academic-research": {
+    card: "bg-[#f7faff] text-zinc-950 hover:bg-white",
+    accent: "bg-gradient-to-r from-sky-300 to-indigo-300",
+    badge: "bg-sky-50 text-sky-950",
+    modeLabel: "연구 로그",
+  },
+  "masterclass-repository": {
+    card: "bg-[#fffdf7] text-zinc-950 hover:bg-white",
+    accent: "bg-gradient-to-r from-amber-300 to-lime-300",
+    badge: "bg-amber-50 text-amber-950",
+    modeLabel: "후기 투고",
+  },
+  "field-trip-portfolio": {
+    card: "bg-[#f8fcff] text-zinc-950 hover:bg-white",
+    accent: "bg-gradient-to-r from-cyan-300 to-emerald-300",
+    badge: "bg-cyan-50 text-cyan-950",
+    modeLabel: "현장 기록",
+  },
+  "growth-record": {
+    card: "bg-white text-zinc-950 hover:bg-zinc-50",
+    accent: "bg-gradient-to-r from-zinc-950 to-cyan-300",
+    badge: "bg-zinc-100 text-zinc-950",
+    modeLabel: "성장 아카이브",
+  },
+};
 
 function ProjectBoard({
   projects,
@@ -3751,6 +3952,7 @@ function ProjectBoard({
     return (
       <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
         <ViewHeader
+          tone="projects"
           title="프로젝트"
           description={
             teacher
@@ -3764,7 +3966,7 @@ function ProjectBoard({
             const count = visibleProjects.filter(
               (project) => project.kind === kind.id,
             ).length;
-            const projectMode = projectWorkspaceKinds.has(kind.id);
+            const visual = projectKindVisualMap[kind.id];
 
             return (
               <button
@@ -3772,24 +3974,24 @@ function ProjectBoard({
                 type="button"
                 data-testid={`project-kind-${kind.id}`}
                 onClick={() => openKind(kind.id)}
-                className="min-h-40 border border-zinc-200 bg-white p-5 text-left transition hover:border-zinc-950 hover:shadow-[0_18px_48px_rgba(18,22,33,0.10)]"
+                className={`min-h-40 border border-zinc-200 p-5 text-left transition hover:border-zinc-950 ${visual.card}`}
               >
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <div className="brand-gradient mb-4 h-1.5 w-14" />
+                    <div className={`mb-4 h-1.5 w-14 ${visual.accent}`} />
                     <div className="break-keep text-xl font-black leading-snug">
                       {kind.label}
                     </div>
                   </div>
-                  <span className="shrink-0 bg-zinc-950 px-2 py-1 text-xs font-black text-white">
+                  <span className={`shrink-0 px-2 py-1 text-xs font-black ${visual.badge}`}>
                     {count}
                   </span>
                 </div>
-                <p className="mt-3 break-keep text-sm leading-6 text-zinc-500">
+                <p className={`mt-3 break-keep text-sm leading-6 ${kind.id === "startup-team" ? "text-white/70" : "text-zinc-500"}`}>
                   {kind.description}
                 </p>
-                <div className="mt-4 text-xs font-black text-zinc-500">
-                  {projectMode ? "프로젝트 보드" : "투고형 저장소"}
+                <div className={`mt-4 inline-flex border px-2.5 py-1 text-xs font-black ${kind.id === "startup-team" ? "border-white/20 text-white" : "border-zinc-200 text-zinc-600"}`}>
+                  {visual.modeLabel}
                 </div>
               </button>
             );
@@ -4326,6 +4528,7 @@ function MasterclassCompactView({
   return (
     <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
       <ViewHeader
+        tone="masterclass"
         title="Masterclass"
         description="공식 포스터와 핵심 정보, 후기 작성 흐름을 한 화면에서 다룹니다."
       />
@@ -4661,6 +4864,7 @@ function PeopleDirectory({
   return (
     <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
       <ViewHeader
+        tone="people"
         title="구성원"
         description="교사 연락처를 빠르게 훑고, 필요한 건의는 익명 또는 실명으로 남깁니다."
       />
@@ -5991,10 +6195,15 @@ function CalendarView({
 
   return (
     <section className="mx-auto max-w-[1920px] p-3 md:p-6 2xl:p-8">
-      <div className="border border-zinc-200 bg-white p-4 md:p-5">
+      <div className="relative overflow-hidden border border-zinc-200 bg-[#f7faff] p-4 shadow-[0_1px_0_rgba(18,22,33,0.04)] md:p-5">
+        <div className="absolute left-0 top-0 h-1 w-full bg-gradient-to-r from-sky-300 via-blue-200 to-indigo-300" />
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-          <div>
-            <h1 className="text-xl font-black md:text-2xl">학사 달력</h1>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-[11px] font-black uppercase text-zinc-500">
+              <span className="h-2 w-2 shrink-0 bg-sky-400" />
+              Calendar
+            </div>
+            <h1 className="mt-3 text-xl font-black md:text-2xl">학사 달력</h1>
             <p className="mt-1 text-sm text-zinc-500">
               {calendarRangeLabel(viewMode, cursor)}
             </p>
