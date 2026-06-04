@@ -16,6 +16,13 @@ Next Challenge School 운영 인트라넷입니다. 일반 사용자는 공지, 
 - Vercel 배포, Cloudflare/D1 또는 DATABASE_URL 기반 영구 저장소 경로
 - 재부팅 복구용 backup/restore/ops check 스크립트
 
+## 릴리즈와 롤백
+
+- `NTRANET-1.0`: 초기 1.0 백업 태그입니다.
+- `NTRANET-1.0.1`: Google Docs iframe fallback, Wolf Assistant 응답 개선, 늑대 텍스처 고정까지 반영한 현재 운영 안정본입니다.
+
+롤백이 필요하면 GitHub에서 해당 태그나 커밋을 기준으로 Vercel에 다시 배포합니다. `.env.local`, `.ntranet-vault`, Vercel env는 태그에 포함되지 않으므로 `npm run ops:backup` 백업과 Vercel 환경변수를 함께 보관해야 합니다.
+
 ## 로컬 실행
 
 ```powershell
