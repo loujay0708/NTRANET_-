@@ -3627,9 +3627,6 @@ function ContestCard({ contest }: { contest: Contest }) {
             </div>
           </div>
         )}
-        <div className="absolute left-3 top-3 bg-zinc-950 px-2.5 py-1 text-xs font-black text-white">
-          {deadlineText}
-        </div>
         <div
           className={`absolute right-3 top-3 px-2.5 py-1 text-xs font-black ${
             confirmed ? "bg-emerald-500 text-white" : "bg-amber-300 text-zinc-950"
@@ -3639,9 +3636,17 @@ function ContestCard({ contest }: { contest: Contest }) {
         </div>
       </div>
       <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-center gap-2 text-[11px] font-black text-zinc-500">
-          <span className="border border-zinc-200 bg-zinc-50 px-2 py-1">{contest.source}</span>
-          <span className="border border-zinc-200 bg-zinc-50 px-2 py-1">{contest.category}</span>
+        <div className="flex items-start gap-2 text-[11px] font-black text-zinc-500">
+          <div className="flex min-w-0 flex-wrap gap-2">
+            <span className="border border-zinc-200 bg-zinc-50 px-2 py-1">{contest.source}</span>
+            <span className="border border-zinc-200 bg-zinc-50 px-2 py-1">{contest.category}</span>
+          </div>
+          <span
+            data-testid="contest-dday-badge"
+            className="ml-auto shrink-0 rotate-[-1.5deg] border-2 border-red-500 bg-white px-3 py-1 text-center text-base font-black leading-none text-red-600 shadow-[0_6px_18px_rgba(239,68,68,0.12)]"
+          >
+            {deadlineText}
+          </span>
         </div>
         <h3 className={`mt-3 break-keep font-black leading-snug ${titleFit.className} ${titleFit.lineClamp}`}>
           {contest.title}
