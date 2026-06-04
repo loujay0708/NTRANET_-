@@ -119,9 +119,9 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
 
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0xf8fbff);
-      camera = new THREE.PerspectiveCamera(25, 1, 0.1, 100);
-      camera.position.set(1.55, 0.72, 3.35);
-      camera.lookAt(-0.05, 0.0, 0);
+      camera = new THREE.PerspectiveCamera(23, 1, 0.1, 100);
+      camera.position.set(1.86, 1.04, 4.85);
+      camera.lookAt(-0.02, 0.08, 0);
 
       renderer = new THREE.WebGLRenderer({
         alpha: false,
@@ -164,7 +164,7 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
         }),
       );
       groundShadow.rotation.x = -Math.PI / 2;
-      groundShadow.position.set(0, -0.66, 0);
+      groundShadow.position.set(0, -0.72, 0);
       groundShadow.receiveShadow = true;
       scene.add(groundShadow);
 
@@ -201,7 +201,7 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
         if (wolfGroup) {
           wolfGroup.rotation.y = wolfBaseYaw + Math.sin(elapsed * 0.75) * 0.045;
           wolfGroup.position.x = Math.sin(elapsed * 1.15) * 0.018;
-          wolfGroup.position.y = -0.08 + Math.sin(elapsed * 1.8) * 0.02;
+          wolfGroup.position.y = 0.22 + Math.sin(elapsed * 1.8) * 0.012;
         }
 
         renderer.render(scene, camera);
@@ -243,8 +243,8 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
 
           const maxAxis = Math.max(size.x, size.y, size.z, 1);
           wolfGroup = new THREE.Group();
-          wolfGroup.scale.setScalar(1.72 / maxAxis);
-          wolfGroup.position.set(0, -0.08, 0);
+          wolfGroup.scale.setScalar(1.24 / maxAxis);
+          wolfGroup.position.set(0, 0.22, 0);
           wolfGroup.rotation.y = wolfBaseYaw;
           wolfGroup.userData.bones = bones;
           wolfGroup.add(root);
@@ -301,9 +301,9 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
     <div
       ref={containerRef}
       data-testid="wolf-model-scene"
-      className={`relative overflow-hidden bg-transparent ${className || "h-[220px] md:h-[250px]"}`}
+      data-status={status}
+      className={`relative overflow-hidden bg-transparent ${className || "h-[260px] md:h-[300px]"}`}
     >
-      <div className="pointer-events-none absolute inset-x-2 bottom-4 h-20 bg-[radial-gradient(ellipse_at_center,rgba(133,228,255,0.22),transparent_68%)]" />
       <canvas
         ref={canvasRef}
         data-testid="wolf-model-canvas"

@@ -95,27 +95,30 @@ export function EasterEggTrigger({
             return;
           }
 
-          const next = clicks + 1;
-          setClicks(next);
+          setClicks((current) => {
+            const next = current + 1;
 
-          if (next >= clickCount) {
-            setIsOpening(true);
-          }
+            if (next >= clickCount) {
+              window.setTimeout(() => setIsOpening(true), 0);
+            }
+
+            return next;
+          });
         }}
         className={
           className ??
-          "group relative flex h-8 w-8 items-center justify-center disabled:cursor-wait"
+          "group relative flex h-10 w-10 items-center justify-center disabled:cursor-wait"
         }
       >
         {children ?? (
           <>
             <span
-              className={`absolute h-5 w-5 border border-emerald-300/50 ${
+              className={`absolute h-6 w-6 border border-emerald-300/50 ${
                 pulse ? "animate-ping" : ""
               }`}
             />
             <span
-              className={`h-2.5 w-2.5 transition ${
+              className={`h-3 w-3 transition ${
                 isOpening
                   ? "bg-fuchsia-400 shadow-[0_0_18px_rgba(214,88,159,0.9)]"
                   : "bg-emerald-400 group-hover:bg-cyan-300"

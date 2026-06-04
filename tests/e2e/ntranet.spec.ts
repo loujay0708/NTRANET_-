@@ -505,7 +505,7 @@ test.describe("student intranet workspace", () => {
     page,
   }) => {
     const trigger = page.getByRole("button", {
-      name: "시스템 동기화 상태 확인",
+      name: "시스템 점검 상태 확인",
     });
 
     await expect(trigger).toBeVisible();
@@ -641,6 +641,15 @@ test.describe("student intranet workspace", () => {
     await expect(page.getByText("담당 교사")).toBeVisible();
 
     await page.locator("header").getByRole("button", { name: "내 정보" }).click();
+    await page.getByTestId("profile-photo-input").setInputFiles({
+      name: "profile.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    });
+    await expect(page.getByAltText("김안석 프로필 사진")).toBeVisible();
     await page.getByTestId("profile-save").click();
     await expect(page.getByText(/프로필 변경사항을 저장했습니다/)).toBeVisible();
   });

@@ -29,6 +29,7 @@ import {
   Search,
   Sparkles,
   Trophy,
+  Upload,
   UserCircle,
   Users,
   X,
@@ -1455,6 +1456,9 @@ export function IntranetDashboard({
     bio: "프로필을 입력하세요.",
     photoUrl: "",
   });
+  const profilePhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const [profilePhotoDragging, setProfilePhotoDragging] = useState(false);
+  const [profilePhotoError, setProfilePhotoError] = useState("");
   const [profileSavedAt, setProfileSavedAt] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
   const [feedbackAnonymous, setFeedbackAnonymous] = useState(true);
@@ -1546,6 +1550,37 @@ export function IntranetDashboard({
 
   function notify(message: string) {
     setActionNotice(message);
+  }
+
+  function applyProfilePhotoFile(file: File | null | undefined) {
+    setProfilePhotoError("");
+
+    if (!file) {
+      return;
+    }
+
+    if (!file.type.startsWith("image/")) {
+      setProfilePhotoError("이미지 파일만 업로드할 수 있습니다.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setProfilePhotoError("프로필 사진은 5MB 이하 파일만 사용할 수 있습니다.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string") {
+        setProfilePhotoError("이미지 파일을 읽지 못했습니다.");
+        return;
+      }
+
+      setProfile((value) => ({ ...value, photoUrl: reader.result as string }));
+      setProfileSavedAt(null);
+    };
+    reader.onerror = () => setProfilePhotoError("이미지 파일을 읽지 못했습니다.");
+    reader.readAsDataURL(file);
   }
 
   async function generateCardNews(session: MasterclassItem) {
@@ -1745,8 +1780,13 @@ export function IntranetDashboard({
           onClick={() => openView("profile")}
           className="absolute bottom-16 left-4 right-4 flex items-center gap-3 border border-zinc-200 bg-white p-3 text-left transition hover:border-zinc-950"
         >
-          <div aria-hidden="true" className="brand-gradient flex h-10 w-10 items-center justify-center text-sm font-black">
-            {profile.name.slice(0, 1)}
+          <div aria-hidden="true" className="brand-gradient flex h-10 w-10 items-center justify-center overflow-hidden text-sm font-black">
+            {profile.photoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={profile.photoUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              profile.name.slice(0, 1)
+            )}
           </div>
           <div className="min-w-0">
             <div className="truncate text-sm font-black">{profile.name}</div>
@@ -1869,9 +1909,14 @@ export function IntranetDashboard({
                 type="button"
                 aria-label="내 정보"
                 onClick={() => openView("profile")}
-                className="brand-gradient flex h-10 w-10 items-center justify-center text-sm font-black text-zinc-950"
+                className="brand-gradient flex h-10 w-10 items-center justify-center overflow-hidden text-sm font-black text-zinc-950"
               >
-                {profile.name.slice(0, 1)}
+                {profile.photoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={profile.photoUrl} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  profile.name.slice(0, 1)
+                )}
               </button>
             </div>
           </div>
@@ -1975,6 +2020,32 @@ export function IntranetDashboard({
                     </div>
                   ))}
                 </div>
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs 2xl:mt-6">
+                  <span className="mr-1 font-black uppercase tracking-[0.18em] text-white/45">
+                    빠른 실행
+                  </span>
+                  {[
+                    ["내 정보", "profile", UserCircle],
+                    ["과제", "assignments", ClipboardList],
+                    ["달력", "calendar", CalendarDays],
+                    ["자료실", "resources", FileText],
+                    ["건의함", "people", Users],
+                  ].map(([label, view, Icon]) => {
+                    const ActionIcon = Icon as typeof UserCircle;
+
+                    return (
+                      <button
+                        key={label as string}
+                        type="button"
+                        onClick={() => openView(view as ViewId)}
+                        className="inline-flex h-8 items-center gap-1.5 border border-white/15 bg-white/[0.045] px-2.5 font-black text-white/78 transition hover:border-cyan-200 hover:bg-white/10 hover:text-white"
+                      >
+                        <ActionIcon size={14} />
+                        {label as string}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border border-zinc-200 bg-white">
@@ -2057,15 +2128,18 @@ export function IntranetDashboard({
                 <div className="flex items-center justify-between py-3">
                   <span className="text-sm font-bold">시스템 점검</span>
                   <EasterEggTrigger
+                    ariaLabel="시스템 점검 상태 확인"
+                    title="시스템 점검 상태 확인"
                     clickCount={
                       archiveEntryTargetId === "system-check-dot"
                         ? archiveEntryClickCount
                         : 5
                     }
+                    className="group relative -m-2 flex h-12 w-12 items-center justify-center disabled:cursor-wait"
                   />
                 </div>
                 <div className="mt-3 border-t border-zinc-100 pt-3">
-                  <WolfModelScene className="h-[190px] md:h-[200px] xl:h-[218px] 2xl:h-[250px]" />
+                  <WolfModelScene className="h-[260px] md:h-[285px] xl:h-[300px] 2xl:h-[320px]" />
                 </div>
               </Panel>
             </aside>
@@ -2618,9 +2692,9 @@ export function IntranetDashboard({
         ) : null}
 
         {activeView === "profile" ? (
-          <section className="mx-auto max-w-[1120px] p-4 md:p-6 2xl:p-8">
+          <section className="mx-auto max-w-[1120px] p-4 pb-36 md:p-6 md:pb-36 2xl:p-8 2xl:pb-36">
             <ViewHeader title="내 정보" description="프로필, 위치, 소속, 동아리 정보를 인트라넷 사용자 정보로 관리합니다." />
-            <div className="mt-5 grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+            <div className="mt-5 grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
               <div className="overflow-hidden border border-zinc-200 bg-white">
                 <div className="grid-field-dark h-28 p-4 text-white">
                   <div className="brand-gradient h-1.5 w-20" />
@@ -2651,17 +2725,17 @@ export function IntranetDashboard({
                 </div>
               </div>
               <form
-                className="border border-zinc-200 bg-white p-5"
+                className="border border-zinc-200 bg-white p-4 md:p-5 lg:max-h-[calc(100dvh-280px)] lg:overflow-auto thin-scrollbar"
                 onSubmit={(event) => {
                   event.preventDefault();
                   setProfileSavedAt(new Date().toLocaleString("ko-KR"));
                 }}
               >
-                <div className="mb-5 flex flex-col gap-3 border-b border-zinc-100 pb-4 md:flex-row md:items-end md:justify-between">
+                <div className="mb-4 flex flex-col gap-3 border-b border-zinc-100 pb-3 md:flex-row md:items-end md:justify-between">
                   <div>
                     <h2 className="text-xl font-black">프로필 편집</h2>
                     <p className="mt-1 text-sm text-zinc-500">
-                      프로필 사진 URL과 소속 정보를 바꾸고 저장합니다.
+                      프로필 사진과 소속 정보를 바꾸고 저장합니다.
                     </p>
                   </div>
                   <button
@@ -2672,12 +2746,98 @@ export function IntranetDashboard({
                     저장하기
                   </button>
                 </div>
-                <label className="mb-4 block">
+                <input
+                  ref={profilePhotoInputRef}
+                  data-testid="profile-photo-input"
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(event) => {
+                    applyProfilePhotoFile(event.target.files?.[0]);
+                    event.target.value = "";
+                  }}
+                />
+                <div
+                  data-testid="profile-photo-dropzone"
+                  onDragEnter={(event) => {
+                    event.preventDefault();
+                    setProfilePhotoDragging(true);
+                  }}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    setProfilePhotoDragging(true);
+                  }}
+                  onDragLeave={(event) => {
+                    if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      return;
+                    }
+                    setProfilePhotoDragging(false);
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    setProfilePhotoDragging(false);
+                    applyProfilePhotoFile(event.dataTransfer.files?.[0]);
+                  }}
+                  className={`mb-3 grid gap-3 border border-dashed p-3 transition md:grid-cols-[88px_minmax(0,1fr)_auto] md:items-center ${
+                    profilePhotoDragging
+                      ? "border-cyan-300 bg-cyan-50"
+                      : "border-zinc-300 bg-zinc-50"
+                  }`}
+                >
+                  <div className="h-[88px] w-[88px] overflow-hidden border border-zinc-200 bg-white">
+                    {profile.photoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={profile.photoUrl} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="brand-gradient flex h-full w-full items-center justify-center text-3xl font-black">
+                        {profile.name.slice(0, 1)}
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-black">프로필 사진</div>
+                    <p className="mt-1 break-keep text-sm leading-6 text-zinc-500">
+                      이미지 파일을 끌어다 놓거나 파일을 선택하면 바로 미리보기에 반영됩니다.
+                    </p>
+                    <p className="mt-1 text-xs font-bold text-zinc-400">
+                      JPG, PNG, WebP · 최대 5MB
+                    </p>
+                    {profilePhotoError ? (
+                      <p className="mt-2 text-xs font-black text-rose-600">{profilePhotoError}</p>
+                    ) : null}
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-1">
+                    <button
+                      type="button"
+                      onClick={() => profilePhotoInputRef.current?.click()}
+                      className="inline-flex h-10 items-center justify-center gap-2 bg-zinc-950 px-4 text-xs font-black text-white transition hover:bg-zinc-800"
+                    >
+                      <Upload size={15} />
+                      파일 선택
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfile((value) => ({ ...value, photoUrl: "" }));
+                        setProfilePhotoError("");
+                        setProfileSavedAt(null);
+                      }}
+                      className="h-10 border border-zinc-300 bg-white px-4 text-xs font-black transition hover:border-zinc-950"
+                    >
+                      사진 제거
+                    </button>
+                  </div>
+                </div>
+                <label className="mb-3 block">
                   <span className="mb-2 block text-xs font-black text-zinc-500">프로필 사진 URL</span>
                   <div className="grid gap-2 md:grid-cols-[1fr_auto]">
                     <input
                       value={profile.photoUrl}
-                      onChange={(event) => setProfile((value) => ({ ...value, photoUrl: event.target.value }))}
+                      onChange={(event) => {
+                        setProfile((value) => ({ ...value, photoUrl: event.target.value }));
+                        setProfilePhotoError("");
+                        setProfileSavedAt(null);
+                      }}
                       placeholder="https://... 또는 /profile/photo.jpg"
                       className="h-11 w-full border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950"
                     />
@@ -2693,7 +2853,7 @@ export function IntranetDashboard({
                   ["affiliation", "소속"],
                   ["club", "동아리/역할"],
                 ].map(([key, label]) => (
-                  <label key={key} className="mb-4 block">
+                  <label key={key} className="mb-3 block">
                     <span className="mb-2 block text-xs font-black text-zinc-500">{label}</span>
                     <input
                       value={profile[key as keyof typeof profile]}
@@ -2707,7 +2867,7 @@ export function IntranetDashboard({
                   <textarea
                     value={profile.bio}
                     onChange={(event) => setProfile((value) => ({ ...value, bio: event.target.value }))}
-                    className="min-h-32 w-full resize-none border border-zinc-300 p-3 text-sm outline-none focus:border-zinc-950"
+                    className="min-h-24 w-full resize-none border border-zinc-300 p-3 text-sm outline-none focus:border-zinc-950"
                   />
                 </label>
                 {profileSavedAt ? (
