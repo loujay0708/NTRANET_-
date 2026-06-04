@@ -760,7 +760,7 @@ test.describe("student intranet workspace", () => {
       .getByPlaceholder("인트라넷에 대해 질문하기")
       .fill("남은 과제 알려줘");
     await page.getByRole("button", { name: "질문 보내기" }).click();
-    await expect(assistant.getByText(/현재 미제출로 잡힌 과제는/)).toBeVisible({
+    await expect(assistant.getByText(/과제 대시보드/)).toBeVisible({
       timeout: 18_000,
     });
     await expect(assistant.getByText(/혁신가 스토리 기록 작성/)).toBeVisible({
@@ -771,7 +771,7 @@ test.describe("student intranet workspace", () => {
       .getByPlaceholder("인트라넷에 대해 질문하기")
       .fill("김영록 이사장님 전화번호 알려줘");
     await page.getByRole("button", { name: "질문 보내기" }).click();
-    await expect(assistant.getByText(/전화번호: 아직 구성원 데이터에 등록/)).toBeVisible({
+    await expect(assistant.getByText(/전화번호: 등록된 전화번호 없음/)).toBeVisible({
       timeout: 18_000,
     });
     await expect(assistant.getByText(/youngrok\.kim@ntranet\.local/)).toBeVisible({

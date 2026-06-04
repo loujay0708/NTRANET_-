@@ -1526,7 +1526,7 @@ export function IntranetDashboard({
     }).catch(() => null);
 
     let answer = "지금은 로컬 LLM 연결이 불안정합니다. 그래도 인트라넷 화면 안에서 공지, 과제, 일정, 자료실, 프로젝트 메뉴를 먼저 확인할 수 있습니다.";
-    let provider = "fallback";
+    let provider: string | undefined;
 
     if (response?.ok) {
       const data = (await response.json().catch(() => null)) as {
@@ -1536,7 +1536,7 @@ export function IntranetDashboard({
 
       if (data?.answer) {
         answer = data.answer;
-        provider = data.provider ?? provider;
+        provider = data.provider;
       }
     }
 

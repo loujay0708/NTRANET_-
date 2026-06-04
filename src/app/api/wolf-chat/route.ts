@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
-import {
-  answerFromIntranetKnowledge,
-  buildWolfAssistantContext,
-} from "@/lib/wolf-assistant-knowledge";
+import { buildWolfAssistantContext } from "@/lib/wolf-assistant-knowledge";
 import { getSession } from "@/lib/session";
+import {
+  createOpenEndedWolfResponse,
+  createWolfAssistantResponse,
+} from "@/lib/wolf-assistant";
+import {
+  WOLF_ASSISTANT_SYSTEM_PROMPT,
+  WOLF_ASSIGNMENT_PROMPT_TEMPLATE,
+} from "@/lib/wolf-assistant/prompts";
 
 type ChatMessage = {
   role: "assistant" | "user";
@@ -56,38 +61,6 @@ function cleanMessages(value: unknown): ChatMessage[] {
     .slice(-8);
 }
 
-function fallbackAnswer(question: string) {
-  const direct = answerFromIntranetKnowledge(question);
-
-  if (direct) {
-    return direct;
-  }
-
-  const normalized = question.toLowerCase();
-
-  if (/자료|파일|ppt|업로드|뷰어/.test(normalized)) {
-    return "자료는 `자료실`에서 과목/교사 폴더 기준으로 찾습니다. 학생 계정은 열람과 미리보기가 중심이고, 자료 업로드는 교사 계정의 `운영` 화면에서 처리합니다.";
-  }
-
-  if (/프로젝트|팀|초대|진행/.test(normalized)) {
-    return "`프로젝트`에는 6개 상위 카테고리가 있습니다. 팀프로젝트, 개인프로젝트, 학술연구는 카드 안에서 진행률, 공개 여부, 팀원 초대, GitHub/Prototype 링크를 관리합니다.";
-  }
-
-  if (/마스터|masterclass|후기|연사/.test(normalized)) {
-    return "`Masterclass`에서 왼쪽 목록으로 세션을 고르고, 중앙에서 공식 포스터와 브리프를 확인한 뒤 오른쪽 `후기·정리 작성`에 기록하면 됩니다.";
-  }
-
-  if (/달력|일정|캘린더|calendar/.test(normalized)) {
-    return "`달력`은 월/주/일/목록 보기로 전환할 수 있고, 내부행사·외부행사·Masterclass·마감·수업이 서로 다른 색으로 표시됩니다.";
-  }
-
-  if (/플래너|시간표|class|weekly|monthly/.test(normalized)) {
-    return "`플래너`에서 class, weekly, monthly를 전환합니다. class 표는 기본 클릭으로 셀 선택, 더블클릭으로 편집, 여러 셀 선택 후 병합하는 방식입니다.";
-  }
-
-  return "내가 바로 확인할 수 있는 건 과제 마감, 교사 연락처, 자료실/프로젝트/Masterclass/달력/플래너 위치입니다. 예: `남은 과제 알려줘`, `김영록 이사장님 연락처`, `AI 과제 뭐 남았어?`처럼 물어보면 실제 목록 기준으로 정리합니다.";
-}
-
 async function callLocalLlm(question: string, messages: ChatMessage[]) {
   const provider = process.env.LOCAL_LLM_PROVIDER ?? "ollama";
   const model = process.env.LOCAL_LLM_MODEL ?? "qwen2.5:7b-instruct";
@@ -97,7 +70,8 @@ async function callLocalLlm(question: string, messages: ChatMessage[]) {
   const timeoutMs = Number(process.env.LOCAL_LLM_TIMEOUT_MS ?? "14000");
   const signal = AbortSignal.timeout(Number.isFinite(timeoutMs) ? timeoutMs : 14000);
   const system = [
-    "You are NCS Wolf Assistant inside NTRANET.",
+    WOLF_ASSISTANT_SYSTEM_PROMPT,
+    WOLF_ASSIGNMENT_PROMPT_TEMPLATE,
     siteKnowledge,
     buildWolfAssistantContext(),
   ].join("\n\n");
@@ -173,12 +147,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Question is required." }, { status: 400 });
   }
 
-  const directAnswer = answerFromIntranetKnowledge(question);
+  const structuredAnswer = createWolfAssistantResponse(question);
 
-  if (directAnswer) {
+  if (structuredAnswer) {
     return NextResponse.json({
-      answer: directAnswer,
-      provider: "intranet data",
+      answer: structuredAnswer.answer,
+      provider: structuredAnswer.provider,
     });
   }
 
@@ -190,15 +164,14 @@ export async function POST(request: Request) {
     if (answer) {
       return NextResponse.json({
         answer,
-        provider: process.env.LOCAL_LLM_PROVIDER ?? "ollama",
+        provider: process.env.LOCAL_LLM_PROVIDER ?? "local-llm",
       });
     }
   } catch {
-    // Fallback below keeps the assistant usable when a local model is offline.
+    // The local model is optional; structured fallback keeps the assistant usable.
   }
 
   return NextResponse.json({
-    answer: fallbackAnswer(question),
-    provider: "site-map fallback",
+    answer: createOpenEndedWolfResponse(question).answer,
   });
 }
