@@ -3596,21 +3596,44 @@ function socialLinksToText(links: MasterclassSpeakerResearch["socialLinks"]) {
   return links.map((link) => `${link.label} | ${link.url}`).join("\n");
 }
 
-function ContestCard({ contest }: { contest: Contest }) {
+function ContestCard({
+  contest,
+  onOpen,
+}: {
+  contest: Contest;
+  onOpen?: (contest: Contest) => void;
+}) {
   const titleFit = fitText(contest.title, 310, "900 16px Inter, sans-serif", 22);
   const deadlineText = dDay(contest.deadline);
   const confirmed = !contest.source.includes("확인 필요");
 
   return (
-    <article className="flex min-h-[460px] flex-col overflow-hidden border border-zinc-200 bg-white transition hover:border-zinc-950 hover:shadow-[0_16px_48px_rgba(18,22,33,0.12)]">
-      <div className="relative aspect-[16/10] border-b border-zinc-100 bg-zinc-100">
+    <article
+      role={onOpen ? "button" : undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      onClick={onOpen ? () => onOpen(contest) : undefined}
+      onKeyDown={(event) => {
+        if (!onOpen) {
+          return;
+        }
+
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpen(contest);
+        }
+      }}
+      className={`flex min-h-[520px] flex-col overflow-hidden border border-zinc-200 bg-white transition hover:border-zinc-950 hover:shadow-[0_16px_48px_rgba(18,22,33,0.12)] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+        onOpen ? "cursor-pointer" : ""
+      }`}
+    >
+      <div className="relative h-[250px] border-b border-zinc-100 bg-zinc-100 md:h-[258px] 2xl:h-[264px]">
         {contest.posterUrl ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={contest.posterUrl}
               alt={`${contest.title} 포스터`}
-              className="h-full w-full object-contain"
+              className="h-full w-full object-cover object-center"
               loading="lazy"
             />
           </>
@@ -3656,19 +3679,19 @@ function ContestCard({ contest }: { contest: Contest }) {
           {contest.title}
         </h3>
         <p className="mt-2 line-clamp-1 text-xs font-bold text-zinc-500">{contest.organizer}</p>
-        <p className="mt-3 line-clamp-3 break-keep text-sm leading-6 text-zinc-600">{contest.summary}</p>
-        <div className="mt-3 text-xs font-black text-blue-700">{contest.audience}</div>
-        <p className="mt-3 line-clamp-2 break-keep border-l-2 border-zinc-950 pl-2 text-[11px] font-bold leading-5 text-zinc-500">
+        <p className="mt-3 line-clamp-2 break-keep text-sm leading-6 text-zinc-600">{contest.summary}</p>
+        <div className="mt-2 line-clamp-2 break-keep text-xs font-black leading-5 text-blue-700">{contest.audience}</div>
+        <p className="mt-2 line-clamp-2 break-keep border-l-2 border-zinc-950 pl-2 text-[11px] font-bold leading-5 text-zinc-500">
           {contest.verifiedBy}
         </p>
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap gap-1.5">
           {contest.tags.slice(0, 4).map((tag) => (
             <span key={tag} className="border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-bold text-zinc-600">
               {tag}
             </span>
           ))}
         </div>
-        <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+        <div className="mt-auto flex items-center justify-between gap-3 pt-2">
           <span className="text-xs font-bold text-zinc-500">
             {contest.deadline ? `마감 ${formatDate(contest.deadline)}` : "마감 일정 확인 필요"}
           </span>
@@ -3676,6 +3699,7 @@ function ContestCard({ contest }: { contest: Contest }) {
             href={contest.url}
             target="_blank"
             rel="noreferrer"
+            onClick={(event) => event.stopPropagation()}
             className="inline-flex h-9 items-center gap-2 border border-zinc-300 px-3 text-xs font-black transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
           >
             보기
@@ -3687,19 +3711,151 @@ function ContestCard({ contest }: { contest: Contest }) {
   );
 }
 
+function ContestDetailDialog({
+  contest,
+  onClose,
+}: {
+  contest: Contest;
+  onClose: () => void;
+}) {
+  const confirmed = !contest.source.includes("확인 필요");
+
+  return (
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-zinc-950/62 p-3 backdrop-blur-sm md:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="contest-detail-title"
+      onClick={onClose}
+    >
+      <div
+        className="grid max-h-[92vh] w-full max-w-[1180px] overflow-hidden border border-white/25 bg-white shadow-[0_30px_120px_rgba(0,0,0,0.35)] md:grid-cols-[minmax(0,0.92fr)_minmax(360px,0.72fr)]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="min-h-[300px] overflow-auto bg-zinc-950 p-3 md:max-h-[92vh] md:p-5">
+          <div className="grid min-h-full place-items-center">
+            {contest.posterUrl ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={contest.posterUrl}
+                  alt={`${contest.title} 전체 포스터`}
+                  className="max-h-[82vh] w-full object-contain"
+                />
+              </>
+            ) : (
+              <div className="grid min-h-[360px] w-full place-items-center border border-white/15 text-white">
+                <div className="text-center">
+                  <ImageIcon className="mx-auto" size={34} />
+                  <p className="mt-3 text-sm font-black">포스터 확인 필요</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="flex max-h-[92vh] flex-col overflow-auto p-5 md:p-7">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex flex-wrap gap-2 text-[11px] font-black text-zinc-600">
+                <span className="border border-zinc-200 bg-zinc-50 px-2 py-1">{contest.source}</span>
+                <span className="border border-zinc-200 bg-zinc-50 px-2 py-1">{contest.category}</span>
+                <span className={confirmed ? "bg-emerald-500 px-2 py-1 text-white" : "bg-amber-300 px-2 py-1 text-zinc-950"}>
+                  {confirmed ? "확인" : "확인 필요"}
+                </span>
+              </div>
+              <h2 id="contest-detail-title" className="mt-4 break-keep text-2xl font-black leading-tight text-zinc-950 md:text-3xl">
+                {contest.title}
+              </h2>
+              <p className="mt-3 text-sm font-bold text-zinc-500">{contest.organizer}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center border border-zinc-200 text-zinc-600 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+              aria-label="대회 상세 닫기"
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <div className="mt-5 flex items-center justify-between gap-3 border-y border-zinc-200 py-4">
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-[0.18em] text-zinc-400">Deadline</p>
+              <p className="mt-1 text-sm font-black text-zinc-950">
+                {contest.deadline ? `마감 ${formatDate(contest.deadline)}` : "마감 일정 확인 필요"}
+              </p>
+            </div>
+            <span className="rotate-[-1.5deg] border-2 border-red-500 bg-white px-4 py-2 text-xl font-black leading-none text-red-600 shadow-[0_8px_24px_rgba(239,68,68,0.14)]">
+              {dDay(contest.deadline)}
+            </span>
+          </div>
+          <div className="mt-5 space-y-5">
+            <section>
+              <h3 className="text-sm font-black text-zinc-950">대회 요약</h3>
+              <p className="mt-2 break-keep text-sm leading-7 text-zinc-700">{contest.summary}</p>
+            </section>
+            <section>
+              <h3 className="text-sm font-black text-zinc-950">참가 대상</h3>
+              <p className="mt-2 break-keep text-sm font-bold leading-7 text-blue-700">{contest.audience}</p>
+            </section>
+            <section>
+              <h3 className="text-sm font-black text-zinc-950">확인 근거</h3>
+              <p className="mt-2 break-keep border-l-2 border-zinc-950 pl-3 text-xs font-bold leading-6 text-zinc-500">
+                {contest.verifiedBy}
+              </p>
+            </section>
+            <section>
+              <h3 className="text-sm font-black text-zinc-950">태그</h3>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {contest.tags.map((tag) => (
+                  <span key={tag} className="border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-bold text-zinc-600">
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </section>
+          </div>
+          <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+            <a
+              href={contest.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-11 flex-1 items-center justify-center gap-2 bg-zinc-950 px-4 text-sm font-black text-white transition hover:bg-zinc-800"
+            >
+              공식 공고 보기
+              <ExternalLink size={15} />
+            </a>
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-11 flex-1 items-center justify-center border border-zinc-300 px-4 text-sm font-black text-zinc-950 transition hover:border-zinc-950"
+            >
+              닫기
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ContestGallery({ contests }: { contests: Contest[] }) {
+  const [selectedContest, setSelectedContest] = useState<Contest | null>(null);
+
   return (
     <section className="mx-auto max-w-[1720px] p-4 md:p-6 2xl:p-8">
-        <ViewHeader
-          tone="contests"
-          title="대회·공모전"
-          description="대학생 전용 항목은 제외하고, 중·고등학생이 참가 가능한 창업·AI·공공데이터 대회만 관리합니다."
-        />
+      <ViewHeader
+        tone="contests"
+        title="대회·공모전"
+        description="대학생 전용 항목은 제외하고, 중·고등학생이 참가 가능한 창업·AI·공공데이터 대회만 관리합니다."
+      />
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {contests.map((contest) => (
-          <ContestCard key={contest.id} contest={contest} />
+          <ContestCard key={contest.id} contest={contest} onOpen={setSelectedContest} />
         ))}
       </div>
+      {selectedContest ? (
+        <ContestDetailDialog contest={selectedContest} onClose={() => setSelectedContest(null)} />
+      ) : null}
     </section>
   );
 }

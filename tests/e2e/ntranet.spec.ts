@@ -892,6 +892,12 @@ test.describe("student intranet workspace", () => {
     await expect(page.getByText("2026 전국 대학생 공공데이터 활용 창업 경진대회")).toHaveCount(0);
     await expect(page.getByText("제10회 전국 대학생 가치투자대회")).toHaveCount(0);
     await expect(page.getByAltText(/포스터/)).not.toHaveCount(0);
+    await page.getByRole("button", { name: /2026 학생 창업유망팀 300/ }).click();
+    await expect(
+      page.getByRole("dialog", { name: /2026 학생 창업유망팀 300/ }),
+    ).toBeVisible();
+    await expect(page.getByAltText("2026 학생 창업유망팀 300+ 전체 포스터")).toBeVisible();
+    await page.getByRole("button", { name: "대회 상세 닫기" }).click();
 
     await openIntranetView(page, "구성원");
     await expect(
