@@ -723,7 +723,7 @@ test.describe("student intranet workspace", () => {
         const target = node as HTMLCanvasElement;
 
         if (target.width < 10 || target.height < 10) {
-          return { active: 0, checksum: 0 };
+          return { active: 0, checksum: 0, litFur: 0 };
         }
 
         const probe = document.createElement("canvas");
@@ -732,7 +732,7 @@ test.describe("student intranet workspace", () => {
         const context = probe.getContext("2d");
 
         if (!context) {
-          return { active: 0, checksum: 0 };
+          return { active: 0, checksum: 0, litFur: 0 };
         }
 
         const width = target.width;
@@ -742,19 +742,32 @@ test.describe("student intranet workspace", () => {
 
         let active = 0;
         let checksum = 0;
+        let litFur = 0;
         const stride = 64;
 
         for (let index = 0; index < pixels.length; index += stride) {
+          const red = pixels[index];
+          const green = pixels[index + 1];
+          const blue = pixels[index + 2];
+          const alpha = pixels[index + 3];
           const value =
-            pixels[index] + pixels[index + 1] + pixels[index + 2] + pixels[index + 3];
+            red + green + blue + alpha;
 
           if (value > 12) {
             active += 1;
             checksum = (checksum + value * (index + 1)) % 1_000_000_007;
           }
+
+          if (
+            alpha > 180 &&
+            red + green + blue > 270 &&
+            Math.max(red, green, blue) - Math.min(red, green, blue) < 85
+          ) {
+            litFur += 1;
+          }
         }
 
-        return { active, checksum };
+        return { active, checksum, litFur };
       });
     }
 
@@ -767,6 +780,12 @@ test.describe("student intranet workspace", () => {
 
     const first = await sampleCanvas();
     expect(first.active).toBeGreaterThan(20);
+    await expect
+      .poll(async () => (await sampleCanvas()).litFur, {
+        timeout: 25_000,
+        message: "wolf texture should render gray fur highlights, not a black silhouette",
+      })
+      .toBeGreaterThan(30);
     await expect
       .poll(async () => (await sampleCanvas()).checksum, {
         timeout: 8_000,

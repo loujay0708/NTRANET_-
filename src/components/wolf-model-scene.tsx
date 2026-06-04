@@ -11,12 +11,15 @@ import type {
   Object3D,
   PerspectiveCamera,
   Scene,
+  Texture,
   WebGLRenderer,
 } from "three";
 
-const modelUrl = "/models/gray_wolf_from_cotw_game.glb?v=ntranet-wolf-embedded-texture-1";
+const modelUrl = "/models/gray_wolf_from_cotw_game.glb?v=ntranet-wolf-texture-lock-2";
+const textureUrl = "/models/gray_wolf_from_cotw_game_texture.png?v=ntranet-wolf-texture-lock-2";
 const wolfBaseYaw = -0.62;
 let cachedWolfPromise: Promise<{ scene: Group; animations: AnimationClip[] }> | null = null;
+let cachedWolfTexturePromise: Promise<Texture> | null = null;
 
 export type WolfInteractionMode =
   | "walking"
@@ -77,7 +80,12 @@ function disposeScene(scene: Scene | null) {
   });
 }
 
-function tuneWolfMaterial(material: unknown, THREE: ThreeModule, maxAnisotropy: number) {
+function tuneWolfMaterial(
+  material: unknown,
+  THREE: ThreeModule,
+  maxAnisotropy: number,
+  wolfTexture: Texture,
+) {
   const candidate = material as {
     side?: number;
     needsUpdate?: boolean;
@@ -97,7 +105,7 @@ function tuneWolfMaterial(material: unknown, THREE: ThreeModule, maxAnisotropy: 
       flipY?: boolean;
       needsUpdate?: boolean;
       anisotropy?: number;
-    } | null;
+    } | Texture | null;
   } | null;
 
   if (!candidate) {
@@ -110,6 +118,7 @@ function tuneWolfMaterial(material: unknown, THREE: ThreeModule, maxAnisotropy: 
   }
 
   candidate.side = THREE.DoubleSide;
+  candidate.map = wolfTexture;
 
   if (candidate.map) {
     candidate.map.colorSpace = THREE.SRGBColorSpace;
@@ -127,7 +136,7 @@ function tuneWolfMaterial(material: unknown, THREE: ThreeModule, maxAnisotropy: 
   candidate.emissive?.setRGB?.(0.62, 0.66, 0.68);
 
   if (typeof candidate.emissiveIntensity === "number") {
-    candidate.emissiveIntensity = 0.075;
+    candidate.emissiveIntensity = 0.105;
   }
 
   if (typeof candidate.roughness === "number") {
@@ -187,6 +196,29 @@ async function loadWolfModel(onProgress?: (progress: number) => void) {
   }
 
   return cachedWolfPromise;
+}
+
+async function loadWolfTexture(THREE: ThreeModule, maxAnisotropy: number) {
+  if (!cachedWolfTexturePromise) {
+    cachedWolfTexturePromise = new Promise<Texture>((resolve, reject) => {
+      const loader = new THREE.TextureLoader();
+      loader.setCrossOrigin("anonymous");
+      loader.load(
+        textureUrl,
+        (texture) => {
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.flipY = false;
+          texture.anisotropy = Math.min(maxAnisotropy, 8);
+          texture.needsUpdate = true;
+          resolve(texture);
+        },
+        undefined,
+        reject,
+      );
+    });
+  }
+
+  return cachedWolfTexturePromise;
 }
 
 function normalizedClipName(clip: AnimationClip) {
@@ -411,6 +443,7 @@ export function WolfModelScene({
           }
         });
         const maxAnisotropy = renderer?.capabilities.getMaxAnisotropy?.() ?? 1;
+        const wolfTexture = await loadWolfTexture(THREE, maxAnisotropy);
 
         if (disposed || !scene) {
           return;
@@ -429,7 +462,9 @@ export function WolfModelScene({
                 ? mesh.material.map((material) => material.clone())
                 : mesh.material.clone();
               const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-              materials.forEach((material) => tuneWolfMaterial(material, THREE, maxAnisotropy));
+              materials.forEach((material) =>
+                tuneWolfMaterial(material, THREE, maxAnisotropy, wolfTexture),
+              );
               mesh.castShadow = true;
               mesh.receiveShadow = false;
               mesh.frustumCulled = false;
