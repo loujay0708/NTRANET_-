@@ -8,6 +8,7 @@
     "test:e2e": "playwright test",
     "start": "next start",
     "lint": "eslint",
+    "verify:release": "node scripts/release-verify.mjs",
     "smoke:prod": "node scripts/production-smoke.mjs",
     "ops:check": "node scripts/ops-check.mjs",
     "ops:backup": "node scripts/backup-local-state.mjs",

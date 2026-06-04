@@ -41,6 +41,14 @@ npm run test:e2e
 npm run ops:check
 ```
 
+릴리즈 전 전체 묶음 검증은 아래 명령을 사용합니다.
+
+```powershell
+npm run verify:release
+```
+
+요구사항별 증거와 남은 env 의존 항목은 [docs/verification-matrix.md](docs/verification-matrix.md)에 정리되어 있습니다.
+
 배포본 핵심 동작은 아래 명령으로 확인합니다.
 
 ```powershell
