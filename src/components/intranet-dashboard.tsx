@@ -23,10 +23,13 @@ import {
   Globe2,
   ImageIcon,
   LayoutDashboard,
+  LoaderCircle,
   LockKeyhole,
   Megaphone,
   Menu,
+  MessageCircle,
   Search,
+  Send,
   Sparkles,
   Trophy,
   Upload,
@@ -46,13 +49,12 @@ import type {
   IntranetPostRecord,
   IntranetResourceRecord,
 } from "@/lib/intranet-content-types";
-import { masterclassSpeakerResearch } from "@/lib/masterclass-research";
 import { studentDirectoryNames } from "@/lib/student-roster";
 import { ActivityHeartbeat } from "./activity-heartbeat";
 import { BrandMark } from "./brand-mark";
 import { EasterEggTrigger } from "./easter-egg-trigger";
 import { RepresentativeConsoleTrigger } from "./representative-console-trigger";
-import { WolfModelScene } from "./wolf-model-scene";
+import { WolfModelScene, type WolfInteractionMode } from "./wolf-model-scene";
 
 type IntranetDashboardProps = {
   user: SessionUser;
@@ -131,6 +133,13 @@ type FeedbackItem = {
   author: string;
   text: string;
   createdAt: string;
+};
+
+type WolfAssistantMessage = {
+  id: string;
+  role: "assistant" | "user";
+  content: string;
+  provider?: string;
 };
 
 type TeacherResourceUpload = IntranetResourceRecord;
@@ -1457,6 +1466,7 @@ export function IntranetDashboard({
     photoUrl: "",
   });
   const profilePhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const wolfAssistantMessagesEndRef = useRef<HTMLDivElement | null>(null);
   const [profilePhotoDragging, setProfilePhotoDragging] = useState(false);
   const [profilePhotoError, setProfilePhotoError] = useState("");
   const [profileSavedAt, setProfileSavedAt] = useState<string | null>(null);
@@ -1473,6 +1483,21 @@ export function IntranetDashboard({
     text: string;
   } | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [wolfAssistantOpen, setWolfAssistantOpen] = useState(false);
+  const [wolfAssistantInput, setWolfAssistantInput] = useState("");
+  const [wolfAssistantPending, setWolfAssistantPending] = useState(false);
+  const [wolfAssistantPhase, setWolfAssistantPhase] =
+    useState<WolfInteractionMode>("walking");
+  const [wolfAssistantLastActiveAt, setWolfAssistantLastActiveAt] = useState(0);
+  const [wolfAssistantMessages, setWolfAssistantMessages] = useState<WolfAssistantMessage[]>([
+    {
+      id: "wolf-welcome",
+      role: "assistant",
+      content:
+        "NTRANET 도우미입니다. 공지, 과제, 플래너, 자료실, 프로젝트, Masterclass, 대회·공모전 화면에 대해 물어보세요.",
+      provider: "site-map",
+    },
+  ]);
   const [filePreview, setFilePreview] = useState<FilePreview | null>(null);
   const [activeMasterclassId, setActiveMasterclassId] = useState(masterclassItems[0]?.id ?? "");
   const [activeCardNewsIndex, setActiveCardNewsIndex] = useState(0);
@@ -1540,6 +1565,131 @@ export function IntranetDashboard({
       delete document.documentElement.dataset.ntranetReady;
     };
   }, []);
+
+  useEffect(() => {
+    if (!wolfAssistantOpen) {
+      return;
+    }
+
+    if (wolfAssistantPending || wolfAssistantInput.trim()) {
+      return;
+    }
+
+    const scratchTimer = window.setTimeout(() => {
+      setWolfAssistantPhase("scratch");
+    }, 11000);
+    const sitBackTimer = window.setTimeout(() => {
+      setWolfAssistantPhase("sitting");
+    }, 15500);
+    const sleepTimer = window.setTimeout(() => {
+      setWolfAssistantPhase("sleeping");
+    }, 29000);
+
+    return () => {
+      window.clearTimeout(scratchTimer);
+      window.clearTimeout(sitBackTimer);
+      window.clearTimeout(sleepTimer);
+    };
+  }, [
+    wolfAssistantInput,
+    wolfAssistantLastActiveAt,
+    wolfAssistantOpen,
+    wolfAssistantPending,
+  ]);
+
+  useEffect(() => {
+    if (!wolfAssistantOpen) {
+      return;
+    }
+
+    window.setTimeout(() => {
+      wolfAssistantMessagesEndRef.current?.scrollIntoView({
+        block: "end",
+      });
+    }, 0);
+  }, [wolfAssistantMessages, wolfAssistantOpen, wolfAssistantPending]);
+
+  function toggleWolfAssistant() {
+    setWolfAssistantOpen((open) => {
+      if (open) {
+        setWolfAssistantInput("");
+        setWolfAssistantPending(false);
+        setWolfAssistantPhase("walking");
+        return false;
+      }
+
+      setWolfAssistantLastActiveAt(Date.now());
+      setWolfAssistantPhase((phase) => (phase === "speaking" ? "speaking" : "sitting"));
+      return true;
+    });
+  }
+
+  async function submitWolfAssistant(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const question = wolfAssistantInput.trim();
+
+    if (!question || wolfAssistantPending) {
+      return;
+    }
+
+    const userMessage: WolfAssistantMessage = {
+      id: `wolf-user-${Date.now()}`,
+      role: "user",
+      content: question,
+    };
+    const history = [...wolfAssistantMessages, userMessage].slice(-8);
+
+    setWolfAssistantMessages((messages) => [...messages, userMessage]);
+    setWolfAssistantInput("");
+    setWolfAssistantPending(true);
+    setWolfAssistantPhase("waiting");
+    setWolfAssistantLastActiveAt(Date.now());
+
+    const response = await fetch("/api/wolf-chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        question,
+        messages: history.map((message) => ({
+          role: message.role,
+          content: message.content,
+        })),
+      }),
+    }).catch(() => null);
+
+    let answer = "지금은 로컬 LLM 연결이 불안정합니다. 그래도 인트라넷 화면 안에서 공지, 과제, 일정, 자료실, 프로젝트 메뉴를 먼저 확인할 수 있습니다.";
+    let provider = "fallback";
+
+    if (response?.ok) {
+      const data = (await response.json().catch(() => null)) as {
+        answer?: string;
+        provider?: string;
+      } | null;
+
+      if (data?.answer) {
+        answer = data.answer;
+        provider = data.provider ?? provider;
+      }
+    }
+
+    setWolfAssistantPending(false);
+    setWolfAssistantMessages((messages) => [
+      ...messages,
+      {
+        id: `wolf-assistant-${Date.now()}`,
+        role: "assistant",
+        content: answer,
+        provider,
+      },
+    ]);
+    setWolfAssistantPhase("speaking");
+    window.setTimeout(() => {
+      setWolfAssistantPhase("sitting");
+      setWolfAssistantLastActiveAt(Date.now());
+    }, Math.min(6200, Math.max(2800, answer.length * 35)));
+  }
 
   function openAssignment(item: BoardItem) {
     setSelectedSubject(item.subject);
@@ -2074,9 +2224,19 @@ export function IntranetDashboard({
               </div>
             </div>
 
-            <aside className="grid min-h-0 gap-5 overflow-hidden xl:grid-rows-[minmax(260px,0.78fr)_minmax(0,1.22fr)]">
+            <aside
+              className={`grid min-h-0 gap-5 overflow-hidden ${
+                wolfAssistantOpen
+                  ? "xl:grid-rows-[minmax(168px,0.44fr)_minmax(0,1.56fr)]"
+                  : "xl:grid-rows-[minmax(260px,0.78fr)_minmax(0,1.22fr)]"
+              }`}
+            >
               <Panel title="다가오는 마감" className="min-h-0">
-                <div className="max-h-[290px] space-y-2 overflow-auto pr-1 thin-scrollbar xl:max-h-[198px] 2xl:max-h-[238px]">
+                <div className={`space-y-2 overflow-auto pr-1 thin-scrollbar ${
+                  wolfAssistantOpen
+                    ? "max-h-[190px] xl:max-h-[132px] 2xl:max-h-[172px]"
+                    : "max-h-[290px] xl:max-h-[198px] 2xl:max-h-[238px]"
+                }`}>
                   {dueSoon.map((item) => (
                     <button
                       key={item.id}
@@ -2095,7 +2255,11 @@ export function IntranetDashboard({
                 </div>
               </Panel>
               <Panel title="시스템 상태" className="min-h-0">
-                <div className="flex items-center justify-between border-b border-zinc-100 py-3">
+                <div
+                  className={`flex items-center justify-between border-b border-zinc-100 ${
+                    wolfAssistantOpen ? "py-2.5" : "py-3"
+                  }`}
+                >
                   <span className="text-sm font-bold">공지 동기화</span>
                   {archiveEntryTargetId === "notice-sync-status" ? (
                     <EasterEggTrigger
@@ -2110,7 +2274,11 @@ export function IntranetDashboard({
                     <span className="font-black text-emerald-600">정상</span>
                   )}
                 </div>
-                <div className="flex items-center justify-between border-b border-zinc-100 py-3">
+                <div
+                  className={`flex items-center justify-between border-b border-zinc-100 ${
+                    wolfAssistantOpen ? "py-2.5" : "py-3"
+                  }`}
+                >
                   <span className="text-sm font-bold">자료실</span>
                   {archiveEntryTargetId === "resource-folder-count" ? (
                     <EasterEggTrigger
@@ -2125,7 +2293,11 @@ export function IntranetDashboard({
                     <span className="font-black">{allResourceFolders.length}개 폴더</span>
                   )}
                 </div>
-                <div className="flex items-center justify-between py-3">
+                <div
+                  className={`flex items-center justify-between ${
+                    wolfAssistantOpen ? "py-2.5" : "py-3"
+                  }`}
+                >
                   <span className="text-sm font-bold">시스템 점검</span>
                   <EasterEggTrigger
                     ariaLabel="시스템 점검 상태 확인"
@@ -2138,8 +2310,107 @@ export function IntranetDashboard({
                     className="group relative -m-2 flex h-12 w-12 items-center justify-center disabled:cursor-wait"
                   />
                 </div>
-                <div className="mt-3 border-t border-zinc-100 pt-3">
-                  <WolfModelScene className="h-[260px] md:h-[285px] xl:h-[300px] 2xl:h-[320px]" />
+                <div className="relative mt-3 border-t border-zinc-100 pt-3">
+                  {wolfAssistantOpen ? (
+                    <div
+                      data-testid="wolf-assistant-panel"
+                      className="absolute inset-x-0 bottom-[calc(100%+0.75rem)] z-30 overflow-hidden border border-white/70 bg-white/60 shadow-[0_24px_70px_rgba(15,23,42,0.2)] ring-1 ring-cyan-100/70 backdrop-blur-2xl"
+                    >
+                      <div className="h-1 bg-[linear-gradient(90deg,#85E4FF,#D6589F)]" />
+                      <div className="flex items-center justify-between border-b border-white/60 bg-[linear-gradient(135deg,rgba(255,255,255,0.76),rgba(255,255,255,0.44))] px-3 py-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="flex h-7 w-7 items-center justify-center border border-white/60 bg-zinc-950/90 text-white shadow-[0_10px_24px_rgba(15,23,42,0.2)]">
+                            <MessageCircle size={14} />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-black">NCS Wolf Assistant</div>
+                            <div className="truncate text-[11px] font-bold text-zinc-500">
+                              {wolfAssistantPending ? "응답 준비 중" : "local LLM · site map"}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWolfAssistantOpen(false);
+                            setWolfAssistantInput("");
+                            setWolfAssistantPending(false);
+                            setWolfAssistantPhase("walking");
+                          }}
+                          className="flex h-8 w-8 items-center justify-center border border-white/60 bg-white/70 text-zinc-500 transition hover:border-zinc-950 hover:text-zinc-950"
+                          aria-label="Wolf Assistant 창 닫기"
+                        >
+                          <X size={15} />
+                        </button>
+                      </div>
+                      <div className="max-h-[92px] space-y-1.5 overflow-auto bg-white/38 p-2.5 thin-scrollbar 2xl:max-h-[118px]">
+                        {wolfAssistantMessages.slice(-5).map((message) => (
+                          <div
+                            key={message.id}
+                            className={`max-w-[92%] border px-2.5 py-1.5 text-xs leading-5 shadow-[0_8px_20px_rgba(15,23,42,0.06)] ${
+                              message.role === "user"
+                                ? "ml-auto border-zinc-950 bg-zinc-950/95 text-white"
+                                : "border-white/80 bg-white/78 text-zinc-700 backdrop-blur"
+                            }`}
+                          >
+                            <div className="break-keep">{message.content}</div>
+                            {message.provider && message.role === "assistant" ? (
+                              <div className="mt-1 text-[10px] font-black uppercase tracking-[0.14em] text-zinc-400">
+                                {message.provider}
+                              </div>
+                            ) : null}
+                          </div>
+                        ))}
+                        {wolfAssistantPending ? (
+                          <div className="inline-flex items-center gap-2 border border-white/80 bg-white/78 px-2.5 py-1.5 text-xs font-black text-zinc-500 shadow-[0_8px_20px_rgba(15,23,42,0.06)] backdrop-blur">
+                            <LoaderCircle size={14} className="animate-spin" />
+                            생각 정리 중
+                          </div>
+                        ) : null}
+                        <div ref={wolfAssistantMessagesEndRef} />
+                      </div>
+                      <form
+                        onSubmit={submitWolfAssistant}
+                        className="grid grid-cols-[minmax(0,1fr)_38px] border-t border-white/60 bg-white/68"
+                      >
+                        <input
+                          value={wolfAssistantInput}
+                          disabled={wolfAssistantPending}
+                          onChange={(event) => {
+                            setWolfAssistantInput(event.target.value);
+                            setWolfAssistantLastActiveAt(Date.now());
+                            setWolfAssistantPhase(event.target.value.trim() ? "typing" : "sitting");
+                          }}
+                          placeholder="인트라넷에 대해 질문하기"
+                          className="h-9 min-w-0 bg-transparent px-3 text-sm outline-none placeholder:text-zinc-400 disabled:cursor-wait"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!wolfAssistantInput.trim() || wolfAssistantPending}
+                          className="flex h-9 items-center justify-center bg-zinc-950 text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
+                          aria-label="질문 보내기"
+                        >
+                          {wolfAssistantPending ? (
+                            <LoaderCircle size={16} className="animate-spin" />
+                          ) : (
+                            <Send size={16} />
+                          )}
+                        </button>
+                      </form>
+                    </div>
+                  ) : null}
+                  <WolfModelScene
+                    className={`${
+                      wolfAssistantOpen
+                        ? "h-[246px] md:h-[268px] xl:h-[276px] 2xl:h-[300px]"
+                        : "h-[260px] md:h-[285px] xl:h-[300px] 2xl:h-[320px]"
+                    }`}
+                    interactionMode={wolfAssistantPhase}
+                    interactionLabel={
+                      wolfAssistantOpen ? "NCS Wolf Assistant 닫기" : "NCS Wolf Assistant 열기"
+                    }
+                    onInteract={toggleWolfAssistant}
+                  />
                 </div>
               </Panel>
             </aside>
@@ -3282,7 +3553,7 @@ function ContestCard({ contest }: { contest: Contest }) {
 
 function ContestGallery({ contests }: { contests: Contest[] }) {
   return (
-    <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
+    <section className="mx-auto max-w-[1720px] p-4 md:p-6 2xl:p-8">
       <ViewHeader
         title="대회·공모전"
         description="중·고등학생이 지원 가능한 창업, 스타트업, AI/SW, 올림피아드 중심 기회를 모았습니다."
@@ -3925,8 +4196,6 @@ function MasterclassCompactView({
   onNotice: (message: string) => void;
 }) {
   const active = sessions.find((session) => session.id === activeId) ?? sessions[0];
-  const research = active ? masterclassSpeakerResearch[active.id] : null;
-
   if (!active) {
     return null;
   }
@@ -3937,7 +4206,7 @@ function MasterclassCompactView({
         title="Masterclass"
         description="공식 포스터와 핵심 정보, 후기 작성 흐름을 한 화면에서 다룹니다."
       />
-      <div className="mt-5 grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)_360px]">
+      <div className="mt-5 grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)_340px]">
         <aside className={`${mobileDetailOpen ? "hidden md:block" : "block"} min-w-0 space-y-2 overflow-auto xl:max-h-[calc(100dvh-230px)] thin-scrollbar`}>
           {sessions.map((session) => (
             <button
@@ -3979,7 +4248,7 @@ function MasterclassCompactView({
           ))}
         </aside>
 
-        <main className={`${mobileDetailOpen ? "block" : "hidden md:block"} min-w-0 border border-zinc-200 bg-white p-4 md:p-5`}>
+        <main className={`${mobileDetailOpen ? "block" : "hidden md:block"} min-w-0 overflow-hidden border border-zinc-200 bg-white p-4 md:p-5`}>
           <button
             type="button"
             onClick={() => setMobileDetailOpen(false)}
@@ -3988,21 +4257,21 @@ function MasterclassCompactView({
             <ChevronLeft size={17} />
             Masterclass 목록
           </button>
-          <div className="grid gap-5 lg:grid-cols-[minmax(220px,320px)_minmax(0,1fr)]">
+          <div className="grid gap-5 2xl:grid-cols-[minmax(220px,340px)_minmax(0,1fr)]">
             <div className="flex items-start justify-center overflow-hidden border border-zinc-200 bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={active.posterUrl}
                 alt={`${active.speaker} Masterclass poster`}
-                className="h-auto max-h-[540px] w-full object-contain"
+                className="h-auto max-h-[560px] w-full object-contain"
               />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 overflow-hidden">
               <div className="brand-gradient mb-5 h-1.5 w-20" />
               <div className="text-xs font-black uppercase tracking-[0.18em] text-zinc-500">
                 Masterclass Brief
               </div>
-              <h2 className="mt-3 break-keep text-2xl font-black leading-tight md:text-3xl">
+              <h2 className="mt-3 break-words text-2xl font-black leading-tight 2xl:text-3xl">
                 {active.title}
               </h2>
               <div className="mt-4 grid gap-2 text-sm md:grid-cols-2">
@@ -4038,91 +4307,6 @@ function MasterclassCompactView({
               </div>
             </div>
           </div>
-          <section className="mt-5 border-t border-zinc-200 pt-5">
-            <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-              <div>
-                <div className="text-xs font-black uppercase tracking-[0.18em] text-zinc-500">
-                  Speaker Research
-                </div>
-                <h3 className="mt-2 text-xl font-black">연사 정보</h3>
-              </div>
-              <div className="text-xs font-black text-zinc-500">
-                포스터 업데이트 시 공식 출처 우선으로 갱신
-              </div>
-            </div>
-            {research ? (
-              <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_260px]">
-                <div className="min-w-0">
-                  <p className="break-keep text-sm leading-7 text-zinc-700">
-                    {research.summary}
-                  </p>
-                  <div className="mt-4 grid gap-2">
-                    {research.verifiedFacts.map((fact) => (
-                      <div key={fact} className="border border-zinc-200 bg-zinc-50 p-3 text-sm leading-6 text-zinc-600">
-                        {fact}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <aside className="space-y-3">
-                  <div className={`border p-3 text-xs font-black ${
-                    research.status === "verified"
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                      : "border-amber-200 bg-amber-50 text-amber-800"
-                  }`}>
-                    {research.status === "verified" ? "반복 출처 확인" : "공식 출처 우선"}
-                  </div>
-                  <div className="border border-zinc-200 bg-zinc-50 p-3">
-                    <div className="text-xs font-black text-zinc-500">출처</div>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {research.sourceLinks.map((link) => (
-                        <a
-                          key={link.url}
-                          href={link.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex h-9 items-center gap-2 border border-zinc-300 bg-white px-3 text-xs font-black transition hover:border-zinc-950"
-                        >
-                          {link.label}
-                          <ExternalLink size={13} />
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="border border-zinc-200 bg-zinc-50 p-3">
-                    <div className="text-xs font-black text-zinc-500">소셜 프로필</div>
-                    {research.socialLinks.length ? (
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {research.socialLinks.map((link) => (
-                          <a
-                            key={link.url}
-                            href={link.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex h-9 items-center gap-2 border border-zinc-300 bg-white px-3 text-xs font-black transition hover:border-zinc-950"
-                          >
-                            {link.label}
-                            <ExternalLink size={13} />
-                          </a>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="mt-2 text-xs leading-5 text-zinc-500">
-                        동일 인물 검증 전까지 자동 노출하지 않습니다.
-                      </p>
-                    )}
-                  </div>
-                  <p className="break-keep text-xs leading-5 text-zinc-500">
-                    {research.reliabilityNote}
-                  </p>
-                </aside>
-              </div>
-            ) : (
-              <div className="mt-4 border border-dashed border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-500">
-                아직 연결된 리서치 항목이 없습니다. 자동화가 공식 출처를 찾으면 이 영역에 반영됩니다.
-              </div>
-            )}
-          </section>
         </main>
 
         <aside className={`${mobileDetailOpen ? "block" : "hidden md:block"} min-w-0`}>

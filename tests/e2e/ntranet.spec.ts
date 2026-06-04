@@ -622,6 +622,27 @@ test.describe("student intranet workspace", () => {
       .not.toBe(first.checksum);
   });
 
+  test("wolf assistant opens above the wolf and answers intranet questions", async ({
+    page,
+  }) => {
+    await page
+      .getByRole("button", { name: "NCS Wolf Assistant 열기" })
+      .click();
+
+    const assistant = page.getByTestId("wolf-assistant-panel");
+    await expect(assistant.getByText("NCS Wolf Assistant")).toBeVisible();
+    await page
+      .getByPlaceholder("인트라넷에 대해 질문하기")
+      .fill("과제 마감은 어디서 확인해?");
+    await page.getByRole("button", { name: "질문 보내기" }).click();
+    await expect(assistant.getByText(/과제는 왼쪽 메뉴|수업 과제 탭/)).toBeVisible({
+      timeout: 18_000,
+    });
+
+    await page.getByTestId("wolf-model-scene").click();
+    await expect(assistant).toHaveCount(0);
+  });
+
   test("assignment tabs, subject switching, and profile save work", async ({
     page,
   }) => {
@@ -694,7 +715,8 @@ test.describe("student intranet workspace", () => {
     await openIntranetView(page, "Masterclass");
     await expect(page.getByText("후기·정리 작성")).toBeVisible();
     await expect(page.getByAltText(/Masterclass poster/)).toBeVisible();
-    await expect(page.getByRole("heading", { name: "연사 정보" })).toBeVisible();
+    await expect(page.getByText("Masterclass Brief")).toBeVisible();
+    await expect(page.getByText("공식 포스터와 핵심 정보")).toBeVisible();
 
     await openIntranetView(page, "대회·공모전");
     await expect(page.getByText("Vercel Cron")).toHaveCount(0);

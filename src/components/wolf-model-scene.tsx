@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type {
+  AnimationAction,
+  AnimationClip,
   AnimationMixer,
   Bone,
   Group,
@@ -14,6 +16,16 @@ import type {
 
 const modelUrl = "/models/gray_wolf_from_cotw_game.glb";
 const wolfBaseYaw = -0.5;
+let cachedWolfPromise: Promise<{ scene: Group; animations: AnimationClip[] }> | null = null;
+
+export type WolfInteractionMode =
+  | "walking"
+  | "sitting"
+  | "scratch"
+  | "sleeping"
+  | "typing"
+  | "waiting"
+  | "speaking";
 
 type WolfBones = {
   head: Bone[];
@@ -22,6 +34,13 @@ type WolfBones = {
 };
 
 type ThreeModule = typeof import("three");
+
+type WolfModelSceneProps = {
+  className?: string;
+  interactionMode?: WolfInteractionMode;
+  onInteract?: () => void;
+  interactionLabel?: string;
+};
 
 function collectWolfBones(object: Object3D, bones: WolfBones) {
   if (object.type !== "Bone") {
@@ -63,6 +82,13 @@ function tuneWolfMaterial(material: unknown, THREE: ThreeModule) {
     side?: number;
     needsUpdate?: boolean;
     roughness?: number;
+    metalness?: number;
+    userData?: Record<string, unknown>;
+    color?: {
+      r: number;
+      g: number;
+      b: number;
+    };
     map?: {
       colorSpace?: string;
       needsUpdate?: boolean;
@@ -70,6 +96,11 @@ function tuneWolfMaterial(material: unknown, THREE: ThreeModule) {
   } | null;
 
   if (!candidate) {
+    return;
+  }
+
+  candidate.userData ??= {};
+  if (candidate.userData.ntranetWolfTuned) {
     return;
   }
 
@@ -81,16 +112,119 @@ function tuneWolfMaterial(material: unknown, THREE: ThreeModule) {
   }
 
   if (typeof candidate.roughness === "number") {
-    candidate.roughness = Math.max(candidate.roughness, 0.74);
+    candidate.roughness = Math.min(Math.max(candidate.roughness, 0.5), 0.82);
+  }
+
+  if (typeof candidate.metalness === "number") {
+    candidate.metalness = Math.min(candidate.metalness, 0.05);
+  }
+
+  if (candidate.color) {
+    candidate.color.r = Math.min(candidate.color.r * 1.22, 1.35);
+    candidate.color.g = Math.min(candidate.color.g * 1.2, 1.3);
+    candidate.color.b = Math.min(candidate.color.b * 1.16, 1.24);
   }
 
   candidate.needsUpdate = true;
+  candidate.userData.ntranetWolfTuned = true;
 }
 
-export function WolfModelScene({ className = "" }: { className?: string }) {
+async function loadWolfModel() {
+  if (!cachedWolfPromise) {
+    cachedWolfPromise = (async () => {
+      const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
+      const loader = new GLTFLoader();
+      const gltf = await loader.loadAsync(modelUrl);
+
+      return {
+        scene: gltf.scene as Group,
+        animations: gltf.animations,
+      };
+    })();
+  }
+
+  return cachedWolfPromise;
+}
+
+function normalizedClipName(clip: AnimationClip) {
+  return clip.name.toLowerCase().trim().split("|").pop()?.trim() ?? clip.name.toLowerCase();
+}
+
+function findClip(clips: AnimationClip[], names: string[]) {
+  return (
+    clips.find((clip) => names.some((name) => normalizedClipName(clip) === name)) ??
+    clips.find((clip) =>
+      names.some((name) => normalizedClipName(clip).startsWith(name)),
+    ) ??
+    clips[0]
+  );
+}
+
+export function WolfModelScene({
+  className = "",
+  interactionMode = "walking",
+  onInteract,
+  interactionLabel = "NCS Wolf Assistant 열기",
+}: WolfModelSceneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const actionsRef = useRef<Record<string, AnimationAction>>({});
+  const currentActionRef = useRef<AnimationAction | null>(null);
+  const modeRef = useRef(interactionMode);
+  const speakToggleRef = useRef(false);
+
+  useEffect(() => {
+    modeRef.current = interactionMode;
+  }, [interactionMode]);
+
+  useEffect(() => {
+    if (status !== "ready") {
+      return;
+    }
+
+    let interval = 0;
+
+    function playMode(mode: WolfInteractionMode) {
+      const actions = actionsRef.current;
+      const nextAction =
+        mode === "speaking"
+          ? actions[speakToggleRef.current ? "call" : "bark"]
+          : mode === "sitting"
+            ? actions.sit
+            : mode === "scratch"
+              ? actions.scratch
+              : mode === "sleeping"
+                ? actions.sleep
+                : mode === "typing"
+                  ? actions.walk
+                  : mode === "waiting"
+                    ? actions.wait
+                    : actions.walk;
+
+      speakToggleRef.current = !speakToggleRef.current;
+
+      if (!nextAction || currentActionRef.current === nextAction) {
+        return;
+      }
+
+      nextAction.reset().setEffectiveTimeScale(mode === "speaking" ? 0.92 : 0.82).setEffectiveWeight(1).play();
+      currentActionRef.current?.crossFadeTo(nextAction, 0.42, false);
+      currentActionRef.current = nextAction;
+    }
+
+    playMode(interactionMode);
+
+    if (interactionMode === "speaking") {
+      interval = window.setInterval(() => playMode("speaking"), 2300);
+    }
+
+    return () => {
+      if (interval) {
+        window.clearInterval(interval);
+      }
+    };
+  }, [interactionMode, status]);
 
   useEffect(() => {
     let disposed = false;
@@ -111,7 +245,7 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
       }
 
       const THREE = await import("three");
-      const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
+      const { clone } = await import("three/examples/jsm/utils/SkeletonUtils.js");
 
       if (disposed) {
         return;
@@ -131,14 +265,16 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
         preserveDrawingBuffer: true,
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.28;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
 
-      const hemisphere = new THREE.HemisphereLight(0xeaf7ff, 0x222026, 2.15);
+      const hemisphere = new THREE.HemisphereLight(0xf5fbff, 0x46414a, 3.15);
       scene.add(hemisphere);
 
-      const keyLight = new THREE.DirectionalLight(0xffffff, 2.65);
+      const keyLight = new THREE.DirectionalLight(0xffffff, 3.1);
       keyLight.position.set(3, 4, 5);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(1024, 1024);
@@ -151,9 +287,13 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
       keyLight.shadow.bias = -0.00035;
       scene.add(keyLight);
 
-      const rimLight = new THREE.DirectionalLight(0x85e4ff, 1.4);
+      const rimLight = new THREE.DirectionalLight(0x85e4ff, 1.6);
       rimLight.position.set(-4, 2.5, -2);
       scene.add(rimLight);
+
+      const fillLight = new THREE.DirectionalLight(0xfff6ee, 1.25);
+      fillLight.position.set(-2.5, 1.5, 3);
+      scene.add(fillLight);
 
       const groundShadow = new THREE.Mesh(
         new THREE.PlaneGeometry(4.2, 2.2),
@@ -210,15 +350,14 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
 
       renderFrame();
 
-      const loader = new GLTFLoader();
-      loader.load(
-        modelUrl,
-        (gltf) => {
-          if (disposed || !scene) {
-            return;
-          }
+      try {
+        const gltf = await loadWolfModel();
 
-          const root = gltf.scene;
+        if (disposed || !scene) {
+          return;
+        }
+
+          const root = clone(gltf.scene) as Group;
           const bones: WolfBones = { head: [], spine: [], tail: [] };
 
           root.traverse((object) => {
@@ -250,40 +389,38 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
           wolfGroup.add(root);
           scene.add(wolfGroup);
 
-          const targetClip =
-            gltf.animations.find((clip) => {
-              const normalized = clip.name.toLowerCase().trim();
-              const motionName = normalized.split("|").pop()?.trim();
+          const clips = gltf.animations;
+          const clipMap = {
+            walk: findClip(clips, ["walk fwd"]),
+            sit: findClip(clips, ["idle sit pose"]),
+            scratch: findClip(clips, ["idle sit pose scratch", "idle rest pose scratch"]),
+            sleep: findClip(clips, ["idle sleep pose", "idle sleep pose 2"]),
+            wait: findClip(clips, ["idle patience", "idle pose"]),
+            bark: findClip(clips, ["idle bark"]),
+            call: findClip(clips, ["idle call"]),
+          };
 
-              return motionName === "walk fwd";
-            }) ??
-            gltf.animations.find((clip) =>
-              clip.name.toLowerCase().trim() === "gray.wolf|walk fwd",
-            ) ??
-            gltf.animations.find((clip) =>
-              /^gray\.wolf\|walk fwd\b/.test(clip.name.toLowerCase().trim()),
-            ) ??
-            gltf.animations[0];
-
-          if (targetClip) {
+          if (clips.length) {
             mixer = new THREE.AnimationMixer(root);
-            mixer
-              .clipAction(targetClip)
-              .setLoop(THREE.LoopRepeat, Infinity)
-              .setEffectiveTimeScale(0.82)
-              .setEffectiveWeight(1)
-              .play();
+            actionsRef.current = Object.fromEntries(
+              Object.entries(clipMap).map(([key, clip]) => [
+                key,
+                mixer!.clipAction(clip).setLoop(THREE.LoopRepeat, Infinity),
+              ]),
+            );
+            const initial = actionsRef.current[
+              modeRef.current === "sitting" ? "sit" : modeRef.current === "sleeping" ? "sleep" : "walk"
+            ];
+            initial?.reset().setEffectiveTimeScale(0.82).setEffectiveWeight(1).play();
+            currentActionRef.current = initial ?? null;
           }
 
           setStatus("ready");
-        },
-        undefined,
-        () => {
-          if (!disposed) {
-            setStatus("error");
-          }
-        },
-      );
+      } catch {
+        if (!disposed) {
+          setStatus("error");
+        }
+      }
     }
 
     setupScene();
@@ -302,7 +439,24 @@ export function WolfModelScene({ className = "" }: { className?: string }) {
       ref={containerRef}
       data-testid="wolf-model-scene"
       data-status={status}
-      className={`relative overflow-hidden bg-transparent ${className || "h-[260px] md:h-[300px]"}`}
+      role={onInteract ? "button" : undefined}
+      aria-label={onInteract ? interactionLabel : undefined}
+      tabIndex={onInteract ? 0 : undefined}
+      title={onInteract ? interactionLabel : undefined}
+      onClick={onInteract}
+      onKeyDown={(event) => {
+        if (!onInteract) {
+          return;
+        }
+
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onInteract();
+        }
+      }}
+      className={`relative overflow-hidden bg-transparent outline-none transition focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+        onInteract ? "cursor-pointer" : ""
+      } ${className || "h-[260px] md:h-[300px]"}`}
     >
       <canvas
         ref={canvasRef}
