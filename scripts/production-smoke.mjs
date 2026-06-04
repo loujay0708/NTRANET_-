@@ -104,6 +104,41 @@ addCheck("security headers are present", async () => {
   assert(referrer === "strict-origin-when-cross-origin", "unexpected referrer policy");
 });
 
+addCheck("robots blocks indexing", async () => {
+  const response = await request("/robots.txt");
+  const body = await response.text();
+
+  assert(response.status === 200, `expected 200, got ${response.status}`);
+  assert(body.includes("User-Agent: *"), "robots.txt does not target all crawlers");
+  assert(body.includes("Disallow: /"), "robots.txt does not disallow indexing");
+});
+
+addCheck("wolf model texture assets are deployed", async () => {
+  const model = await request("/models/gray_wolf_from_cotw_game.glb", {
+    headers: {
+      Range: "bytes=0-1023",
+    },
+  });
+  const modelRange = model.headers.get("content-range") ?? "";
+  const modelTotalBytes = Number(modelRange.split("/").at(1) ?? 0);
+  const modelSampleBytes = (await model.arrayBuffer()).byteLength;
+
+  assert(model.status === 206, `expected model range 206, got ${model.status}`);
+  assert(modelSampleBytes === 1024, `unexpected wolf GLB range size: ${modelSampleBytes}`);
+  assert(
+    modelTotalBytes > 10_000_000,
+    `wolf GLB total size is too small or missing: ${modelRange || "(empty)"}`,
+  );
+
+  const texture = await request("/models/gray_wolf_from_cotw_game_texture.png");
+  const textureType = texture.headers.get("content-type") ?? "";
+  const textureBytes = (await texture.arrayBuffer()).byteLength;
+
+  assert(texture.status === 200, `expected texture 200, got ${texture.status}`);
+  assert(textureType.includes("image/png"), `unexpected texture type: ${textureType}`);
+  assert(textureBytes > 500_000, `wolf texture is too small: ${textureBytes}`);
+});
+
 console.log(`NTRANET production smoke: ${baseUrl}`);
 
 let failed = 0;
