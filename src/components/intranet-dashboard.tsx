@@ -2233,18 +2233,18 @@ export function IntranetDashboard({
             </div>
 
             <aside
-              className={`grid min-h-0 gap-5 overflow-hidden ${
+              className={`grid min-h-0 gap-4 overflow-hidden ${
                 wolfAssistantOpen
-                  ? "xl:grid-rows-[minmax(168px,0.44fr)_minmax(0,1.56fr)]"
-                  : "xl:grid-rows-[minmax(132px,0.34fr)_minmax(0,1.66fr)] 2xl:grid-rows-[minmax(260px,0.78fr)_minmax(0,1.22fr)]"
+                  ? "xl:grid-rows-[minmax(132px,0.24fr)_minmax(174px,0.32fr)_minmax(250px,1fr)] 2xl:grid-rows-[minmax(180px,0.34fr)_minmax(184px,0.34fr)_minmax(310px,1fr)]"
+                  : "xl:grid-rows-[minmax(142px,0.28fr)_minmax(174px,0.32fr)_minmax(260px,1fr)] 2xl:grid-rows-[minmax(210px,0.4fr)_minmax(184px,0.34fr)_minmax(310px,1fr)]"
               }`}
             >
-              <Panel title="다가오는 마감" className="min-h-0">
-                <div className={`space-y-2 overflow-auto pr-1 thin-scrollbar ${
-                  wolfAssistantOpen
-                    ? "max-h-[190px] xl:max-h-[132px] 2xl:max-h-[172px]"
-                    : "max-h-[190px] xl:max-h-[74px] 2xl:max-h-[238px]"
-                }`}>
+              <section
+                data-testid="home-deadline-panel"
+                className="min-h-0 overflow-hidden border border-zinc-200 bg-white p-5"
+              >
+                <h2 className="text-xl font-black">다가오는 마감</h2>
+                <div className="mt-4 max-h-[calc(100%-2.75rem)] space-y-2 overflow-auto pr-1 thin-scrollbar">
                   {dueSoon.map((item) => (
                     <button
                       key={item.id}
@@ -2252,7 +2252,7 @@ export function IntranetDashboard({
                       onClick={() => {
                         openAssignment(item);
                       }}
-                      className="w-full border border-zinc-200 p-2.5 text-left hover:border-zinc-950"
+                      className="w-full border border-zinc-200 bg-white p-3 text-left transition hover:border-zinc-950 hover:bg-zinc-50"
                     >
                       <div className="truncate text-sm font-black">{item.title}</div>
                       <div className="mt-1.5 text-xs text-zinc-500">
@@ -2261,157 +2261,162 @@ export function IntranetDashboard({
                     </button>
                   ))}
                 </div>
-              </Panel>
-              <Panel title="시스템 상태" className="min-h-0 overflow-hidden">
-                <div
-                  className={`flex items-center justify-between border-b border-zinc-100 ${
-                    wolfAssistantOpen ? "py-2.5" : "py-2 2xl:py-3"
-                  }`}
-                >
-                  <span className="text-sm font-bold">공지 동기화</span>
-                  {archiveEntryTargetId === "notice-sync-status" ? (
+              </section>
+
+              <section
+                data-testid="home-system-panel"
+                className="min-h-0 overflow-hidden border border-zinc-200 bg-white p-4"
+              >
+                <h2 className="text-xl font-black">시스템 상태</h2>
+                <div className="mt-3 grid gap-0">
+                  <div className="flex items-center justify-between border-b border-zinc-100 py-1.5">
+                    <span className="text-sm font-bold">공지 동기화</span>
+                    {archiveEntryTargetId === "notice-sync-status" ? (
+                      <EasterEggTrigger
+                        ariaLabel="공지 동기화 상태 확인"
+                        title="공지 동기화 상태 확인"
+                        clickCount={archiveEntryClickCount}
+                        className="font-black text-emerald-600"
+                      >
+                        정상
+                      </EasterEggTrigger>
+                    ) : (
+                      <span className="font-black text-emerald-600">정상</span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between border-b border-zinc-100 py-1.5">
+                    <span className="text-sm font-bold">자료실</span>
+                    {archiveEntryTargetId === "resource-folder-count" ? (
+                      <EasterEggTrigger
+                        ariaLabel="자료실 폴더 상태 확인"
+                        title="자료실 폴더 상태 확인"
+                        clickCount={archiveEntryClickCount}
+                        className="font-black text-zinc-950"
+                      >
+                        {allResourceFolders.length}개 폴더
+                      </EasterEggTrigger>
+                    ) : (
+                      <span className="font-black">{allResourceFolders.length}개 폴더</span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between py-1.5">
+                    <span className="text-sm font-bold">시스템 점검</span>
                     <EasterEggTrigger
-                      ariaLabel="공지 동기화 상태 확인"
-                      title="공지 동기화 상태 확인"
-                      clickCount={archiveEntryClickCount}
-                      className="font-black text-emerald-600"
-                    >
-                      정상
-                    </EasterEggTrigger>
-                  ) : (
-                    <span className="font-black text-emerald-600">정상</span>
-                  )}
+                      ariaLabel="시스템 점검 상태 확인"
+                      title="시스템 점검 상태 확인"
+                      clickCount={
+                        archiveEntryTargetId === "system-check-dot"
+                          ? archiveEntryClickCount
+                          : 5
+                      }
+                      className="group relative -m-2 flex h-12 w-12 items-center justify-center disabled:cursor-wait"
+                    />
+                  </div>
                 </div>
-                <div
-                  className={`flex items-center justify-between border-b border-zinc-100 ${
-                    wolfAssistantOpen ? "py-2.5" : "py-2 2xl:py-3"
-                  }`}
-                >
-                  <span className="text-sm font-bold">자료실</span>
-                  {archiveEntryTargetId === "resource-folder-count" ? (
-                    <EasterEggTrigger
-                      ariaLabel="자료실 폴더 상태 확인"
-                      title="자료실 폴더 상태 확인"
-                      clickCount={archiveEntryClickCount}
-                      className="font-black text-zinc-950"
-                    >
-                      {allResourceFolders.length}개 폴더
-                    </EasterEggTrigger>
-                  ) : (
-                    <span className="font-black">{allResourceFolders.length}개 폴더</span>
-                  )}
-                </div>
-                <div
-                  className={`flex items-center justify-between ${
-                    wolfAssistantOpen ? "py-2.5" : "py-2 2xl:py-3"
-                  }`}
-                >
-                  <span className="text-sm font-bold">시스템 점검</span>
-                  <EasterEggTrigger
-                    ariaLabel="시스템 점검 상태 확인"
-                    title="시스템 점검 상태 확인"
-                    clickCount={
-                      archiveEntryTargetId === "system-check-dot"
-                        ? archiveEntryClickCount
-                        : 5
-                    }
-                    className="group relative -m-2 flex h-12 w-12 items-center justify-center disabled:cursor-wait"
-                  />
-                </div>
-                <div className="relative mt-3 border-t border-zinc-100 pt-3">
-                  {wolfAssistantOpen ? (
-                    <div
-                      data-testid="wolf-assistant-panel"
-                      className="absolute inset-x-0 bottom-[calc(100%+0.75rem)] z-30 overflow-hidden border border-white/70 bg-white/60 shadow-[0_24px_70px_rgba(15,23,42,0.2)] ring-1 ring-cyan-100/70 backdrop-blur-2xl"
-                    >
-                      <div className="h-1 bg-[linear-gradient(90deg,#85E4FF,#D6589F)]" />
-                      <div className="flex items-center justify-between border-b border-white/60 bg-[linear-gradient(135deg,rgba(255,255,255,0.76),rgba(255,255,255,0.44))] px-3 py-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="flex h-7 w-7 items-center justify-center border border-white/60 bg-zinc-950/90 text-white shadow-[0_10px_24px_rgba(15,23,42,0.2)]">
-                            <MessageCircle size={14} />
-                          </span>
-                          <div className="min-w-0">
-                            <div className="truncate text-sm font-black">NCS Wolf Assistant</div>
-                            <div className="truncate text-[11px] font-bold text-zinc-500">
-                              {wolfAssistantPending ? "응답 준비 중" : "local LLM · site map"}
-                            </div>
+              </section>
+
+              <section
+                data-testid="wolf-boundary-panel"
+                className="relative min-h-0 overflow-hidden border border-cyan-200 bg-[linear-gradient(180deg,rgba(248,252,255,0.96),rgba(238,250,255,0.82))] p-3"
+              >
+                {wolfAssistantOpen ? (
+                  <div
+                    data-testid="wolf-assistant-panel"
+                    className="absolute left-4 right-4 top-4 z-30 overflow-hidden rounded-3xl border border-white/70 bg-white/56 shadow-[0_24px_70px_rgba(15,23,42,0.2)] ring-1 ring-cyan-100/70 backdrop-blur-2xl"
+                  >
+                    <div className="h-1 bg-[linear-gradient(90deg,#85E4FF,#D6589F)]" />
+                    <div className="flex items-center justify-between border-b border-white/60 bg-[linear-gradient(135deg,rgba(255,255,255,0.78),rgba(255,255,255,0.44))] px-3 py-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-2xl border border-white/60 bg-zinc-950/90 text-white shadow-[0_10px_24px_rgba(15,23,42,0.2)]">
+                          <MessageCircle size={14} />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-black">NCS Wolf Assistant</div>
+                          <div className="truncate text-[11px] font-bold text-zinc-500">
+                            {wolfAssistantPending ? "응답 준비 중" : "local LLM · site map"}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setWolfAssistantOpen(false);
-                            setWolfAssistantInput("");
-                            setWolfAssistantPending(false);
-                            setWolfAssistantPhase("walking");
-                          }}
-                          className="flex h-8 w-8 items-center justify-center border border-white/60 bg-white/70 text-zinc-500 transition hover:border-zinc-950 hover:text-zinc-950"
-                          aria-label="Wolf Assistant 창 닫기"
-                        >
-                          <X size={15} />
-                        </button>
                       </div>
-                      <div className="max-h-[92px] space-y-1.5 overflow-auto bg-white/38 p-2.5 thin-scrollbar 2xl:max-h-[118px]">
-                        {wolfAssistantMessages.slice(-5).map((message) => (
-                          <div
-                            key={message.id}
-                            className={`max-w-[92%] border px-2.5 py-1.5 text-xs leading-5 shadow-[0_8px_20px_rgba(15,23,42,0.06)] ${
-                              message.role === "user"
-                                ? "ml-auto border-zinc-950 bg-zinc-950/95 text-white"
-                                : "border-white/80 bg-white/78 text-zinc-700 backdrop-blur"
-                            }`}
-                          >
-                            <div className="break-keep">{message.content}</div>
-                            {message.provider && message.role === "assistant" ? (
-                              <div className="mt-1 text-[10px] font-black uppercase tracking-[0.14em] text-zinc-400">
-                                {message.provider}
-                              </div>
-                            ) : null}
-                          </div>
-                        ))}
-                        {wolfAssistantPending ? (
-                          <div className="inline-flex items-center gap-2 border border-white/80 bg-white/78 px-2.5 py-1.5 text-xs font-black text-zinc-500 shadow-[0_8px_20px_rgba(15,23,42,0.06)] backdrop-blur">
-                            <LoaderCircle size={14} className="animate-spin" />
-                            생각 정리 중
-                          </div>
-                        ) : null}
-                        <div ref={wolfAssistantMessagesEndRef} />
-                      </div>
-                      <form
-                        onSubmit={submitWolfAssistant}
-                        className="grid grid-cols-[minmax(0,1fr)_38px] border-t border-white/60 bg-white/68"
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWolfAssistantOpen(false);
+                          setWolfAssistantInput("");
+                          setWolfAssistantPending(false);
+                          setWolfAssistantPhase("walking");
+                        }}
+                        className="flex h-8 w-8 items-center justify-center rounded-2xl border border-white/60 bg-white/70 text-zinc-500 transition hover:border-zinc-950 hover:text-zinc-950"
+                        aria-label="Wolf Assistant 창 닫기"
                       >
-                        <input
-                          value={wolfAssistantInput}
-                          disabled={wolfAssistantPending}
-                          onChange={(event) => {
-                            setWolfAssistantInput(event.target.value);
-                            setWolfAssistantLastActiveAt(Date.now());
-                            setWolfAssistantPhase(event.target.value.trim() ? "typing" : "sitting");
-                          }}
-                          placeholder="인트라넷에 대해 질문하기"
-                          className="h-9 min-w-0 bg-transparent px-3 text-sm outline-none placeholder:text-zinc-400 disabled:cursor-wait"
-                        />
-                        <button
-                          type="submit"
-                          disabled={!wolfAssistantInput.trim() || wolfAssistantPending}
-                          className="flex h-9 items-center justify-center bg-zinc-950 text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
-                          aria-label="질문 보내기"
-                        >
-                          {wolfAssistantPending ? (
-                            <LoaderCircle size={16} className="animate-spin" />
-                          ) : (
-                            <Send size={16} />
-                          )}
-                        </button>
-                      </form>
+                        <X size={15} />
+                      </button>
                     </div>
-                  ) : null}
+                    <div className="max-h-[92px] space-y-1.5 overflow-auto bg-white/34 p-2.5 thin-scrollbar 2xl:max-h-[118px]">
+                      {wolfAssistantMessages.slice(-5).map((message) => (
+                        <div
+                          key={message.id}
+                          className={`max-w-[92%] rounded-2xl border px-2.5 py-1.5 text-xs leading-5 shadow-[0_8px_20px_rgba(15,23,42,0.06)] ${
+                            message.role === "user"
+                              ? "ml-auto border-zinc-950 bg-zinc-950/95 text-white"
+                              : "border-white/80 bg-white/78 text-zinc-700 backdrop-blur"
+                          }`}
+                        >
+                          <div className="break-keep">{message.content}</div>
+                          {message.provider && message.role === "assistant" ? (
+                            <div className="mt-1 text-[10px] font-black uppercase tracking-[0.14em] text-zinc-400">
+                              {message.provider}
+                            </div>
+                          ) : null}
+                        </div>
+                      ))}
+                      {wolfAssistantPending ? (
+                        <div className="inline-flex items-center gap-2 rounded-2xl border border-white/80 bg-white/78 px-2.5 py-1.5 text-xs font-black text-zinc-500 shadow-[0_8px_20px_rgba(15,23,42,0.06)] backdrop-blur">
+                          <LoaderCircle size={14} className="animate-spin" />
+                          생각 정리 중
+                        </div>
+                      ) : null}
+                      <div ref={wolfAssistantMessagesEndRef} />
+                    </div>
+                    <form
+                      onSubmit={submitWolfAssistant}
+                      className="grid grid-cols-[minmax(0,1fr)_38px] border-t border-white/60 bg-white/68"
+                    >
+                      <input
+                        value={wolfAssistantInput}
+                        disabled={wolfAssistantPending}
+                        onChange={(event) => {
+                          setWolfAssistantInput(event.target.value);
+                          setWolfAssistantLastActiveAt(Date.now());
+                          setWolfAssistantPhase(event.target.value.trim() ? "typing" : "sitting");
+                        }}
+                        placeholder="인트라넷에 대해 질문하기"
+                        className="h-9 min-w-0 bg-transparent px-3 text-sm outline-none placeholder:text-zinc-400 disabled:cursor-wait"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!wolfAssistantInput.trim() || wolfAssistantPending}
+                        className="flex h-9 items-center justify-center bg-zinc-950 text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
+                        aria-label="질문 보내기"
+                      >
+                        {wolfAssistantPending ? (
+                          <LoaderCircle size={16} className="animate-spin" />
+                        ) : (
+                          <Send size={16} />
+                        )}
+                      </button>
+                    </form>
+                  </div>
+                ) : null}
+                <div
+                  className={`grid h-full min-h-0 place-items-end ${
+                    wolfAssistantOpen ? "pt-[150px] 2xl:pt-[236px]" : ""
+                  }`}
+                >
                   <WolfModelScene
-                    className={`${
+                    className={`w-full ${
                       wolfAssistantOpen
-                        ? "h-[clamp(170px,calc(100dvh-590px),240px)] 2xl:h-[300px]"
-                        : "h-[clamp(170px,calc(100dvh-590px),260px)] 2xl:h-[320px]"
+                        ? "h-[clamp(96px,calc(100dvh-750px),190px)] 2xl:h-[270px]"
+                        : "h-[clamp(230px,calc(100dvh-540px),360px)] max-h-full 2xl:h-[390px]"
                     }`}
                     interactionMode={wolfAssistantPhase}
                     interactionLabel={
@@ -2420,7 +2425,7 @@ export function IntranetDashboard({
                     onInteract={toggleWolfAssistant}
                   />
                 </div>
-              </Panel>
+              </section>
             </aside>
           </section>
         ) : null}

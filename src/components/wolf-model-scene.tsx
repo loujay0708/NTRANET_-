@@ -14,8 +14,8 @@ import type {
   WebGLRenderer,
 } from "three";
 
-const modelUrl = "/models/gray_wolf_from_cotw_game.glb";
-const wolfBaseYaw = -0.5;
+const modelUrl = "/models/gray_wolf_from_cotw_game.glb?v=ntranet-wolf-texture-3";
+const wolfBaseYaw = -0.62;
 let cachedWolfPromise: Promise<{ scene: Group; animations: AnimationClip[] }> | null = null;
 
 export type WolfInteractionMode =
@@ -89,6 +89,12 @@ function tuneWolfMaterial(material: unknown, THREE: ThreeModule) {
       g: number;
       b: number;
     };
+    emissive?: {
+      r: number;
+      g: number;
+      b: number;
+    };
+    emissiveIntensity?: number;
     map?: {
       colorSpace?: string;
       needsUpdate?: boolean;
@@ -109,20 +115,33 @@ function tuneWolfMaterial(material: unknown, THREE: ThreeModule) {
   if (candidate.map) {
     candidate.map.colorSpace = THREE.SRGBColorSpace;
     candidate.map.needsUpdate = true;
+    if (candidate.color) {
+      candidate.color.r = 1;
+      candidate.color.g = 1;
+      candidate.color.b = 1;
+    }
+  } else if (candidate.color) {
+    candidate.color.r = 0.54;
+    candidate.color.g = 0.53;
+    candidate.color.b = 0.5;
   }
 
   if (typeof candidate.roughness === "number") {
-    candidate.roughness = Math.min(Math.max(candidate.roughness, 0.5), 0.82);
+    candidate.roughness = Math.min(Math.max(candidate.roughness, 0.56), 0.78);
   }
 
   if (typeof candidate.metalness === "number") {
     candidate.metalness = Math.min(candidate.metalness, 0.05);
   }
 
-  if (candidate.color) {
-    candidate.color.r = Math.min(candidate.color.r * 1.22, 1.35);
-    candidate.color.g = Math.min(candidate.color.g * 1.2, 1.3);
-    candidate.color.b = Math.min(candidate.color.b * 1.16, 1.24);
+  if (candidate.emissive) {
+    candidate.emissive.r = 0.035;
+    candidate.emissive.g = 0.035;
+    candidate.emissive.b = 0.034;
+  }
+
+  if (typeof candidate.emissiveIntensity === "number") {
+    candidate.emissiveIntensity = 0.18;
   }
 
   candidate.needsUpdate = true;
@@ -134,6 +153,7 @@ async function loadWolfModel() {
     cachedWolfPromise = (async () => {
       const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
       const loader = new GLTFLoader();
+      loader.setCrossOrigin("anonymous");
       const gltf = await loader.loadAsync(modelUrl);
 
       return {
@@ -235,6 +255,7 @@ export function WolfModelScene({
     let camera: PerspectiveCamera | null = null;
     let mixer: AnimationMixer | null = null;
     let wolfGroup: Group | null = null;
+    let wolfRestY = 0.22;
 
     async function setupScene() {
       const canvas = canvasRef.current;
@@ -252,13 +273,13 @@ export function WolfModelScene({
       }
 
       scene = new THREE.Scene();
-      scene.background = new THREE.Color(0xf8fbff);
+      scene.background = null;
       camera = new THREE.PerspectiveCamera(23, 1, 0.1, 100);
-      camera.position.set(1.86, 1.04, 4.85);
-      camera.lookAt(-0.02, 0.08, 0);
+      camera.position.set(2.08, 0.92, 4.95);
+      camera.lookAt(-0.08, -0.1, 0);
 
       renderer = new THREE.WebGLRenderer({
-        alpha: false,
+        alpha: true,
         antialias: true,
         canvas,
         powerPreference: "high-performance",
@@ -266,15 +287,15 @@ export function WolfModelScene({
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.28;
+      renderer.toneMappingExposure = 1.52;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
 
-      const hemisphere = new THREE.HemisphereLight(0xf5fbff, 0x46414a, 3.15);
+      const hemisphere = new THREE.HemisphereLight(0xf8fbff, 0x5b5860, 3.5);
       scene.add(hemisphere);
 
-      const keyLight = new THREE.DirectionalLight(0xffffff, 3.1);
+      const keyLight = new THREE.DirectionalLight(0xffffff, 3.35);
       keyLight.position.set(3, 4, 5);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(1024, 1024);
@@ -287,11 +308,11 @@ export function WolfModelScene({
       keyLight.shadow.bias = -0.00035;
       scene.add(keyLight);
 
-      const rimLight = new THREE.DirectionalLight(0x85e4ff, 1.6);
+      const rimLight = new THREE.DirectionalLight(0x85e4ff, 1.75);
       rimLight.position.set(-4, 2.5, -2);
       scene.add(rimLight);
 
-      const fillLight = new THREE.DirectionalLight(0xfff6ee, 1.25);
+      const fillLight = new THREE.DirectionalLight(0xfff6ee, 1.55);
       fillLight.position.set(-2.5, 1.5, 3);
       scene.add(fillLight);
 
@@ -299,12 +320,12 @@ export function WolfModelScene({
         new THREE.PlaneGeometry(4.2, 2.2),
         new THREE.ShadowMaterial({
           color: 0x101827,
-          opacity: 0.24,
+          opacity: 0.1,
           transparent: true,
         }),
       );
       groundShadow.rotation.x = -Math.PI / 2;
-      groundShadow.position.set(0, -0.72, 0);
+      groundShadow.position.set(-0.1, -0.58, 0);
       groundShadow.receiveShadow = true;
       scene.add(groundShadow);
 
@@ -341,7 +362,7 @@ export function WolfModelScene({
         if (wolfGroup) {
           wolfGroup.rotation.y = wolfBaseYaw + Math.sin(elapsed * 0.75) * 0.045;
           wolfGroup.position.x = Math.sin(elapsed * 1.15) * 0.018;
-          wolfGroup.position.y = 0.22 + Math.sin(elapsed * 1.8) * 0.012;
+          wolfGroup.position.y = wolfRestY + Math.sin(elapsed * 1.8) * 0.006;
         }
 
         renderer.render(scene, camera);
@@ -381,9 +402,12 @@ export function WolfModelScene({
           root.position.set(-center.x, -center.y, -center.z);
 
           const maxAxis = Math.max(size.x, size.y, size.z, 1);
+          const scale = 1.3 / maxAxis;
+          const groundY = -0.58;
+          wolfRestY = groundY + (size.y * scale) / 2 - 0.012;
           wolfGroup = new THREE.Group();
-          wolfGroup.scale.setScalar(1.24 / maxAxis);
-          wolfGroup.position.set(0, 0.22, 0);
+          wolfGroup.scale.setScalar(scale);
+          wolfGroup.position.set(0, wolfRestY, 0);
           wolfGroup.rotation.y = wolfBaseYaw;
           wolfGroup.userData.bones = bones;
           wolfGroup.add(root);

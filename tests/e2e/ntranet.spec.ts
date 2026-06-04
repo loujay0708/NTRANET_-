@@ -491,9 +491,7 @@ test.describe("student intranet workspace", () => {
       const article = [...document.querySelectorAll("article")].find((node) =>
         node.textContent?.includes("AI 산업 플레이어 정리"),
       );
-      const systemPanel = [...document.querySelectorAll("h2")]
-        .find((node) => node.textContent?.trim() === "시스템 상태")
-        ?.closest("section");
+      const systemPanel = document.querySelector('[data-testid="home-system-panel"]');
 
       function bottom(node: Element | null | undefined) {
         return node?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY;
@@ -518,20 +516,26 @@ test.describe("student intranet workspace", () => {
       const newsPanel = headings
         .find((node) => node.textContent?.trim() === "내 소식")
         ?.closest(".grid");
-      const systemPanel = headings
-        .find((node) => node.textContent?.trim() === "시스템 상태")
-        ?.closest("section");
+      const systemPanel = document.querySelector('[data-testid="home-system-panel"]');
+      const wolfBoundary = document.querySelector('[data-testid="wolf-boundary-panel"]');
       const wolf = document.querySelector('[data-testid="wolf-model-scene"]');
 
       function bottom(node: Element | null | undefined) {
         return node?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY;
       }
 
+      function height(node: Element | null | undefined) {
+        return node?.getBoundingClientRect().height ?? 0;
+      }
+
       return {
         footerTop: footer?.getBoundingClientRect().top ?? 0,
         newsPanelBottom: bottom(newsPanel),
         systemBottom: bottom(systemPanel),
+        wolfBoundaryTop: wolfBoundary?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY,
+        wolfBoundaryBottom: bottom(wolfBoundary),
         wolfBottom: bottom(wolf),
+        wolfHeight: height(wolf),
       };
     });
 
@@ -541,34 +545,50 @@ test.describe("student intranet workspace", () => {
     expect(lowDesktopMetrics.systemBottom).toBeLessThanOrEqual(
       lowDesktopMetrics.footerTop - 12,
     );
-    expect(lowDesktopMetrics.wolfBottom).toBeLessThanOrEqual(
-      lowDesktopMetrics.systemBottom - 12,
+    expect(lowDesktopMetrics.wolfBoundaryTop).toBeGreaterThanOrEqual(
+      lowDesktopMetrics.systemBottom,
     );
+    expect(lowDesktopMetrics.wolfBoundaryBottom).toBeLessThanOrEqual(
+      lowDesktopMetrics.footerTop - 12,
+    );
+    expect(lowDesktopMetrics.wolfBottom).toBeLessThanOrEqual(
+      lowDesktopMetrics.wolfBoundaryBottom,
+    );
+    expect(lowDesktopMetrics.wolfHeight).toBeGreaterThan(120);
 
     await page
       .getByRole("button", { name: "NCS Wolf Assistant 열기" })
       .click();
 
     const lowDesktopAssistantMetrics = await page.evaluate(() => {
-      const headings = [...document.querySelectorAll("h2")];
-      const systemPanel = headings
-        .find((node) => node.textContent?.trim() === "시스템 상태")
-        ?.closest("section");
+      const systemPanel = document.querySelector('[data-testid="home-system-panel"]');
+      const wolfBoundary = document.querySelector('[data-testid="wolf-boundary-panel"]');
       const wolf = document.querySelector('[data-testid="wolf-model-scene"]');
 
       function bottom(node: Element | null | undefined) {
         return node?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY;
       }
 
+      function height(node: Element | null | undefined) {
+        return node?.getBoundingClientRect().height ?? 0;
+      }
+
       return {
         systemBottom: bottom(systemPanel),
+        wolfBoundaryTop: wolfBoundary?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY,
+        wolfBoundaryBottom: bottom(wolfBoundary),
         wolfBottom: bottom(wolf),
+        wolfHeight: height(wolf),
       };
     });
 
-    expect(lowDesktopAssistantMetrics.wolfBottom).toBeLessThanOrEqual(
-      lowDesktopAssistantMetrics.systemBottom - 12,
+    expect(lowDesktopAssistantMetrics.wolfBoundaryTop).toBeGreaterThanOrEqual(
+      lowDesktopAssistantMetrics.systemBottom,
     );
+    expect(lowDesktopAssistantMetrics.wolfBottom).toBeLessThanOrEqual(
+      lowDesktopAssistantMetrics.wolfBoundaryBottom,
+    );
+    expect(lowDesktopAssistantMetrics.wolfHeight).toBeGreaterThan(40);
   });
 
   test("system check dot opens the archive gate after repeated clicks", async ({
