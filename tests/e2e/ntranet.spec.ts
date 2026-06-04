@@ -508,6 +508,67 @@ test.describe("student intranet workspace", () => {
 
     expect(metrics.newsCardBottom).toBeLessThanOrEqual(metrics.footerTop - 12);
     expect(metrics.systemBottom).toBeLessThanOrEqual(metrics.footerTop - 12);
+
+    await page.setViewportSize({ width: 1365, height: 768 });
+    await page.waitForTimeout(800);
+
+    const lowDesktopMetrics = await page.evaluate(() => {
+      const footer = document.querySelector("footer");
+      const headings = [...document.querySelectorAll("h2")];
+      const newsPanel = headings
+        .find((node) => node.textContent?.trim() === "내 소식")
+        ?.closest(".grid");
+      const systemPanel = headings
+        .find((node) => node.textContent?.trim() === "시스템 상태")
+        ?.closest("section");
+      const wolf = document.querySelector('[data-testid="wolf-model-scene"]');
+
+      function bottom(node: Element | null | undefined) {
+        return node?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY;
+      }
+
+      return {
+        footerTop: footer?.getBoundingClientRect().top ?? 0,
+        newsPanelBottom: bottom(newsPanel),
+        systemBottom: bottom(systemPanel),
+        wolfBottom: bottom(wolf),
+      };
+    });
+
+    expect(lowDesktopMetrics.newsPanelBottom).toBeLessThanOrEqual(
+      lowDesktopMetrics.footerTop - 12,
+    );
+    expect(lowDesktopMetrics.systemBottom).toBeLessThanOrEqual(
+      lowDesktopMetrics.footerTop - 12,
+    );
+    expect(lowDesktopMetrics.wolfBottom).toBeLessThanOrEqual(
+      lowDesktopMetrics.systemBottom - 12,
+    );
+
+    await page
+      .getByRole("button", { name: "NCS Wolf Assistant 열기" })
+      .click();
+
+    const lowDesktopAssistantMetrics = await page.evaluate(() => {
+      const headings = [...document.querySelectorAll("h2")];
+      const systemPanel = headings
+        .find((node) => node.textContent?.trim() === "시스템 상태")
+        ?.closest("section");
+      const wolf = document.querySelector('[data-testid="wolf-model-scene"]');
+
+      function bottom(node: Element | null | undefined) {
+        return node?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY;
+      }
+
+      return {
+        systemBottom: bottom(systemPanel),
+        wolfBottom: bottom(wolf),
+      };
+    });
+
+    expect(lowDesktopAssistantMetrics.wolfBottom).toBeLessThanOrEqual(
+      lowDesktopAssistantMetrics.systemBottom - 12,
+    );
   });
 
   test("system check dot opens the archive gate after repeated clicks", async ({

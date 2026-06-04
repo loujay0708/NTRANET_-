@@ -2147,38 +2147,38 @@ export function IntranetDashboard({
         </header>
 
         {activeView === "home" ? (
-          <section className="mx-auto grid min-h-[calc(100dvh-180px)] max-w-[1920px] gap-5 overflow-visible p-4 pb-40 md:p-6 md:pb-40 lg:grid-cols-[minmax(0,1.25fr)_380px] xl:h-[calc(100dvh-64px)] xl:overflow-hidden xl:pb-16 2xl:p-8 2xl:pb-16">
-            <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-5">
-              <div className="grid-field-dark relative overflow-hidden border border-zinc-800 p-4 text-white 2xl:p-7">
+          <section className="mx-auto grid min-h-[calc(100dvh-180px)] max-w-[1920px] gap-4 overflow-visible p-4 pb-40 md:p-6 md:pb-40 lg:grid-cols-[minmax(0,1.25fr)_380px] xl:h-[calc(100dvh-64px)] xl:overflow-hidden xl:pb-14 2xl:gap-5 2xl:p-8 2xl:pb-16">
+            <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-4 2xl:gap-5">
+              <div className="grid-field-dark relative overflow-hidden border border-zinc-800 p-3 text-white 2xl:p-7">
                 <div className="brand-gradient absolute left-0 top-0 h-1 w-full" />
                 <div className="flex items-start justify-between gap-5">
                   <div>
                     <p className="brand-display text-[11px] font-black uppercase tracking-[0.24em] text-cyan-200">
                       NCS 학교 현황
                     </p>
-                    <h1 className="mt-2 max-w-3xl text-3xl font-black leading-tight 2xl:mt-4 2xl:text-5xl">
+                    <h1 className="mt-1 max-w-3xl text-2xl font-black leading-tight xl:text-[28px] 2xl:mt-4 2xl:text-5xl">
                       홈에서 확인할 공지와 과제
                     </h1>
-                    <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70 2xl:mt-4">
+                    <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70 2xl:mt-4 2xl:text-sm 2xl:leading-6">
                       하이클래스형 소식, 마감, 자료, 일정 정보를 한 화면 안에서 정리합니다.
                     </p>
                   </div>
                   <RepresentativeConsoleTrigger enabled={representative} />
                 </div>
-                <div className="mt-4 grid grid-cols-3 gap-3 2xl:mt-8">
+                <div className="mt-3 grid grid-cols-3 gap-3 2xl:mt-8">
                   {[
                     ["새 소식", allBoardItems.length],
                     ["미제출", dueSoon.length],
                     ["이번 달 일정", allEvents.length],
                   ].map(([label, value]) => (
-                    <div key={label} className="border border-white/14 bg-white/[0.045] p-2.5 2xl:p-3">
-                      <div className="brand-gradient mb-2 h-1.5 w-10 2xl:mb-3" />
+                    <div key={label} className="border border-white/14 bg-white/[0.045] p-2 2xl:p-3">
+                      <div className="brand-gradient mb-1.5 h-1.5 w-10 2xl:mb-3" />
                       <div className="text-xs text-white/55">{label}</div>
-                      <div className="mt-1 text-xl font-black 2xl:text-2xl">{value}</div>
+                      <div className="mt-0.5 text-lg font-black 2xl:mt-1 2xl:text-2xl">{value}</div>
                     </div>
                   ))}
                 </div>
-                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs 2xl:mt-6">
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs 2xl:mt-6">
                   <span className="mr-1 font-black uppercase tracking-[0.18em] text-white/45">
                     빠른 실행
                   </span>
@@ -2236,14 +2236,14 @@ export function IntranetDashboard({
               className={`grid min-h-0 gap-5 overflow-hidden ${
                 wolfAssistantOpen
                   ? "xl:grid-rows-[minmax(168px,0.44fr)_minmax(0,1.56fr)]"
-                  : "xl:grid-rows-[minmax(260px,0.78fr)_minmax(0,1.22fr)]"
+                  : "xl:grid-rows-[minmax(132px,0.34fr)_minmax(0,1.66fr)] 2xl:grid-rows-[minmax(260px,0.78fr)_minmax(0,1.22fr)]"
               }`}
             >
               <Panel title="다가오는 마감" className="min-h-0">
                 <div className={`space-y-2 overflow-auto pr-1 thin-scrollbar ${
                   wolfAssistantOpen
                     ? "max-h-[190px] xl:max-h-[132px] 2xl:max-h-[172px]"
-                    : "max-h-[290px] xl:max-h-[198px] 2xl:max-h-[238px]"
+                    : "max-h-[190px] xl:max-h-[74px] 2xl:max-h-[238px]"
                 }`}>
                   {dueSoon.map((item) => (
                     <button
@@ -2262,10 +2262,10 @@ export function IntranetDashboard({
                   ))}
                 </div>
               </Panel>
-              <Panel title="시스템 상태" className="min-h-0">
+              <Panel title="시스템 상태" className="min-h-0 overflow-hidden">
                 <div
                   className={`flex items-center justify-between border-b border-zinc-100 ${
-                    wolfAssistantOpen ? "py-2.5" : "py-3"
+                    wolfAssistantOpen ? "py-2.5" : "py-2 2xl:py-3"
                   }`}
                 >
                   <span className="text-sm font-bold">공지 동기화</span>
@@ -2284,7 +2284,7 @@ export function IntranetDashboard({
                 </div>
                 <div
                   className={`flex items-center justify-between border-b border-zinc-100 ${
-                    wolfAssistantOpen ? "py-2.5" : "py-3"
+                    wolfAssistantOpen ? "py-2.5" : "py-2 2xl:py-3"
                   }`}
                 >
                   <span className="text-sm font-bold">자료실</span>
@@ -2303,7 +2303,7 @@ export function IntranetDashboard({
                 </div>
                 <div
                   className={`flex items-center justify-between ${
-                    wolfAssistantOpen ? "py-2.5" : "py-3"
+                    wolfAssistantOpen ? "py-2.5" : "py-2 2xl:py-3"
                   }`}
                 >
                   <span className="text-sm font-bold">시스템 점검</span>
@@ -2410,8 +2410,8 @@ export function IntranetDashboard({
                   <WolfModelScene
                     className={`${
                       wolfAssistantOpen
-                        ? "h-[246px] md:h-[268px] xl:h-[276px] 2xl:h-[300px]"
-                        : "h-[260px] md:h-[285px] xl:h-[300px] 2xl:h-[320px]"
+                        ? "h-[clamp(170px,calc(100dvh-590px),240px)] 2xl:h-[300px]"
+                        : "h-[clamp(170px,calc(100dvh-590px),260px)] 2xl:h-[320px]"
                     }`}
                     interactionMode={wolfAssistantPhase}
                     interactionLabel={
