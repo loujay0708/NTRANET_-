@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, FormEvent, MouseEvent, ReactNode, SetStateAction } from "react";
 import { prepare, layout } from "@chenglou/pretext";
+import { EditorContent, useEditor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
 import {
   AlignCenter,
   AlignLeft,
@@ -94,6 +96,8 @@ type ScheduleCell = {
 type BoardItem = IntranetPostRecord;
 
 type CalendarEvent = IntranetEventRecord;
+
+type CalendarViewMode = "month" | "week" | "day" | "agenda";
 
 type Contest = {
   id: string;
@@ -1311,8 +1315,61 @@ function buildMonth(year: number, month: number) {
   });
 }
 
+function addDays(date: Date, days: number) {
+  const next = new Date(date);
+  next.setDate(date.getDate() + days);
+  return next;
+}
+
+function startOfWeek(date: Date) {
+  const start = new Date(date);
+  start.setDate(date.getDate() - date.getDay());
+  return start;
+}
+
+function buildWeek(date: Date) {
+  const start = startOfWeek(date);
+  return Array.from({ length: 7 }, (_, index) => addDays(start, index));
+}
+
 function isoDate(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function dateFromIso(value: string) {
+  return new Date(`${value}T00:00:00`);
+}
+
+function calendarRangeLabel(mode: CalendarViewMode, cursor: Date) {
+  if (mode === "month" || mode === "agenda") {
+    return new Intl.DateTimeFormat("ko-KR", {
+      year: "numeric",
+      month: "long",
+    }).format(cursor);
+  }
+
+  if (mode === "day") {
+    return new Intl.DateTimeFormat("ko-KR", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      weekday: "long",
+    }).format(cursor);
+  }
+
+  const week = buildWeek(cursor);
+  const start = week[0]!;
+  const end = week[6]!;
+  const startLabel = new Intl.DateTimeFormat("ko-KR", {
+    month: "long",
+    day: "numeric",
+  }).format(start);
+  const endLabel = new Intl.DateTimeFormat("ko-KR", {
+    month: "long",
+    day: "numeric",
+  }).format(end);
+
+  return `${startLabel} - ${endLabel}`;
 }
 
 function formatFileSize(size: number) {
@@ -1999,19 +2056,13 @@ export function IntranetDashboard({
                 </div>
                 <div className="flex items-center justify-between py-3">
                   <span className="text-sm font-bold">시스템 점검</span>
-                  {archiveEntryTargetId === "system-check-dot" ? (
-                    <EasterEggTrigger clickCount={archiveEntryClickCount} />
-                  ) : (
-                    <button
-                      type="button"
-                      aria-label="시스템 동기화 상태 확인"
-                      title="시스템 동기화 상태 확인"
-                      className="group relative flex h-8 w-8 items-center justify-center"
-                    >
-                      <span className="absolute h-5 w-5 border border-emerald-300/50" />
-                      <span className="h-2.5 w-2.5 bg-emerald-400 transition group-hover:bg-cyan-300" />
-                    </button>
-                  )}
+                  <EasterEggTrigger
+                    clickCount={
+                      archiveEntryTargetId === "system-check-dot"
+                        ? archiveEntryClickCount
+                        : 5
+                    }
+                  />
                 </div>
                 <div className="mt-3 border-t border-zinc-100 pt-3">
                   <WolfModelScene className="h-[190px] md:h-[200px] xl:h-[218px] 2xl:h-[250px]" />
@@ -2059,8 +2110,14 @@ export function IntranetDashboard({
           <CalendarView
             cursor={calendarCursor}
             events={allEvents}
-            onMove={(offset) => setCalendarCursor(new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + offset, 1))}
-            onToday={() => setCalendarCursor(new Date())}
+            currentUserName={user.name}
+            onCursorChange={setCalendarCursor}
+            onCreateEvent={(record) =>
+              setTeacherEvents((items) => [
+                record,
+                ...items.filter((item) => item.id !== record.id),
+              ])
+            }
           />
         ) : null}
 
@@ -3083,6 +3140,12 @@ function projectKindLabel(kind: ProjectKind) {
   return projectKinds.find((item) => item.id === kind)?.label ?? kind;
 }
 
+const projectWorkspaceKinds = new Set<ProjectKind>([
+  "startup-team",
+  "startup-personal",
+  "academic-research",
+]);
+
 function ProjectBoard({
   projects,
   setProjects,
@@ -3111,18 +3174,23 @@ function ProjectBoard({
   const visibleProjects = teacher
     ? projects.filter((project) => project.visibility === "public")
     : projects;
+  const activeKindMeta =
+    projectKinds.find((kind) => kind.id === activeKind) ?? projectKinds[0];
   const filteredProjects = visibleProjects.filter(
     (project) => project.kind === activeKind,
   );
-  const activeKindMeta = projectKinds.find((kind) => kind.id === activeKind) ?? projectKinds[0];
-  const expandedProjectId = filteredProjects.some((project) => project.id === selectedProjectId)
-    ? selectedProjectId
-    : filteredProjects[0]?.id ?? "";
-  const editorialKinds = new Set<ProjectKind>([
-    "masterclass-repository",
-    "field-trip-portfolio",
-    "growth-record",
-  ]);
+  const activeProject =
+    filteredProjects.find((project) => project.id === selectedProjectId) ??
+    filteredProjects[0] ??
+    null;
+
+  function openKind(kind: ProjectKind) {
+    const nextProjectId =
+      visibleProjects.find((project) => project.kind === kind)?.id ?? "";
+    setActiveKind(kind);
+    setSelectedProjectId(nextProjectId);
+    setMobileDetailOpen(true);
+  }
 
   function updateProject(id: string, patch: Partial<StudentProject>) {
     setProjects((current) =>
@@ -3148,256 +3216,535 @@ function ProjectBoard({
     onNotice(`${member}님에게 프로젝트 초대 알림을 보냈습니다.`);
   }
 
+  if (!mobileDetailOpen) {
+    return (
+      <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
+        <ViewHeader
+          title="프로젝트"
+          description={
+            teacher
+              ? "학생들이 공개로 설정한 프로젝트와 투고형 기록을 카테고리별로 확인합니다."
+              : "6개 저장소 중 하나를 선택해 프로젝트 관리 또는 글쓰기 작업공간으로 들어갑니다."
+          }
+        />
+
+        <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {projectKinds.map((kind) => {
+            const count = visibleProjects.filter(
+              (project) => project.kind === kind.id,
+            ).length;
+            const projectMode = projectWorkspaceKinds.has(kind.id);
+
+            return (
+              <button
+                key={kind.id}
+                type="button"
+                data-testid={`project-kind-${kind.id}`}
+                onClick={() => openKind(kind.id)}
+                className="min-h-40 border border-zinc-200 bg-white p-5 text-left transition hover:border-zinc-950 hover:shadow-[0_18px_48px_rgba(18,22,33,0.10)]"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="brand-gradient mb-4 h-1.5 w-14" />
+                    <div className="break-keep text-xl font-black leading-snug">
+                      {kind.label}
+                    </div>
+                  </div>
+                  <span className="shrink-0 bg-zinc-950 px-2 py-1 text-xs font-black text-white">
+                    {count}
+                  </span>
+                </div>
+                <p className="mt-3 break-keep text-sm leading-6 text-zinc-500">
+                  {kind.description}
+                </p>
+                <div className="mt-4 text-xs font-black text-zinc-500">
+                  {projectMode ? "프로젝트 보드" : "투고형 저장소"}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="mx-auto max-w-[1920px] p-4 md:p-6 2xl:p-8">
-      <ViewHeader
-        title="프로젝트"
-        description={
-          teacher
-            ? "학생들이 공개로 설정한 프로젝트만 모아 확인합니다."
-            : "팀·개인 프로젝트, 연구, 후기형 포트폴리오를 한 곳에서 관리합니다."
-        }
-      />
+      <button
+        type="button"
+        onClick={() => setMobileDetailOpen(false)}
+        className="mb-4 inline-flex h-10 items-center gap-2 border border-zinc-300 bg-white px-3 text-sm font-black transition hover:border-zinc-950"
+      >
+        <ChevronLeft size={17} />
+        프로젝트 카테고리
+      </button>
 
-      <div className={`${mobileDetailOpen ? "hidden md:grid" : "grid"} mt-5 gap-3 md:grid-cols-2 xl:grid-cols-3`}>
-        {projectKinds.map((kind) => {
-          const count = visibleProjects.filter((project) => project.kind === kind.id).length;
+      {projectWorkspaceKinds.has(activeKind) ? (
+        <ProjectWorkspacePanel
+          activeKindMeta={activeKindMeta}
+          projects={filteredProjects}
+          activeProject={activeProject}
+          selectedProjectId={selectedProjectId}
+          setSelectedProjectId={setSelectedProjectId}
+          updateProject={updateProject}
+          inviteMember={inviteMember}
+          teacher={teacher}
+        />
+      ) : (
+        <EditorialWorkspacePanel
+          activeKind={activeKind}
+          activeKindMeta={activeKindMeta}
+          projects={filteredProjects}
+          activeProject={activeProject}
+          selectedProjectId={selectedProjectId}
+          setSelectedProjectId={setSelectedProjectId}
+          updateProject={updateProject}
+          masterclasses={masterclasses}
+          teacher={teacher}
+          onNotice={onNotice}
+        />
+      )}
+    </section>
+  );
+}
 
-          return (
-            <button
-              key={kind.id}
-              type="button"
-              data-testid={`project-kind-${kind.id}`}
-              aria-pressed={activeKind === kind.id}
-              onClick={() => {
-                const nextProjectId =
-                  visibleProjects.find((project) => project.kind === kind.id)?.id ?? "";
-                setActiveKind(kind.id);
-                setSelectedProjectId(nextProjectId);
-                setMobileDetailOpen(true);
-              }}
-              className={`min-h-32 border p-5 text-left transition ${
-                activeKind === kind.id
-                  ? "border-zinc-950 bg-zinc-950 text-white shadow-[0_18px_48px_rgba(18,22,33,0.14)]"
-                  : "border-zinc-200 bg-white hover:border-zinc-950"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="break-keep text-lg font-black leading-snug">{kind.label}</div>
-                <span className={`shrink-0 px-2 py-1 text-xs font-black ${
-                  activeKind === kind.id ? "bg-white text-zinc-950" : "bg-zinc-950 text-white"
-                }`}>
-                  {count}
-                </span>
-              </div>
-              <p className={`mt-3 break-keep text-sm leading-6 ${
-                activeKind === kind.id ? "text-white/70" : "text-zinc-500"
-              }`}>
-                {kind.description}
-              </p>
-            </button>
-          );
-        })}
+function ProjectWorkspacePanel({
+  activeKindMeta,
+  projects,
+  activeProject,
+  selectedProjectId,
+  setSelectedProjectId,
+  updateProject,
+  inviteMember,
+  teacher,
+}: {
+  activeKindMeta: (typeof projectKinds)[number];
+  projects: StudentProject[];
+  activeProject: StudentProject | null;
+  selectedProjectId: string;
+  setSelectedProjectId: (id: string) => void;
+  updateProject: (id: string, patch: Partial<StudentProject>) => void;
+  inviteMember: (event: FormEvent<HTMLFormElement>, project: StudentProject) => void;
+  teacher: boolean;
+}) {
+  return (
+    <section className="border border-zinc-200 bg-white p-4 md:p-5" data-testid="project-kind-panel">
+      <div className="flex flex-col gap-2 border-b border-zinc-100 pb-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <div className="brand-gradient mb-3 h-1.5 w-16" />
+          <h2 className="break-keep text-2xl font-black">{activeKindMeta.label}</h2>
+          <p className="mt-2 break-keep text-sm leading-6 text-zinc-500">
+            {activeKindMeta.description}
+          </p>
+        </div>
+        <div className="text-xs font-black text-zinc-500">
+          카드를 선택하면 세부 설정이 열립니다.
+        </div>
       </div>
 
-      <section className={`${mobileDetailOpen ? "block" : "hidden md:block"} mt-5 border border-zinc-200 bg-white p-4 md:p-5`} data-testid="project-kind-panel">
-        <button
-          type="button"
-          onClick={() => setMobileDetailOpen(false)}
-          className="mb-3 inline-flex h-10 items-center gap-2 border border-zinc-300 bg-white px-3 text-sm font-black md:hidden"
-        >
-          <ChevronLeft size={17} />
-          프로젝트 유형
-        </button>
-        <div className="flex flex-col gap-2 border-b border-zinc-100 pb-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <div className="brand-gradient mb-3 h-1.5 w-16" />
-            <h2 className="break-keep text-2xl font-black">{activeKindMeta.label}</h2>
-            <p className="mt-2 break-keep text-sm leading-6 text-zinc-500">
-              {activeKindMeta.description}
-            </p>
+      {projects.length ? (
+        <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(420px,560px)_minmax(0,1fr)]">
+          <div className="space-y-4">
+            {projects.map((project) => (
+              <ProjectWorkspaceCard
+                key={project.id}
+                project={project}
+                selected={project.id === selectedProjectId}
+                onSelect={() => setSelectedProjectId(project.id)}
+              />
+            ))}
           </div>
-          <div className="text-xs font-black text-zinc-500">
-            {teacher ? "공개 프로젝트만 표시" : "카드를 선택하면 세부 설정이 열립니다."}
+
+          {activeProject ? (
+            <ProjectDetailEditor
+              project={activeProject}
+              updateProject={updateProject}
+              inviteMember={inviteMember}
+              teacher={teacher}
+            />
+          ) : null}
+        </div>
+      ) : (
+        <div className="mt-5 border border-dashed border-zinc-200 bg-zinc-50 p-6 text-sm text-zinc-500">
+          이 카테고리에 표시할 프로젝트가 없습니다.
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ProjectWorkspaceCard({
+  project,
+  selected,
+  onSelect,
+}: {
+  project: StudentProject;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={`block w-full border bg-white p-4 text-left transition ${
+        selected
+          ? "border-zinc-950 shadow-[0_18px_48px_rgba(18,22,33,0.10)]"
+          : "border-zinc-200 hover:border-zinc-950"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <span className="border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-black text-zinc-600">
+          {projectKindLabel(project.kind)}
+        </span>
+        <span
+          className={`px-2 py-1 text-[11px] font-black ${
+            project.visibility === "public"
+              ? "bg-emerald-50 text-emerald-700"
+              : "bg-zinc-100 text-zinc-500"
+          }`}
+        >
+          {project.visibility === "public" ? "공개" : "비공개"}
+        </span>
+      </div>
+      <h3 className="mt-4 line-clamp-2 break-keep text-lg font-black leading-snug">
+        {project.title}
+      </h3>
+      <p className="mt-2 line-clamp-2 break-keep text-sm leading-6 text-zinc-600">
+        {project.summary}
+      </p>
+      <div className="mt-4">
+        <div className="flex items-center justify-between text-xs font-black text-zinc-500">
+          <span>{project.owner}</span>
+          <span>{project.progress}%</span>
+        </div>
+        <div className="mt-2 h-2 bg-zinc-100">
+          <div className="h-full brand-gradient" style={{ width: `${project.progress}%` }} />
+        </div>
+      </div>
+    </button>
+  );
+}
+
+function ProjectDetailEditor({
+  project,
+  updateProject,
+  inviteMember,
+  teacher,
+}: {
+  project: StudentProject;
+  updateProject: (id: string, patch: Partial<StudentProject>) => void;
+  inviteMember: (event: FormEvent<HTMLFormElement>, project: StudentProject) => void;
+  teacher: boolean;
+}) {
+  return (
+    <aside className="min-h-[520px] border border-zinc-200 bg-zinc-50 p-4">
+      <h2 className="text-xl font-black">프로젝트 작업공간</h2>
+      <p className="mt-2 break-keep text-sm leading-6 text-zinc-500">
+        진행률, 공개 범위, 팀원, 실행 링크를 관리합니다.
+      </p>
+
+      <div className="mt-5 border border-zinc-200 bg-white p-4">
+        <h3 className="break-keep text-2xl font-black leading-tight">
+          {project.title}
+        </h3>
+        <p className="mt-3 break-keep text-sm leading-6 text-zinc-600">
+          {project.summary}
+        </p>
+
+        <label className="mt-5 block">
+          <span className="mb-2 block text-xs font-black text-zinc-500">진행률</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            disabled={teacher}
+            value={project.progress}
+            onChange={(event) =>
+              updateProject(project.id, { progress: Number(event.target.value) })
+            }
+            className="w-full accent-zinc-950"
+          />
+        </label>
+
+        {!teacher ? (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {(["public", "private"] as ProjectVisibility[]).map((visibility) => (
+              <button
+                key={visibility}
+                type="button"
+                onClick={() => updateProject(project.id, { visibility })}
+                className={`h-10 border text-xs font-black ${
+                  project.visibility === visibility
+                    ? "border-zinc-950 bg-zinc-950 text-white"
+                    : "border-zinc-300 bg-white"
+                }`}
+              >
+                {visibility === "public" ? "공개" : "비공개"}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {project.kind === "startup-team" && !teacher ? (
+          <form onSubmit={(event) => inviteMember(event, project)} className="mt-3 border border-zinc-200 bg-zinc-50 p-3">
+            <div className="text-xs font-black text-zinc-500">팀원 초대</div>
+            <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
+              <select name="member" className="h-10 min-w-0 border border-zinc-300 bg-white px-2 text-sm outline-none focus:border-zinc-950">
+                {studentDirectory
+                  .filter((student) => !project.members.includes(student))
+                  .map((student) => (
+                    <option key={student}>{student}</option>
+                  ))}
+              </select>
+              <button className="h-10 bg-zinc-950 px-3 text-xs font-black text-white">초대</button>
+            </div>
+          </form>
+        ) : null}
+
+        <div className="mt-4">
+          <div className="mb-2 text-xs font-black text-zinc-500">팀/작성자</div>
+          <div className="flex flex-wrap gap-1.5">
+            {[project.owner, ...project.members.filter((member) => member !== project.owner)].map((member) => (
+              <span key={member} className="border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-bold text-zinc-600">
+                {member}
+              </span>
+            ))}
           </div>
         </div>
 
-        {filteredProjects.length ? (
-          <div className="mt-5 grid gap-4 xl:grid-cols-2 2xl:grid-cols-3">
-            {filteredProjects.map((project) => {
-              const expanded = project.id === expandedProjectId;
-
-              return (
-                <article
-                  key={project.id}
-                  className={`border bg-white transition ${
-                    expanded ? "border-zinc-950 shadow-[0_18px_48px_rgba(18,22,33,0.10)]" : "border-zinc-200"
-                  }`}
+        <div className="mt-4">
+          <div className="mb-2 text-xs font-black text-zinc-500">링크</div>
+          {project.links.length ? (
+            <div className="flex flex-wrap gap-2">
+              {project.links.map((link) => (
+                <a
+                  key={link.url}
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-9 items-center gap-2 border border-zinc-300 bg-white px-3 text-xs font-black transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
                 >
-                  <button
-                    type="button"
-                    onClick={() => setSelectedProjectId(project.id)}
-                    className="block w-full p-4 text-left"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-black text-zinc-600">
-                        {projectKindLabel(project.kind)}
-                      </span>
-                      <span
-                        className={`px-2 py-1 text-[11px] font-black ${
-                          project.visibility === "public"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-zinc-100 text-zinc-500"
-                        }`}
-                      >
-                        {project.visibility === "public" ? "공개" : "비공개"}
-                      </span>
-                    </div>
-                    <h3 className="mt-4 line-clamp-2 break-keep text-lg font-black leading-snug">
-                      {project.title}
-                    </h3>
-                    <p className="mt-2 line-clamp-2 break-keep text-sm leading-6 text-zinc-600">
-                      {project.summary}
-                    </p>
-                    <div className="mt-4">
-                      <div className="flex items-center justify-between text-xs font-black text-zinc-500">
-                        <span>{project.owner}</span>
-                        <span>{project.progress}%</span>
-                      </div>
-                      <div className="mt-2 h-2 bg-zinc-100">
-                        <div className="h-full brand-gradient" style={{ width: `${project.progress}%` }} />
-                      </div>
-                    </div>
-                  </button>
+                  {link.label}
+                  <ExternalLink size={13} />
+                </a>
+              ))}
+            </div>
+          ) : (
+            <div className="border border-dashed border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-500">
+              등록된 실행 링크가 없습니다.
+            </div>
+          )}
+        </div>
+      </div>
+    </aside>
+  );
+}
 
-                  {expanded ? (
-                    <div className="border-t border-zinc-100 bg-zinc-50 p-4">
-                      <label className="block">
-                        <span className="mb-2 block text-xs font-black text-zinc-500">진행률</span>
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          disabled={teacher}
-                          value={project.progress}
-                          onChange={(event) => updateProject(project.id, { progress: Number(event.target.value) })}
-                          className="w-full accent-zinc-950"
-                        />
-                      </label>
+function EditorialWorkspacePanel({
+  activeKind,
+  activeKindMeta,
+  projects,
+  activeProject,
+  selectedProjectId,
+  setSelectedProjectId,
+  updateProject,
+  masterclasses,
+  teacher,
+  onNotice,
+}: {
+  activeKind: ProjectKind;
+  activeKindMeta: (typeof projectKinds)[number];
+  projects: StudentProject[];
+  activeProject: StudentProject | null;
+  selectedProjectId: string;
+  setSelectedProjectId: (id: string) => void;
+  updateProject: (id: string, patch: Partial<StudentProject>) => void;
+  masterclasses: MasterclassItem[];
+  teacher: boolean;
+  onNotice: (message: string) => void;
+}) {
+  const editor = useEditor({
+    extensions: [StarterKit],
+    content: `<p>${activeProject?.summary ?? "새 글의 초안을 작성하세요."}</p>`,
+    immediatelyRender: false,
+    editorProps: {
+      attributes: {
+        class:
+          "min-h-[260px] border border-zinc-300 bg-white p-4 text-sm leading-7 outline-none focus:border-zinc-950",
+      },
+    },
+  });
+  const selectedMasterclass =
+    activeProject?.relatedMasterclassId ?? masterclasses[0]?.id ?? "";
+  const activeProjectId = activeProject?.id;
+  const activeProjectSummary = activeProject?.summary ?? "";
 
-                      {!teacher ? (
-                        <div className="mt-3 grid grid-cols-2 gap-2">
-                          {(["public", "private"] as ProjectVisibility[]).map((visibility) => (
-                            <button
-                              key={visibility}
-                              type="button"
-                              onClick={() => updateProject(project.id, { visibility })}
-                              className={`h-10 border text-xs font-black ${
-                                project.visibility === visibility
-                                  ? "border-zinc-950 bg-zinc-950 text-white"
-                                  : "border-zinc-300 bg-white"
-                              }`}
-                            >
-                              {visibility === "public" ? "공개" : "비공개"}
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
+  useEffect(() => {
+    editor?.setEditable(!teacher);
+  }, [editor, teacher]);
 
-                      {project.kind === "startup-team" && !teacher ? (
-                        <form onSubmit={(event) => inviteMember(event, project)} className="mt-3 border border-zinc-200 bg-white p-3">
-                          <div className="text-xs font-black text-zinc-500">팀원 초대</div>
-                          <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
-                            <select name="member" className="h-10 min-w-0 border border-zinc-300 bg-white px-2 text-sm outline-none focus:border-zinc-950">
-                              {studentDirectory
-                                .filter((student) => !project.members.includes(student))
-                                .map((student) => (
-                                  <option key={student}>{student}</option>
-                                ))}
-                            </select>
-                            <button className="h-10 bg-zinc-950 px-3 text-xs font-black text-white">초대</button>
-                          </div>
-                        </form>
-                      ) : null}
+  useEffect(() => {
+    if (!editor || !activeProjectId) {
+      return;
+    }
 
-                      <div className="mt-3">
-                        <div className="mb-2 text-xs font-black text-zinc-500">팀/작성자</div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {[project.owner, ...project.members.filter((member) => member !== project.owner)].map((member) => (
-                            <span key={member} className="border border-zinc-200 bg-white px-2 py-1 text-xs font-bold text-zinc-600">
-                              {member}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
+    editor.commands.setContent({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: activeProjectSummary
+            ? [{ type: "text", text: activeProjectSummary }]
+            : [],
+        },
+      ],
+    });
+  }, [activeProjectId, activeProjectSummary, editor]);
 
-                      {editorialKinds.has(project.kind) && !teacher ? (
-                        <div className="mt-3 border border-zinc-200 bg-white p-3">
-                          <div className="text-xs font-black text-zinc-500">투고형 기록 작성</div>
-                          {project.kind === "masterclass-repository" ? (
-                            <select
-                              value={project.relatedMasterclassId ?? masterclasses[0]?.id}
-                              onChange={(event) => updateProject(project.id, { relatedMasterclassId: event.target.value })}
-                              className="mt-2 h-10 w-full border border-zinc-300 bg-white px-2 text-sm outline-none focus:border-zinc-950"
-                            >
-                              {masterclasses.map((session) => (
-                                <option key={session.id} value={session.id}>
-                                  {formatDate(session.date)} · {session.speaker}
-                                </option>
-                              ))}
-                            </select>
-                          ) : null}
-                          <textarea
-                            defaultValue={project.summary}
-                            onBlur={(event) => updateProject(project.id, { summary: event.currentTarget.value })}
-                            className="mt-2 min-h-28 w-full resize-none border border-zinc-300 bg-white p-3 text-sm leading-6 outline-none focus:border-zinc-950"
-                            placeholder="후기, 정리, 참고 링크, 다음 액션을 작성하세요."
-                          />
-                          <button
-                            type="button"
-                            onClick={() => onNotice("프로젝트 기록을 저장했습니다.")}
-                            className="mt-2 h-10 w-full bg-zinc-950 text-xs font-black text-white"
-                          >
-                            기록 저장
-                          </button>
-                        </div>
-                      ) : null}
+  return (
+    <section className="border border-zinc-200 bg-white p-4 md:p-5" data-testid="project-kind-panel">
+      <div className="flex flex-col gap-2 border-b border-zinc-100 pb-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <div className="brand-gradient mb-3 h-1.5 w-16" />
+          <h2 className="break-keep text-2xl font-black">{activeKindMeta.label}</h2>
+          <p className="mt-2 break-keep text-sm leading-6 text-zinc-500">
+            {activeKindMeta.description}
+          </p>
+        </div>
+        <div className="text-xs font-black text-zinc-500">
+          투고형 글쓰기 저장소
+        </div>
+      </div>
 
-                      <div className="mt-3">
-                        <div className="mb-2 text-xs font-black text-zinc-500">링크</div>
-                        {project.links.length ? (
-                          <div className="flex flex-wrap gap-2">
-                            {project.links.map((link) => (
-                              <a
-                                key={link.url}
-                                href={link.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex h-9 items-center gap-2 border border-zinc-300 bg-white px-3 text-xs font-black transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
-                              >
-                                {link.label}
-                                <ExternalLink size={13} />
-                              </a>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="border border-dashed border-zinc-200 bg-white p-3 text-xs text-zinc-500">
-                            등록된 실행 링크가 없습니다.
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ) : null}
-                </article>
-              );
-            })}
+      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
+        <aside className="space-y-3">
+          {projects.length ? (
+            projects.map((project) => (
+              <button
+                key={project.id}
+                type="button"
+                onClick={() => setSelectedProjectId(project.id)}
+                className={`w-full border p-4 text-left transition ${
+                  project.id === selectedProjectId
+                    ? "border-zinc-950 bg-zinc-950 text-white"
+                    : "border-zinc-200 bg-white hover:border-zinc-950"
+                }`}
+              >
+                <div className="text-xs font-black opacity-70">
+                  {project.owner} · {project.updatedAt}
+                </div>
+                <h3 className="mt-2 break-keep text-lg font-black leading-snug">
+                  {project.title}
+                </h3>
+                <p className={`mt-2 line-clamp-3 break-keep text-sm leading-6 ${
+                  project.id === selectedProjectId ? "text-white/70" : "text-zinc-500"
+                }`}>
+                  {project.summary}
+                </p>
+              </button>
+            ))
+          ) : (
+            <div className="border border-dashed border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-500">
+              아직 투고된 글이 없습니다.
+            </div>
+          )}
+        </aside>
+
+        <main className="min-w-0 border border-zinc-200 bg-zinc-50 p-4">
+          <div className="grid gap-3 md:grid-cols-[1fr_auto]">
+            <label className="block">
+              <span className="mb-2 block text-xs font-black text-zinc-500">
+                제목
+              </span>
+              <input
+                value={activeProject?.title ?? ""}
+                disabled={teacher || !activeProject}
+                onChange={(event) =>
+                  activeProject
+                    ? updateProject(activeProject.id, { title: event.target.value })
+                    : undefined
+                }
+                className="h-11 w-full border border-zinc-300 bg-white px-3 text-sm font-black outline-none focus:border-zinc-950 disabled:bg-zinc-100"
+              />
+            </label>
+            {activeKind === "masterclass-repository" ? (
+              <label className="block md:min-w-64">
+                <span className="mb-2 block text-xs font-black text-zinc-500">
+                  완료된 Masterclass
+                </span>
+                <select
+                  value={selectedMasterclass}
+                  disabled={teacher || !activeProject}
+                  onChange={(event) =>
+                    activeProject
+                      ? updateProject(activeProject.id, {
+                          relatedMasterclassId: event.target.value,
+                        })
+                      : undefined
+                  }
+                  className="h-11 w-full border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-zinc-950 disabled:bg-zinc-100"
+                >
+                  {masterclasses.map((session) => (
+                    <option key={session.id} value={session.id}>
+                      {session.speaker} · {formatDate(session.date)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
           </div>
-        ) : (
-          <div className="mt-5 border border-dashed border-zinc-200 bg-zinc-50 p-6 text-sm text-zinc-500">
-            이 카테고리에 표시할 프로젝트가 없습니다.
+
+          <div className="mt-4 flex flex-wrap gap-2 border border-zinc-200 bg-white p-2">
+            <button
+              type="button"
+              disabled={!editor || teacher}
+              onClick={() => editor?.chain().focus().toggleBold().run()}
+              className="h-8 border border-zinc-300 px-3 text-xs font-black disabled:opacity-40"
+            >
+              B
+            </button>
+            <button
+              type="button"
+              disabled={!editor || teacher}
+              onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
+              className="h-8 border border-zinc-300 px-3 text-xs font-black disabled:opacity-40"
+            >
+              H2
+            </button>
+            <button
+              type="button"
+              disabled={!editor || teacher}
+              onClick={() => editor?.chain().focus().toggleBulletList().run()}
+              className="h-8 border border-zinc-300 px-3 text-xs font-black disabled:opacity-40"
+            >
+              목록
+            </button>
           </div>
-        )}
-      </section>
+          <div className="mt-3">
+            <EditorContent editor={editor} />
+          </div>
+
+          <div className="mt-4 grid gap-2 md:grid-cols-[1fr_auto] md:items-center">
+            <div className="text-xs leading-5 text-zinc-500">
+              TipTap/ProseMirror 기반 에디터입니다. 후기, 포트폴리오, 개인 성장 기록을 투고형 글로 저장합니다.
+            </div>
+            <button
+              type="button"
+              disabled={teacher || !activeProject}
+              onClick={() => {
+                if (!activeProject) return;
+                updateProject(activeProject.id, {
+                  summary: editor?.getText().slice(0, 220) || activeProject.summary,
+                });
+                onNotice("투고형 기록을 저장했습니다.");
+              }}
+              className="h-10 bg-zinc-950 px-4 text-xs font-black text-white disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              저장·투고
+            </button>
+          </div>
+        </main>
+      </div>
     </section>
   );
 }
@@ -4881,77 +5228,462 @@ function MonthlyPlanner() {
 function CalendarView({
   cursor,
   events,
-  onMove,
-  onToday,
+  currentUserName,
+  onCursorChange,
+  onCreateEvent,
 }: {
   cursor: Date;
   events: CalendarEvent[];
-  onMove: (offset: number) => void;
-  onToday: () => void;
+  currentUserName: string;
+  onCursorChange: (date: Date) => void;
+  onCreateEvent: (event: CalendarEvent) => void;
 }) {
+  const categories = Object.keys(eventTone) as CalendarEvent["category"][];
+  const [viewMode, setViewMode] = useState<CalendarViewMode>("month");
+  const [selectedDate, setSelectedDate] = useState(() => isoDate(cursor));
+  const [calendarQuery, setCalendarQuery] = useState("");
+  const [activeCategories, setActiveCategories] =
+    useState<CalendarEvent["category"][]>(categories);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
   const monthDays = buildMonth(cursor.getFullYear(), cursor.getMonth());
-  const monthLabel = new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long" }).format(cursor);
+  const weekDays = buildWeek(cursor);
   const todayIso = isoDate(new Date());
+  const query = calendarQuery.trim().toLowerCase();
+  const filteredEvents = useMemo(() => {
+    const categorySet = new Set(activeCategories);
+
+    return events
+      .filter((event) => categorySet.has(event.category))
+      .filter((event) =>
+        query
+          ? `${event.title} ${event.owner} ${event.category} ${event.time}`
+              .toLowerCase()
+              .includes(query)
+          : true,
+      )
+      .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+  }, [activeCategories, events, query]);
+  const eventsByDate = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+
+    for (const event of filteredEvents) {
+      const bucket = map.get(event.date) ?? [];
+      bucket.push(event);
+      map.set(event.date, bucket);
+    }
+
+    return map;
+  }, [filteredEvents]);
+  const selectedDateEvents = eventsByDate.get(selectedDate) ?? [];
+  const agendaEvents = filteredEvents
+    .filter((event) => event.date >= isoDate(new Date(cursor.getFullYear(), cursor.getMonth(), 1)))
+    .slice(0, 24);
+  const upcomingEvents = filteredEvents
+    .filter((event) => event.date >= todayIso)
+    .slice(0, 6);
+  const selectedDateLabel = new Intl.DateTimeFormat("ko-KR", {
+    month: "long",
+    day: "numeric",
+    weekday: "long",
+  }).format(dateFromIso(selectedDate));
+
+  function focusDate(date: Date) {
+    setSelectedDate(isoDate(date));
+    onCursorChange(date);
+  }
+
+  function moveCalendar(offset: number) {
+    let next: Date;
+
+    if (viewMode === "day") {
+      next = addDays(cursor, offset);
+    } else if (viewMode === "week") {
+      next = addDays(cursor, offset * 7);
+    } else {
+      next = new Date(cursor.getFullYear(), cursor.getMonth() + offset, 1);
+    }
+
+    focusDate(next);
+  }
+
+  function goToday() {
+    focusDate(new Date());
+  }
+
+  function toggleCategory(category: CalendarEvent["category"]) {
+    setActiveCategories((current) =>
+      current.includes(category)
+        ? current.filter((item) => item !== category)
+        : [...current, category],
+    );
+  }
+
+  function submitQuickEvent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const title = String(form.get("title") ?? "").trim();
+    const date = String(form.get("date") ?? selectedDate);
+    const time = String(form.get("time") ?? "09:00");
+    const category = String(form.get("category") ?? "내부행사") as CalendarEvent["category"];
+
+    if (!title) {
+      return;
+    }
+
+    onCreateEvent({
+      id: `calendar-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      title,
+      date,
+      time,
+      category,
+      owner: currentUserName,
+      createdByUserId: currentUserName,
+      createdAt: new Date().toISOString(),
+    });
+    focusDate(dateFromIso(date));
+    setQuickAddOpen(false);
+    event.currentTarget.reset();
+  }
 
   return (
     <section className="mx-auto max-w-[1920px] p-3 md:p-6 2xl:p-8">
       <div className="border border-zinc-200 bg-white p-4 md:p-5">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <div>
             <h1 className="text-xl font-black md:text-2xl">학사 달력</h1>
-            <p className="mt-1 text-sm text-zinc-500">{monthLabel}</p>
+            <p className="mt-1 text-sm text-zinc-500">
+              {calendarRangeLabel(viewMode, cursor)}
+            </p>
           </div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => onMove(-1)} aria-label="이전 달" className="flex h-9 w-9 items-center justify-center border border-zinc-300 md:h-10 md:w-10"><ChevronLeft size={18} /></button>
-            <button type="button" onClick={onToday} className="h-9 border border-zinc-300 px-3 text-sm font-black md:h-10 md:px-4">오늘</button>
-            <button type="button" onClick={() => onMove(1)} aria-label="다음 달" className="flex h-9 w-9 items-center justify-center border border-zinc-300 md:h-10 md:w-10"><ChevronRight size={18} /></button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-4 border border-zinc-300 bg-white text-xs font-black">
+              {([
+                ["month", "월"],
+                ["week", "주"],
+                ["day", "일"],
+                ["agenda", "일정"],
+              ] as const).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setViewMode(mode)}
+                  className={`h-9 px-3 transition ${
+                    viewMode === mode ? "bg-zinc-950 text-white" : "hover:bg-zinc-50"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={() => moveCalendar(-1)} aria-label="이전 기간" className="flex h-9 w-9 items-center justify-center border border-zinc-300"><ChevronLeft size={18} /></button>
+            <button type="button" onClick={goToday} className="h-9 border border-zinc-300 px-3 text-sm font-black">오늘</button>
+            <button type="button" onClick={() => moveCalendar(1)} aria-label="다음 기간" className="flex h-9 w-9 items-center justify-center border border-zinc-300"><ChevronRight size={18} /></button>
+            <button
+              type="button"
+              onClick={() => setQuickAddOpen((open) => !open)}
+              className="h-9 bg-zinc-950 px-4 text-sm font-black text-white"
+            >
+              새 일정
+            </button>
           </div>
         </div>
-        <div className="mt-4 flex flex-nowrap gap-2 overflow-x-auto pb-1 thin-scrollbar md:mt-5 md:flex-wrap md:overflow-visible md:pb-0">
-          {Object.keys(eventTone).map((category) => (
-            <span key={category} className={`border px-2 py-1 text-xs font-black ${eventTone[category as CalendarEvent["category"]]}`}>{category}</span>
-          ))}
+
+        <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 thin-scrollbar md:flex-wrap md:overflow-visible md:pb-0">
+            {categories.map((category) => {
+              const active = activeCategories.includes(category);
+
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  onClick={() => toggleCategory(category)}
+                  className={`border px-2 py-1 text-xs font-black transition ${
+                    active ? eventTone[category] : "border-zinc-200 bg-white text-zinc-400"
+                  }`}
+                >
+                  {category}
+                </button>
+              );
+            })}
+          </div>
+          <label className="flex h-10 min-w-0 items-center gap-2 border border-zinc-300 px-3">
+            <Search size={16} className="text-zinc-500" />
+            <input
+              value={calendarQuery}
+              onChange={(event) => setCalendarQuery(event.target.value)}
+              placeholder="일정, 담당자 검색"
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+            />
+          </label>
         </div>
       </div>
-      <div className="mt-3 overflow-hidden border border-zinc-200 bg-white md:mt-5">
-        <div className="grid grid-cols-7 border-b border-zinc-200 bg-zinc-50 text-center text-xs font-black text-zinc-500">
-          {["일", "월", "화", "수", "목", "금", "토"].map((day) => <div key={day} className="p-2 md:p-3">{day}</div>)}
-        </div>
-        <div className="grid grid-cols-7">
-          {monthDays.map((day) => {
-            const date = isoDate(day);
-            const dayEvents = events.filter((event) => event.date === date);
-            const muted = day.getMonth() !== cursor.getMonth();
-            const isToday = date === todayIso;
-            return (
-              <button key={date} type="button" className={`min-h-[58px] border-b border-r border-zinc-100 p-1.5 text-left align-top hover:bg-zinc-50 md:min-h-28 md:p-2 ${isToday ? "shadow-[inset_0_0_0_2px_#18181b]" : ""}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className={`text-xs font-black md:text-sm ${muted ? "text-zinc-300" : "text-zinc-950"}`}>{day.getDate()}</span>
-                  {isToday ? <span className="bg-zinc-950 px-1 py-0.5 text-[9px] font-black text-white md:px-1.5 md:text-[10px]">오늘</span> : null}
-                </div>
-                <div className="mt-1 flex flex-wrap gap-1 md:hidden">
-                  {dayEvents.slice(0, 3).map((event) => (
-                    <span
-                      key={event.id}
-                      className={`h-1.5 w-1.5 rounded-full border ${eventTone[event.category]}`}
-                      aria-label={`${event.time} ${event.title}`}
-                    />
-                  ))}
-                  {dayEvents.length > 3 ? (
-                    <span className="text-[10px] font-black text-zinc-500">+{dayEvents.length - 3}</span>
-                  ) : null}
-                </div>
-                <div className="mt-2 hidden space-y-1 md:block">
-                  {dayEvents.slice(0, 3).map((event) => (
-                    <div key={event.id} className={`truncate border px-1.5 py-1 text-[11px] font-bold ${eventTone[event.category]}`}>
-                      {event.time} {event.title}
+
+      {quickAddOpen ? (
+        <form
+          key={selectedDate}
+          onSubmit={submitQuickEvent}
+          className="mt-3 grid gap-2 border border-zinc-200 bg-white p-3 md:grid-cols-[minmax(0,1fr)_150px_120px_160px_auto]"
+        >
+          <input
+            name="title"
+            required
+            placeholder="일정 제목"
+            className="h-10 min-w-0 border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950"
+          />
+          <input
+            name="date"
+            type="date"
+            defaultValue={selectedDate}
+            className="h-10 border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950"
+          />
+          <input
+            name="time"
+            type="time"
+            defaultValue="09:00"
+            className="h-10 border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950"
+          />
+          <select
+            name="category"
+            defaultValue="내부행사"
+            className="h-10 border border-zinc-300 px-3 text-sm outline-none focus:border-zinc-950"
+          >
+            {categories.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
+          <button className="h-10 bg-zinc-950 px-4 text-sm font-black text-white">
+            저장
+          </button>
+        </form>
+      ) : null}
+
+      <div className="mt-3 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="overflow-hidden border border-zinc-200 bg-white">
+          {viewMode === "month" ? (
+            <>
+              <div className="grid grid-cols-7 border-b border-zinc-200 bg-zinc-50 text-center text-xs font-black text-zinc-500">
+                {["일", "월", "화", "수", "목", "금", "토"].map((day) => <div key={day} className="p-2 md:p-3">{day}</div>)}
+              </div>
+              <div className="grid grid-cols-7">
+                {monthDays.map((day) => {
+                  const date = isoDate(day);
+                  const dayEvents = eventsByDate.get(date) ?? [];
+                  const muted = day.getMonth() !== cursor.getMonth();
+                  const isToday = date === todayIso;
+                  const selected = date === selectedDate;
+
+                  return (
+                    <button
+                      key={date}
+                      type="button"
+                      onClick={() => focusDate(day)}
+                      className={`min-h-[64px] border-b border-r border-zinc-100 p-1.5 text-left align-top hover:bg-zinc-50 md:min-h-32 md:p-2 ${
+                        isToday ? "shadow-[inset_0_0_0_2px_#18181b]" : ""
+                      } ${selected ? "bg-cyan-50/70" : ""}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`text-xs font-black md:text-sm ${muted ? "text-zinc-300" : "text-zinc-950"}`}>{day.getDate()}</span>
+                        {isToday ? <span className="bg-zinc-950 px-1 py-0.5 text-[9px] font-black text-white md:px-1.5 md:text-[10px]">오늘</span> : null}
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-1 md:hidden">
+                        {dayEvents.slice(0, 3).map((event) => (
+                          <span
+                            key={event.id}
+                            className={`h-1.5 w-1.5 border ${eventTone[event.category]}`}
+                            aria-label={`${event.time} ${event.title}`}
+                          />
+                        ))}
+                        {dayEvents.length > 3 ? (
+                          <span className="text-[10px] font-black text-zinc-500">+{dayEvents.length - 3}</span>
+                        ) : null}
+                      </div>
+                      <div className="mt-2 hidden space-y-1 md:block">
+                        {dayEvents.slice(0, 3).map((event) => (
+                          <div key={event.id} className={`truncate border px-1.5 py-1 text-[11px] font-bold ${eventTone[event.category]}`}>
+                            {event.time} {event.title}
+                          </div>
+                        ))}
+                        {dayEvents.length > 3 ? (
+                          <div className="px-1.5 text-[11px] font-black text-zinc-500">
+                            +{dayEvents.length - 3}개 더보기
+                          </div>
+                        ) : null}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : null}
+
+          {viewMode === "week" ? (
+            <div className="grid min-w-[720px] grid-cols-7">
+              {weekDays.map((day) => {
+                const date = isoDate(day);
+                const dayEvents = eventsByDate.get(date) ?? [];
+                const isToday = date === todayIso;
+                const selected = date === selectedDate;
+
+                return (
+                  <button
+                    key={date}
+                    type="button"
+                    onClick={() => focusDate(day)}
+                    className={`flex min-h-[360px] flex-col items-stretch justify-start border-r border-zinc-100 p-3 text-left hover:bg-zinc-50 ${
+                      selected ? "bg-cyan-50/70" : ""
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-zinc-100 pb-3">
+                      <span className="text-xs font-black text-zinc-500">
+                        {new Intl.DateTimeFormat("ko-KR", { weekday: "short" }).format(day)}
+                      </span>
+                      <span className={`flex h-8 w-8 items-center justify-center text-sm font-black ${isToday ? "bg-zinc-950 text-white" : "bg-zinc-100 text-zinc-700"}`}>
+                        {day.getDate()}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              </button>
-            );
-          })}
+                    <div className="mt-3 space-y-2">
+                      {dayEvents.map((event) => (
+                        <div key={event.id} className={`border p-2 text-xs ${eventTone[event.category]}`}>
+                          <div className="font-black">{event.time}</div>
+                          <div className="mt-1 line-clamp-2 font-bold">{event.title}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {viewMode === "day" ? (
+            <div className="p-4">
+              <div className="border-b border-zinc-100 pb-4">
+                <div className="text-xs font-black uppercase tracking-[0.18em] text-zinc-500">Day View</div>
+                <h2 className="mt-1 text-2xl font-black">{selectedDateLabel}</h2>
+              </div>
+              <div className="mt-4 space-y-3">
+                {selectedDateEvents.length ? (
+                  selectedDateEvents.map((event) => (
+                    <button
+                      key={event.id}
+                      type="button"
+                      className="grid w-full grid-cols-[72px_minmax(0,1fr)] gap-3 border border-zinc-200 bg-white p-3 text-left hover:border-zinc-950"
+                    >
+                      <div className="font-black text-zinc-950">{event.time}</div>
+                      <div>
+                        <span className={`border px-2 py-1 text-xs font-black ${eventTone[event.category]}`}>{event.category}</span>
+                        <h3 className="mt-2 break-keep text-lg font-black">{event.title}</h3>
+                        <p className="mt-1 text-sm text-zinc-500">{event.owner}</p>
+                      </div>
+                    </button>
+                  ))
+                ) : (
+                  <div className="border border-dashed border-zinc-200 bg-zinc-50 p-6 text-sm text-zinc-500">
+                    선택한 날짜에 등록된 일정이 없습니다.
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : null}
+
+          {viewMode === "agenda" ? (
+            <div className="divide-y divide-zinc-100">
+              {agendaEvents.length ? (
+                agendaEvents.map((event) => (
+                  <button
+                    key={event.id}
+                    type="button"
+                    onClick={() => focusDate(dateFromIso(event.date))}
+                    className="grid w-full gap-3 p-4 text-left hover:bg-zinc-50 md:grid-cols-[150px_minmax(0,1fr)_120px]"
+                  >
+                    <div>
+                      <div className="text-sm font-black">{formatDate(event.date)}</div>
+                      <div className="mt-1 text-xs text-zinc-500">{event.time}</div>
+                    </div>
+                    <div>
+                      <h3 className="break-keep text-base font-black">{event.title}</h3>
+                      <p className="mt-1 text-sm text-zinc-500">{event.owner}</p>
+                    </div>
+                    <div>
+                      <span className={`inline-block border px-2 py-1 text-xs font-black ${eventTone[event.category]}`}>{event.category}</span>
+                    </div>
+                  </button>
+                ))
+              ) : (
+                <div className="p-6 text-sm text-zinc-500">표시할 일정이 없습니다.</div>
+              )}
+            </div>
+          ) : null}
         </div>
+
+        <aside className="grid gap-3 xl:grid-rows-[auto_minmax(0,1fr)]">
+          <div className="border border-zinc-200 bg-white p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-xs font-black uppercase tracking-[0.18em] text-zinc-500">
+                  Selected
+                </div>
+                <h2 className="mt-1 break-keep text-xl font-black">{selectedDateLabel}</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQuickAddOpen(true)}
+                className="h-9 border border-zinc-300 px-3 text-xs font-black hover:border-zinc-950"
+              >
+                추가
+              </button>
+            </div>
+            <div className="mt-4 space-y-2">
+              {selectedDateEvents.length ? (
+                selectedDateEvents.map((event) => (
+                  <button
+                    key={event.id}
+                    type="button"
+                    className="w-full border border-zinc-200 p-3 text-left hover:border-zinc-950"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`border px-2 py-1 text-xs font-black ${eventTone[event.category]}`}>{event.category}</span>
+                      <span className="text-xs font-black text-zinc-500">{event.time}</span>
+                    </div>
+                    <div className="mt-2 break-keep text-sm font-black">{event.title}</div>
+                    <div className="mt-1 text-xs text-zinc-500">{event.owner}</div>
+                  </button>
+                ))
+              ) : (
+                <div className="border border-dashed border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-500">
+                  이 날짜에는 일정이 없습니다.
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="border border-zinc-200 bg-white p-4">
+            <h2 className="text-lg font-black">다가오는 일정</h2>
+            <div className="mt-3 max-h-[360px] space-y-2 overflow-auto pr-1 thin-scrollbar">
+              {upcomingEvents.length ? (
+                upcomingEvents.map((event) => (
+                  <button
+                    key={event.id}
+                    type="button"
+                    onClick={() => focusDate(dateFromIso(event.date))}
+                    className="w-full border border-zinc-200 p-3 text-left hover:border-zinc-950"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-black text-zinc-500">{formatDate(event.date)}</span>
+                      <span className="text-xs font-black text-zinc-500">{event.time}</span>
+                    </div>
+                    <div className="mt-2 line-clamp-2 break-keep text-sm font-black">{event.title}</div>
+                  </button>
+                ))
+              ) : (
+                <div className="text-sm text-zinc-500">앞으로 표시할 일정이 없습니다.</div>
+              )}
+            </div>
+          </div>
+        </aside>
       </div>
     </section>
   );

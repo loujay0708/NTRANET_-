@@ -501,6 +501,23 @@ test.describe("student intranet workspace", () => {
     expect(metrics.systemBottom).toBeLessThanOrEqual(metrics.footerTop - 12);
   });
 
+  test("system check dot opens the archive gate after repeated clicks", async ({
+    page,
+  }) => {
+    const trigger = page.getByRole("button", {
+      name: "시스템 동기화 상태 확인",
+    });
+
+    await expect(trigger).toBeVisible();
+    for (let index = 0; index < 5; index += 1) {
+      await trigger.click();
+    }
+
+    await expect(
+      page.getByRole("heading", { name: "아카이브 접근 암호" }),
+    ).toBeVisible({ timeout: 5_000 });
+  });
+
   test("planner supports Excel-like select, merge, and double-click edit flow", async ({
     page,
   }) => {
@@ -635,14 +652,35 @@ test.describe("student intranet workspace", () => {
     await expect(
       page.getByRole("button", { name: "오늘", exact: true }),
     ).toBeVisible();
+    await page.getByRole("button", { name: "주", exact: true }).click();
+    await page.getByRole("button", { name: "일", exact: true }).click();
+    await expect(page.getByText("Day View")).toBeVisible();
+    await page.getByRole("button", { name: "일정", exact: true }).click();
+    await page.getByRole("button", { name: "새 일정" }).click();
+    await page.locator('input[name="title"]').fill("학사 일정 QA");
+    await page.locator('input[name="date"]').fill("2026-06-06");
+    await page.locator('input[name="time"]').fill("10:30");
+    await page.locator('select[name="category"]').selectOption("내부행사");
+    await page.getByRole("button", { name: "저장", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: /학사 일정 QA/ }).first(),
+    ).toBeVisible();
 
     await openIntranetView(page, "프로젝트");
     await expect(page.getByTestId("project-kind-startup-team")).toBeVisible();
     await expect(
       page.locator("h3").filter({ hasText: "AI 캠퍼스 생활 비서" }),
+    ).toHaveCount(0);
+    await page.getByTestId("project-kind-startup-team").click();
+    await expect(
+      page.locator("h3").filter({ hasText: "AI 캠퍼스 생활 비서" }).first(),
     ).toBeVisible();
     await expect(page.getByText("팀원 초대", { exact: true })).toBeVisible();
     await expect(page.getByText("프로젝트 상세")).toHaveCount(0);
+    await page.getByRole("button", { name: /프로젝트 카테고리/ }).click();
+    await page.getByTestId("project-kind-masterclass-repository").click();
+    await expect(page.getByText("투고형 글쓰기 저장소")).toBeVisible();
+    await expect(page.getByText(/TipTap\/ProseMirror/)).toBeVisible();
 
     await openIntranetView(page, "Masterclass");
     await expect(page.getByText("후기·정리 작성")).toBeVisible();
@@ -714,13 +752,16 @@ test.describe("teacher intranet workspace", () => {
   }) => {
     await openIntranetView(page, "프로젝트");
 
+    await page.getByTestId("project-kind-startup-team").click();
     await expect(
-      page.locator("h3").filter({ hasText: "AI 캠퍼스 생활 비서" }),
+      page.locator("h3").filter({ hasText: "AI 캠퍼스 생활 비서" }).first(),
     ).toBeVisible();
+    await page.getByRole("button", { name: /프로젝트 카테고리/ }).click();
     await page.getByTestId("project-kind-academic-research").click();
     await expect(
-      page.locator("h3").filter({ hasText: "생성형 AI 윤리 쟁점 분석" }),
+      page.locator("h3").filter({ hasText: "생성형 AI 윤리 쟁점 분석" }).first(),
     ).toBeVisible();
+    await page.getByRole("button", { name: /프로젝트 카테고리/ }).click();
     await page.getByTestId("project-kind-startup-personal").click();
     await expect(page.getByText("바이오 시장 리서치 노트")).toHaveCount(0);
     await expect(
