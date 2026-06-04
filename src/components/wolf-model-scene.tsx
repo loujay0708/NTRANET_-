@@ -14,7 +14,7 @@ import type {
   WebGLRenderer,
 } from "three";
 
-const modelUrl = "/models/gray_wolf_from_cotw_game.glb?v=ntranet-wolf-texture-3";
+const modelUrl = "/models/gray_wolf_from_cotw_game.glb?v=ntranet-wolf-texture-4";
 const wolfBaseYaw = -0.62;
 let cachedWolfPromise: Promise<{ scene: Group; animations: AnimationClip[] }> | null = null;
 
@@ -116,18 +116,18 @@ function tuneWolfMaterial(material: unknown, THREE: ThreeModule) {
     candidate.map.colorSpace = THREE.SRGBColorSpace;
     candidate.map.needsUpdate = true;
     if (candidate.color) {
-      candidate.color.r = 1;
-      candidate.color.g = 1;
-      candidate.color.b = 1;
+      candidate.color.r = 1.18;
+      candidate.color.g = 1.15;
+      candidate.color.b = 1.1;
     }
   } else if (candidate.color) {
-    candidate.color.r = 0.54;
-    candidate.color.g = 0.53;
-    candidate.color.b = 0.5;
+    candidate.color.r = 0.72;
+    candidate.color.g = 0.7;
+    candidate.color.b = 0.66;
   }
 
   if (typeof candidate.roughness === "number") {
-    candidate.roughness = Math.min(Math.max(candidate.roughness, 0.56), 0.78);
+    candidate.roughness = Math.min(Math.max(candidate.roughness, 0.5), 0.72);
   }
 
   if (typeof candidate.metalness === "number") {
@@ -135,13 +135,13 @@ function tuneWolfMaterial(material: unknown, THREE: ThreeModule) {
   }
 
   if (candidate.emissive) {
-    candidate.emissive.r = 0.035;
-    candidate.emissive.g = 0.035;
-    candidate.emissive.b = 0.034;
+    candidate.emissive.r = 0.085;
+    candidate.emissive.g = 0.083;
+    candidate.emissive.b = 0.078;
   }
 
   if (typeof candidate.emissiveIntensity === "number") {
-    candidate.emissiveIntensity = 0.18;
+    candidate.emissiveIntensity = 0.34;
   }
 
   candidate.needsUpdate = true;
@@ -275,8 +275,8 @@ export function WolfModelScene({
       scene = new THREE.Scene();
       scene.background = null;
       camera = new THREE.PerspectiveCamera(23, 1, 0.1, 100);
-      camera.position.set(2.08, 0.92, 4.95);
-      camera.lookAt(-0.08, -0.1, 0);
+      camera.position.set(2.12, 1.04, 5.12);
+      camera.lookAt(-0.08, -0.24, 0);
 
       renderer = new THREE.WebGLRenderer({
         alpha: true,
@@ -287,15 +287,18 @@ export function WolfModelScene({
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.52;
+      renderer.toneMappingExposure = 1.86;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
 
-      const hemisphere = new THREE.HemisphereLight(0xf8fbff, 0x5b5860, 3.5);
+      const ambient = new THREE.AmbientLight(0xffffff, 1.2);
+      scene.add(ambient);
+
+      const hemisphere = new THREE.HemisphereLight(0xf8fbff, 0x67616a, 4.1);
       scene.add(hemisphere);
 
-      const keyLight = new THREE.DirectionalLight(0xffffff, 3.35);
+      const keyLight = new THREE.DirectionalLight(0xffffff, 3.95);
       keyLight.position.set(3, 4, 5);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(1024, 1024);
@@ -308,11 +311,11 @@ export function WolfModelScene({
       keyLight.shadow.bias = -0.00035;
       scene.add(keyLight);
 
-      const rimLight = new THREE.DirectionalLight(0x85e4ff, 1.75);
+      const rimLight = new THREE.DirectionalLight(0x85e4ff, 1.9);
       rimLight.position.set(-4, 2.5, -2);
       scene.add(rimLight);
 
-      const fillLight = new THREE.DirectionalLight(0xfff6ee, 1.55);
+      const fillLight = new THREE.DirectionalLight(0xfff6ee, 2.2);
       fillLight.position.set(-2.5, 1.5, 3);
       scene.add(fillLight);
 
@@ -402,9 +405,9 @@ export function WolfModelScene({
           root.position.set(-center.x, -center.y, -center.z);
 
           const maxAxis = Math.max(size.x, size.y, size.z, 1);
-          const scale = 1.3 / maxAxis;
+          const scale = 1.42 / maxAxis;
           const groundY = -0.58;
-          wolfRestY = groundY + (size.y * scale) / 2 - 0.012;
+          wolfRestY = groundY + (size.y * scale) / 2 + 0.036;
           wolfGroup = new THREE.Group();
           wolfGroup.scale.setScalar(scale);
           wolfGroup.position.set(0, wolfRestY, 0);
@@ -485,7 +488,7 @@ export function WolfModelScene({
       <canvas
         ref={canvasRef}
         data-testid="wolf-model-canvas"
-        className="relative h-full w-full"
+        className="relative h-full w-full brightness-[1.14] contrast-[0.96] saturate-[1.06]"
         aria-label="움직이는 늑대 3D 모델"
       />
       {status !== "ready" ? (

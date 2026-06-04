@@ -1358,7 +1358,7 @@ export function IntranetDashboard({
       id: "wolf-welcome",
       role: "assistant",
       content:
-        "NTRANET 도우미입니다. 공지, 과제, 플래너, 자료실, 프로젝트, Masterclass, 대회·공모전 화면에 대해 물어보세요.",
+        "NTRANET 도우미입니다. 남은 과제, 교사 연락처, 일정, 자료실, 프로젝트, Masterclass에 대해 물어보세요.",
       provider: "site-map",
     },
   ]);
@@ -2090,13 +2090,7 @@ export function IntranetDashboard({
               </div>
             </div>
 
-            <aside
-              className={`grid min-h-0 gap-4 overflow-hidden ${
-                wolfAssistantOpen
-                  ? "xl:grid-rows-[minmax(132px,0.24fr)_minmax(174px,0.32fr)_minmax(250px,1fr)] 2xl:grid-rows-[minmax(180px,0.34fr)_minmax(184px,0.34fr)_minmax(310px,1fr)]"
-                  : "xl:grid-rows-[minmax(142px,0.28fr)_minmax(174px,0.32fr)_minmax(260px,1fr)] 2xl:grid-rows-[minmax(210px,0.4fr)_minmax(184px,0.34fr)_minmax(310px,1fr)]"
-              }`}
-            >
+            <aside className="grid min-h-0 gap-4 overflow-visible xl:grid-rows-[minmax(180px,0.36fr)_minmax(166px,0.3fr)_minmax(0,1fr)] 2xl:grid-rows-[minmax(220px,0.4fr)_minmax(174px,0.3fr)_minmax(0,1fr)]">
               <section
                 data-testid="home-deadline-panel"
                 className="min-h-0 overflow-hidden border border-zinc-200 bg-white p-5"
@@ -2175,12 +2169,12 @@ export function IntranetDashboard({
 
               <section
                 data-testid="wolf-boundary-panel"
-                className="relative min-h-0 overflow-hidden border border-cyan-200 bg-[linear-gradient(180deg,rgba(248,252,255,0.96),rgba(238,250,255,0.82))] p-3"
+                className="relative min-h-0 overflow-visible border border-cyan-200 bg-[linear-gradient(180deg,rgba(248,252,255,0.96),rgba(238,250,255,0.82))] px-3 pb-5 pt-4"
               >
                 {wolfAssistantOpen ? (
                   <div
                     data-testid="wolf-assistant-panel"
-                    className="absolute left-4 right-4 top-4 z-30 overflow-hidden rounded-3xl border border-white/70 bg-white/56 shadow-[0_24px_70px_rgba(15,23,42,0.2)] ring-1 ring-cyan-100/70 backdrop-blur-2xl"
+                    className="absolute left-4 right-4 -top-[168px] z-40 overflow-hidden rounded-[28px] border border-white/70 bg-white/62 shadow-[0_24px_70px_rgba(15,23,42,0.2)] ring-1 ring-cyan-100/70 backdrop-blur-2xl 2xl:-top-[196px]"
                   >
                     <div className="h-1 bg-[linear-gradient(90deg,#85E4FF,#D6589F)]" />
                     <div className="flex items-center justify-between border-b border-white/60 bg-[linear-gradient(135deg,rgba(255,255,255,0.78),rgba(255,255,255,0.44))] px-3 py-2">
@@ -2209,7 +2203,7 @@ export function IntranetDashboard({
                         <X size={15} />
                       </button>
                     </div>
-                    <div className="max-h-[92px] space-y-1.5 overflow-auto bg-white/34 p-2.5 thin-scrollbar 2xl:max-h-[118px]">
+                    <div className="max-h-[108px] space-y-1.5 overflow-auto bg-white/34 p-2.5 thin-scrollbar 2xl:max-h-[128px]">
                       {wolfAssistantMessages.slice(-5).map((message) => (
                         <div
                           key={message.id}
@@ -2265,17 +2259,9 @@ export function IntranetDashboard({
                     </form>
                   </div>
                 ) : null}
-                <div
-                  className={`grid h-full min-h-0 place-items-end ${
-                    wolfAssistantOpen ? "pt-[150px] 2xl:pt-[236px]" : ""
-                  }`}
-                >
+                <div className="grid h-full min-h-0 place-items-end overflow-visible">
                   <WolfModelScene
-                    className={`w-full ${
-                      wolfAssistantOpen
-                        ? "h-[clamp(96px,calc(100dvh-750px),190px)] 2xl:h-[270px]"
-                        : "h-[clamp(230px,calc(100dvh-540px),360px)] max-h-full 2xl:h-[390px]"
-                    }`}
+                    className="h-full min-h-0 w-full"
                     interactionMode={wolfAssistantPhase}
                     interactionLabel={
                       wolfAssistantOpen ? "NCS Wolf Assistant 닫기" : "NCS Wolf Assistant 열기"
