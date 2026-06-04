@@ -44,6 +44,10 @@ import {
 } from "@/app/intranet/actions";
 import { logoutAction } from "@/app/login/actions";
 import type { SessionUser } from "@/lib/access-policy";
+import {
+  fallbackContestOpportunities,
+  type ContestOpportunity,
+} from "@/lib/contest-opportunities";
 import type {
   IntranetEventRecord,
   IntranetPostRecord,
@@ -108,20 +112,7 @@ type CalendarEvent = IntranetEventRecord;
 
 type CalendarViewMode = "month" | "week" | "day" | "agenda";
 
-type Contest = {
-  id: string;
-  title: string;
-  organizer: string;
-  source: string;
-  url: string;
-  posterUrl?: string;
-  deadline: string;
-  category: string;
-  audience: string;
-  tags: string[];
-  summary: string;
-  verifiedBy: string;
-};
+type Contest = ContestOpportunity;
 
 type ResourceFolder = {
   id: string;
@@ -968,148 +959,7 @@ const calendarEvents: CalendarEvent[] = [
   { id: "e6", title: "현장체험학습", date: "2026-06-19", time: "15:00", category: "외부행사", owner: "현장체험학습" },
 ];
 
-const contests: Contest[] = [
-  {
-    id: "busan-startup-idea",
-    title: "제12회 부산 창업 아이디어 경진대회 참가자 모집",
-    organizer: "부산광역시 / 부산기술창업투자원",
-    source: "Contest Korea",
-    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=031410001&Txt_gbn=1&str_no=202605130071",
-    posterUrl: "/contests/busan-startup-idea.png",
-    deadline: "2026-06-07",
-    category: "창업",
-    audience: "전국 17~39세 고등학생 및 대학(원)생, 2~6명 팀",
-    tags: ["창업아이디어", "고등학생", "팀참가", "멘토링"],
-    summary: "기술 기반 창업 아이디어를 팀 단위로 고도화하는 경진대회입니다. NCS 프로젝트 팀이 사업계획서와 MVP 검증을 연결하기 좋습니다.",
-    verifiedBy: "Contest Korea 상세 공고 참가대상: 고등학생, 대학생, 대학원생",
-  },
-  {
-    id: "incheon-publicdata-ai",
-    title: "2026년 인천광역시 공공데이터·AI 활용 창업경진대회",
-    organizer: "인천광역시 외 / 인천광역시",
-    source: "Contest Korea",
-    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=031410001&Txt_gbn=1&str_no=202604230046",
-    posterUrl: "/contests/incheon-publicdata-ai.png",
-    deadline: "2026-06-12",
-    category: "공공데이터·AI",
-    audience: "대한민국 국민 누구나, 개인 또는 팀",
-    tags: ["공공데이터", "AI", "창업경진대회", "중고등학생 가능"],
-    summary: "공공데이터와 AI를 활용한 아이디어 기획 또는 제품·서비스 개발 부문으로 참가할 수 있습니다.",
-    verifiedBy: "Contest Korea 참가자격: 대한민국 국민 누구나",
-  },
-  {
-    id: "ai-creative-2026",
-    title: "2026 전국민 인공지능(AI) 창작 경진대회",
-    organizer: "국립광주과학관",
-    source: "Contest Korea",
-    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=030310001&int_gbn=1&str_no=202603230018",
-    posterUrl: "/contests/ai-creative-2026.png",
-    deadline: "2026-06-30",
-    category: "AI 창작",
-    audience: "11세 이상 대한민국 국민 누구나, 음악분야 중고등부 14~19세",
-    tags: ["AI", "창작", "중고등부", "포트폴리오"],
-    summary: "인공지능 창작도구로 미술 또는 음악 작품을 제출하는 공모전입니다. 기술과 표현을 함께 보여줄 수 있어 AI·콘텐츠 프로젝트 학생에게 적합합니다.",
-    verifiedBy: "Contest Korea 상세 공고 참가자격 및 분야별 참가대상",
-  },
-  {
-    id: "ai-xr-service-2026",
-    title: "2026년 AI가상융합 서비스 개발자 경진대회",
-    organizer: "과학기술정보통신부 / 정보통신산업진흥원, 한국전파진흥협회",
-    source: "Contest Korea",
-    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=031410001&Txt_gbn=1&str_no=202605130067",
-    posterUrl: "/contests/ai-xr-service-2026.png",
-    deadline: "2026-06-26",
-    category: "AI·XR",
-    audience: "AI·가상융합 서비스 개발에 관심 있는 누구나, 19세 미만 학생 부문 포함",
-    tags: ["AI", "XR", "서비스개발", "학생가능"],
-    summary: "AI와 가상융합(XR)을 결합한 서비스·콘텐츠 개발 경험을 쌓는 경진대회입니다. 개발 장비와 교육 지원 혜택이 있어 기술 프로젝트 팀에 맞습니다.",
-    verifiedBy: "Contest Korea 상세 공고 참가대상 및 AI 3줄 요약",
-  },
-  {
-    id: "koai-2026",
-    title: "한국인공지능올림피아드(KOAI) 2026",
-    organizer: "한국정보기술진흥원",
-    source: "Contest Korea",
-    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=030310001&int_gbn=1&str_no=202605020002",
-    posterUrl: "/contests/koai-2026.png",
-    deadline: "2026-06-07",
-    category: "AI/SW",
-    audience: "중학생, 고등학생",
-    tags: ["AI", "올림피아드", "중학생", "고등학생"],
-    summary: "AI/SW 관심 학생에게 직접 맞는 기술 역량 대회입니다. 창업형 대회와 별도로 포트폴리오에 넣기 좋은 역량 검증형 대회로 표시했습니다.",
-    verifiedBy: "Contest Korea 목록 및 상세 공고 참가대상",
-  },
-  {
-    id: "tourism-souvenir-2026",
-    title: "2026 대한민국 관광공모전 기념품 부문",
-    organizer: "문화체육관광부 / 한국관광공사",
-    source: "Contest Korea",
-    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=031410001&Txt_gbn=1&str_no=202605070001",
-    posterUrl: "/contests/tourism-souvenir-2026.jpeg",
-    deadline: "2026-05-28",
-    category: "창업·상품",
-    audience: "누구나, 중학생, 고등학생 포함",
-    tags: ["관광기념품", "상품기획", "창업", "고등학생 가능"],
-    summary: "관광 기념품 아이디어와 실물 상품성을 평가하는 공모전입니다. 브랜드, 디자인, 상품화 관점을 익히는 팀 프로젝트와 연결하기 좋습니다.",
-    verifiedBy: "Contest Korea 참가대상: 누구나, 중학생, 고등학생 포함",
-  },
-  {
-    id: "weather-bigdata-ai-2026",
-    title: "2026 날씨 빅데이터·AI 활용 창업경진대회",
-    organizer: "기상청",
-    source: "Contest Korea",
-    url: "https://contestkorea.com/sub/view.php?Txt_bcode=030310001&Txt_gbn=1&str_no=202604240042",
-    posterUrl: "/contests/weather-bigdata-ai-2026.jpg",
-    deadline: "2026-05-31",
-    category: "공공데이터·AI",
-    audience: "고등학생, 대학생, 대학원생, 일반인",
-    tags: ["날씨데이터", "AI", "창업경진대회", "고등학생 가능"],
-    summary: "기상 데이터와 AI를 활용해 서비스 아이디어를 검증하는 대회입니다. 데이터 기반 스타트업 아이디어를 발전시키는 데 적합합니다.",
-    verifiedBy: "Contest Korea 참가대상: 고등학생 포함, 일정 공고 확인",
-  },
-  {
-    id: "engineering-2026",
-    title: "2026 엔지니어링 경진대회",
-    organizer: "한국엔지니어링협회 등",
-    source: "Contest Korea",
-    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=030310001&Txt_gbn=1&str_no=202603030036",
-    posterUrl: "/contests/engineering-2026.jpg",
-    deadline: "2026-06-30",
-    category: "공학·IT",
-    audience: "중학생, 고등학생, 대학생, 대학원생",
-    tags: ["엔지니어링", "기술기획", "중학생", "고등학생"],
-    summary: "공학적 문제 해결과 기술 제안을 다루는 경진대회입니다. NCS의 AI/SW·제조·기술 프로젝트 학생에게 맞습니다.",
-    verifiedBy: "Contest Korea 참가대상: 중학생, 고등학생 포함",
-  },
-  {
-    id: "highschool-ai-sw-2026",
-    title: "2026년 고교 AI·SW 챌린지 대회",
-    organizer: "AI·SW 교육 주관기관",
-    source: "Contest Korea",
-    url: "https://www.contestkorea.com/sub/view.php?Txt_aarea=&Txt_area=&Txt_code1=&Txt_key=all&Txt_sGn=21&Txt_sortkey=a.int_sort&Txt_sortword=desc&Txt_word=&Txt_year=2026&displayrow=20&int_gbn=1&str_no=202605140064",
-    posterUrl: "/contests/highschool-ai-sw-2026.jpg",
-    deadline: "2026-06-30",
-    category: "AI/SW",
-    audience: "고등학생",
-    tags: ["AI", "SW", "고등학생", "챌린지"],
-    summary: "고등학생 대상 AI·SW 챌린지로, 알고리즘과 실전 문제 해결 경험을 포트폴리오로 남기기 좋습니다.",
-    verifiedBy: "Contest Korea 참가대상: 고등학생",
-  },
-  {
-    id: "ansan-startup-2026",
-    title: "2026 안산 스타트업 청년창업 경진대회",
-    organizer: "경기도 안산시",
-    source: "Contest Korea",
-    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=030310001&Txt_gbn=1&str_no=202604270082",
-    posterUrl: "/contests/ansan-startup-2026.jpg",
-    deadline: "2026-05-13",
-    category: "스타트업",
-    audience: "중학생, 고등학생, 대학생, 대학원생, 일반인",
-    tags: ["스타트업", "청년창업", "중학생", "고등학생"],
-    summary: "지역 기반 청년창업 경진대회입니다. 사업계획, 시장성, 실행력을 점검하는 팀에게 추천합니다.",
-    verifiedBy: "Contest Korea 참가대상: 중학생, 고등학생 포함",
-  },
-];
+const contests: Contest[] = fallbackContestOpportunities();
 
 const masterclassItems: MasterclassItem[] = [
   {
@@ -1223,6 +1073,10 @@ function isRepresentative(user: SessionUser) {
 }
 
 function formatDate(value: string) {
+  if (!value) {
+    return "일정 확인 필요";
+  }
+
   return new Intl.DateTimeFormat("ko-KR", {
     month: "long",
     day: "numeric",
@@ -1231,6 +1085,10 @@ function formatDate(value: string) {
 }
 
 function dDay(deadline: string) {
+  if (!deadline) {
+    return "일정 확인";
+  }
+
   const today = new Date();
   const target = new Date(`${deadline}T00:00:00`);
   const diff = Math.ceil((target.getTime() - today.setHours(0, 0, 0, 0)) / 86400000);
@@ -2858,7 +2716,7 @@ export function IntranetDashboard({
         {false ? (
           <section className="mx-auto grid max-w-[1920px] gap-4 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_220px] 2xl:p-8">
             <div>
-              <ViewHeader tone="contests" title="대회·공모전" description="창업, 스타트업, AI/SW, 올림피아드 중심으로 매일 갱신되는 추천 피드입니다." />
+              <ViewHeader tone="contests" title="대회·공모전" description="2026 창업·AI·공공데이터 대회 리스트만 선별해 관리합니다." />
               <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {contests.map((contest) => (
                   <ContestCard key={contest.id} contest={contest} />
@@ -2869,7 +2727,7 @@ export function IntranetDashboard({
               <Panel title="자동화">
                 <div className="space-y-2 text-xs leading-5 text-zinc-600">
                   <p>매일 07:00 KST에 /api/contests/refresh가 Contest Korea 중심 데이터를 정규화합니다.</p>
-                  <p>필터는 중·고등학생 가능, 창업, 스타트업, AI/SW, 올림피아드입니다.</p>
+                  <p>필터는 제공된 2026 창업대회 리스트와 공식 확인 가능성입니다.</p>
                   <div className="border border-emerald-200 bg-emerald-50 p-2 font-black text-emerald-800">Vercel Cron 활성</div>
                 </div>
               </Panel>
@@ -3751,9 +3609,10 @@ function socialLinksToText(links: MasterclassSpeakerResearch["socialLinks"]) {
 function ContestCard({ contest }: { contest: Contest }) {
   const titleFit = fitText(contest.title, 310, "900 16px Inter, sans-serif", 22);
   const deadlineText = dDay(contest.deadline);
+  const confirmed = !contest.source.includes("확인 필요");
 
   return (
-    <article className="flex min-h-[430px] flex-col overflow-hidden border border-zinc-200 bg-white transition hover:border-zinc-950 hover:shadow-[0_16px_48px_rgba(18,22,33,0.12)]">
+    <article className="flex min-h-[460px] flex-col overflow-hidden border border-zinc-200 bg-white transition hover:border-zinc-950 hover:shadow-[0_16px_48px_rgba(18,22,33,0.12)]">
       <div className="relative aspect-[16/10] border-b border-zinc-100 bg-zinc-100">
         {contest.posterUrl ? (
           <>
@@ -3766,12 +3625,31 @@ function ContestCard({ contest }: { contest: Contest }) {
             />
           </>
         ) : (
-          <div className="grid h-full place-items-center text-zinc-400">
-            <ImageIcon size={34} />
+          <div className="grid h-full place-items-center bg-[linear-gradient(135deg,#0a0b10,#1f2430)] p-5 text-white">
+            <div className="w-full">
+              <div className="h-1.5 w-20 bg-[linear-gradient(90deg,#85E4FF,#D6589F)]" />
+              <div className="mt-5 text-[11px] font-black uppercase tracking-[0.22em] text-cyan-100">
+                NTRANET 2026
+              </div>
+              <div className="mt-3 line-clamp-3 break-keep text-xl font-black leading-tight">
+                {contest.title}
+              </div>
+              <div className="mt-5 inline-flex items-center gap-2 border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-black">
+                <ImageIcon size={14} />
+                포스터 확인 필요
+              </div>
+            </div>
           </div>
         )}
         <div className="absolute left-3 top-3 bg-zinc-950 px-2.5 py-1 text-xs font-black text-white">
           {deadlineText}
+        </div>
+        <div
+          className={`absolute right-3 top-3 px-2.5 py-1 text-xs font-black ${
+            confirmed ? "bg-emerald-500 text-white" : "bg-amber-300 text-zinc-950"
+          }`}
+        >
+          {confirmed ? "확인" : "확인 필요"}
         </div>
       </div>
       <div className="flex flex-1 flex-col p-4">
@@ -3785,6 +3663,9 @@ function ContestCard({ contest }: { contest: Contest }) {
         <p className="mt-2 line-clamp-1 text-xs font-bold text-zinc-500">{contest.organizer}</p>
         <p className="mt-3 line-clamp-3 break-keep text-sm leading-6 text-zinc-600">{contest.summary}</p>
         <div className="mt-3 text-xs font-black text-blue-700">{contest.audience}</div>
+        <p className="mt-3 line-clamp-2 break-keep border-l-2 border-zinc-950 pl-2 text-[11px] font-bold leading-5 text-zinc-500">
+          {contest.verifiedBy}
+        </p>
         <div className="mt-3 flex flex-wrap gap-1.5">
           {contest.tags.slice(0, 4).map((tag) => (
             <span key={tag} className="border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-bold text-zinc-600">
@@ -3793,7 +3674,9 @@ function ContestCard({ contest }: { contest: Contest }) {
           ))}
         </div>
         <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-          <span className="text-xs font-bold text-zinc-500">마감 {formatDate(contest.deadline)}</span>
+          <span className="text-xs font-bold text-zinc-500">
+            {contest.deadline ? `마감 ${formatDate(contest.deadline)}` : "마감 일정 확인 필요"}
+          </span>
           <a
             href={contest.url}
             target="_blank"
@@ -3815,7 +3698,7 @@ function ContestGallery({ contests }: { contests: Contest[] }) {
       <ViewHeader
         tone="contests"
         title="대회·공모전"
-        description="중·고등학생이 지원 가능한 창업, 스타트업, AI/SW, 올림피아드 중심 기회를 모았습니다."
+        description="2026 창업·AI·공공데이터 대회 리스트만 선별해 마감일, 대상, 확인 근거를 함께 관리합니다."
       />
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {contests.map((contest) => (
