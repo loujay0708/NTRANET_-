@@ -6,6 +6,7 @@ const steps = [
   ["build", ["run", "build"]],
   ["e2e", ["run", "test:e2e"]],
   ["production smoke", ["run", "smoke:prod"]],
+  ["production readiness", ["run", "readiness:prod"]],
   ["ops check", ["run", "ops:check"]],
 ];
 

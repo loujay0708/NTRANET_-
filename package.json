@@ -10,6 +10,7 @@
     "lint": "eslint",
     "verify:release": "node scripts/release-verify.mjs",
     "smoke:prod": "node scripts/production-smoke.mjs",
+    "readiness:prod": "node scripts/production-readiness.mjs",
     "ops:check": "node scripts/ops-check.mjs",
     "ops:backup": "node scripts/backup-local-state.mjs",
     "ops:restore": "node scripts/restore-local-state.mjs"

@@ -101,6 +101,8 @@ addCheck("security headers are present", async () => {
 
   assert(csp.includes("frame-ancestors 'none'"), "CSP frame-ancestors is missing");
   assert(csp.includes("form-action 'self'"), "CSP form-action is missing");
+  assert(csp.includes("https://docs.google.com"), "CSP does not allow Google Docs frames");
+  assert(csp.includes("https://accounts.google.com"), "CSP does not allow Google account frames");
   assert(referrer === "strict-origin-when-cross-origin", "unexpected referrer policy");
 });
 

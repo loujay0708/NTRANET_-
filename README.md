@@ -53,6 +53,7 @@ npm run verify:release
 
 ```powershell
 npm run smoke:prod
+npm run readiness:prod
 ```
 
 `smoke:prod`는 다음을 확인합니다.
@@ -64,6 +65,12 @@ npm run smoke:prod
 - 대회/공모전 refresh API가 secret 없이 차단되는지
 - `/api/system/health`에 critical issue가 없는지
 - CSP와 referrer-policy가 적용되어 있는지
+- `robots.txt`가 검색 색인을 막는지
+- 늑대 GLB/PNG 텍스처가 production에서 실제 배포되는지
+
+`readiness:prod`는 `NTRANET_HEALTHCHECK_TOKEN`으로 production health detail을 확인해
+Google login, archive gate, archive vault, persistent store, cron, healthcheck가
+ready 상태인지 검사합니다.
 
 `ops:check`는 로컬 복구 상태와 함께 `https://ntranet.vercel.app/api/system/health`도 확인합니다. `NTRANET_HEALTHCHECK_TOKEN`이 `.env.local`에 있으면 Authorization Bearer 헤더로 자동 첨부합니다.
 
