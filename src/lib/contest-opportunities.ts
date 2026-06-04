@@ -529,6 +529,192 @@ const fallbackCandidates: ContestCandidate[] = [
   },
 ];
 
+const curatedContestCandidates: ContestCandidate[] = [
+  {
+    id: "u300-plus-2026",
+    title: "2026 학생 창업유망팀 300+",
+    organizer: "교육부 / 한국연구재단 / 한국청년기업가정신재단",
+    source: "공식",
+    deadline: "2026-06-04",
+    category: "학생창업",
+    audience: "초·중·고교생과 학교 밖 청소년 창업팀 참가 가능. NCS 고등학생 팀 지원 가능.",
+    tags: ["창업", "고등학생 가능", "학생창업", "공식"],
+    summary:
+      "학생 창업팀을 발굴해 성장 단계별 교육, 멘토링, 경진대회 연계를 제공하는 대표 학생창업 프로그램입니다.",
+    url: "https://u300.kr/",
+    posterUrl: "/contests/u300-plus-2026.png",
+    verifiedBy: "u300.kr 공식 사이트의 2026 학생 창업유망팀 300+ 안내와 OG 대표 이미지 기준",
+  },
+  {
+    id: "busan-startup-idea-2026",
+    title: "제12회 부산 창업 아이디어 경진대회",
+    organizer: "부산광역시 / 부산기술창업투자원",
+    source: "Contest Korea",
+    deadline: "2026-06-07",
+    category: "창업아이디어",
+    audience: "전국 17~39세, 고등학생 포함 2~6명 팀. NCS 프로젝트 팀 참가 가능.",
+    tags: ["창업", "고등학생", "팀참가", "멘토링"],
+    summary:
+      "기술 기반 창업 아이디어를 팀 단위로 고도화하는 경진대회입니다. NCS 프로젝트 팀이 사업계획서와 MVP 검증을 연결하기 좋습니다.",
+    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=031410001&Txt_gbn=1&str_no=202605130071",
+    posterUrl: "/contests/busan-startup-idea.png",
+    verifiedBy: "Contest Korea 상세 공고와 부산시/부산기술창업투자원 주최 정보 교차 확인",
+  },
+  {
+    id: "poscodx-ai-youth-challenge-2026",
+    title: "포스코DX 2026 AI Youth Challenge",
+    organizer: "포스코DX",
+    source: "공식",
+    deadline: "2026-06-14",
+    category: "AI/SW",
+    audience: "전국 중·고등학생 청소년 AI 프로젝트 팀",
+    tags: ["AI", "청소년", "중고등학생", "높음"],
+    summary:
+      "10대가 AI 아이디어를 설계하고 구현해 발표하는 청소년 AI 창의 경진대회입니다. AI 기술산업생태계·프로젝트 수업과 직접 연결됩니다.",
+    url: "https://aichallenge.poscodx.com/",
+    posterUrl: "/contests/poscodx-ai-youth-2026.png",
+    verifiedBy: "포스코DX 공식 AI Youth Challenge 사이트와 공식 메인 비주얼 기준",
+  },
+  {
+    id: "busan-publicdata-ai-startup-2026",
+    title: "2026 부산광역시 공공데이터·AI 활용 창업경진대회",
+    organizer: "부산광역시 / 부산테크노파크",
+    source: "공식 공고",
+    deadline: "2026-06-25",
+    category: "공공데이터·AI",
+    audience: "공공데이터와 AI를 활용한 아이디어 기획 또는 제품·서비스 개발이 가능한 국민 누구나",
+    tags: ["공공데이터", "AI", "창업경진대회", "학생 가능"],
+    summary:
+      "공공데이터와 AI를 모두 활용한 창업 아이디어 또는 제품·서비스를 제안하는 대회입니다. 데이터 기반 MVP를 만드는 팀에 적합합니다.",
+    url: "https://www.code-c.kr/newsroom/421",
+    posterUrl: "/contests/busan-publicdata-ai-2026.jpg",
+    verifiedBy: "부산광역시 공고 포스터와 코드씨 공고 페이지의 참가자격·일정 기준",
+  },
+  {
+    id: "ai-xr-service-2026",
+    title: "2026년 AI가상융합 서비스 개발자 경진대회",
+    organizer: "과학기술정보통신부 / 정보통신산업진흥원",
+    source: "Contest Korea",
+    deadline: "2026-06-26",
+    category: "AI·XR",
+    audience: "AI·가상융합 서비스 개발에 관심 있는 국민 누구나 또는 팀",
+    tags: ["AI", "XR", "서비스개발", "학생 가능"],
+    summary:
+      "AI와 가상융합 기술을 결합한 서비스 아이디어와 구현 역량을 겨루는 개발형 경진대회입니다.",
+    url: "https://www.contestkorea.com/sub/view.php?Txt_bcode=031410001&Txt_gbn=1&str_no=202605130067",
+    posterUrl: "/contests/ai-xr-service-2026.png",
+    verifiedBy: "Contest Korea 상세 공고의 주최·참가대상·접수기간 기준",
+  },
+  {
+    id: "mcst-ai-data-contest-2026",
+    title: "제4회 문화체육관광 인공지능·데이터 활용 공모전",
+    organizer: "문화체육관광부 / 한국문화정보원",
+    source: "공식",
+    deadline: "2026-06-26",
+    category: "AI·데이터",
+    audience: "문화·체육·관광 데이터와 AI 활용 아이디어·서비스를 제안할 수 있는 국민 누구나",
+    tags: ["AI", "데이터", "문화체육관광", "학생 가능"],
+    summary:
+      "문화·체육·관광 분야 공공데이터와 AI를 활용해 아이디어, 분석, 서비스 제안을 만드는 공모전입니다.",
+    url: "https://aichallenge4all.or.kr/competitions/munhwa",
+    posterUrl: "/contests/mcst-ai-data-2026.png",
+    verifiedBy: "전국민 AI 경진대회 공식 사이트의 문체부 AI·데이터 공모전 카드와 공고 기준",
+  },
+  {
+    id: "national-ai-creative-2026",
+    title: "2026 전국민 인공지능(AI) 창작 경진대회",
+    organizer: "국립광주과학관 / 전국민 AI 경진대회",
+    source: "공식",
+    deadline: "2026-06-30",
+    category: "AI 창작",
+    audience: "11세 이상 대한민국 국민 누구나, 음악 분야 중고등부 14~19세",
+    tags: ["AI", "창작", "중고등부", "포트폴리오"],
+    summary:
+      "AI 창작도구로 미술 또는 음악 작품을 제출하는 공모전입니다. 기술과 표현을 함께 보여줄 수 있어 AI·콘텐츠 프로젝트 학생에게 적합합니다.",
+    url: "https://aichallenge4all.or.kr/competitions/ai-sciencecenter",
+    posterUrl: "/contests/ai-sciencecenter-2026.png",
+    verifiedBy: "전국민 AI 경진대회 공식 사이트의 국립광주과학관 AI 창작 경진대회 공고 기준",
+  },
+  {
+    id: "national-ai-use-case-2026",
+    title: "2026 전국민 AI 활용사례 공모전",
+    organizer: "전국민 AI 경진대회",
+    source: "공식",
+    deadline: "2026-06-30",
+    category: "AI 활용",
+    audience: "AI 활용 사례를 정리해 제출할 수 있는 국민 누구나",
+    tags: ["AI", "활용사례", "전국민", "학생 가능"],
+    summary:
+      "일상, 학습, 프로젝트에서 AI를 활용한 실제 사례를 정리해 제출하는 공모전입니다. NCS 학생의 프로젝트 회고와 잘 맞습니다.",
+    url: "https://aichallenge4all.or.kr/competitions/case-contest",
+    posterUrl: "/contests/national-ai-use-case-2026.png",
+    verifiedBy: "전국민 AI 경진대회 공식 AI 활용 사례 공모전 페이지와 대표 포스터 기준",
+  },
+  {
+    id: "yeep-youth-startup-2026",
+    title: "2026 대한민국 청소년 창업경진대회",
+    organizer: "교육부 / 한국청년기업가정신재단",
+    source: "공식",
+    deadline: "2026-07-07",
+    category: "청소년창업",
+    audience: "전국 초·중·고 학생 및 학교 밖 청소년 창업동아리",
+    tags: ["청소년", "창업", "고등학생", "팀프로젝트"],
+    summary:
+      "청소년 창업동아리가 아이디어와 사업화 과정을 제출하는 대표 창업 경진대회입니다. 스타트업 팀프로젝트 포트폴리오와 바로 연결됩니다.",
+    url: "https://yeep.go.kr/main/main.do",
+    posterUrl: "/contests/yeep-youth-startup-2026.png",
+    verifiedBy: "YEEP 공식 플랫폼, 교육부/KDI 정책자료, 학교 공지 첨부 포스터의 참가대상 기준",
+  },
+  {
+    id: "youth-ai-idea-coding-2026",
+    title: "2026 전국 청소년 AI 아이디어 코딩 경진대회",
+    organizer: "전국민 AI 경진대회 / 정보통신산업진흥원",
+    source: "공식",
+    deadline: "2026-07-10",
+    category: "AI 코딩",
+    audience: "청소년 AI 아이디어·코딩 프로젝트 팀",
+    tags: ["AI", "코딩", "청소년", "중고등학생"],
+    summary:
+      "청소년이 AI 아이디어를 실제 코딩 프로젝트로 발전시키는 경진대회 성격의 트랙입니다. AI/SW 프로젝트 학생에게 적합합니다.",
+    url: "https://aichallenge4all.or.kr/competitions/youth-ai",
+    posterUrl: "/contests/youth-ai-coding-2026.png",
+    verifiedBy: "전국민 AI 경진대회 공식 청소년 AI 트랙 페이지와 대표 포스터 기준",
+  },
+  {
+    id: "koai-2026",
+    title: "KOAI 2026 한국인공지능올림피아드",
+    organizer: "한국정보기술진흥원 / IOAI 국내 선발 트랙",
+    source: "공식",
+    deadline: "2026-06-07",
+    category: "AI 올림피아드",
+    audience: "중등부·고등부 학생",
+    tags: ["AI", "올림피아드", "중등부", "고등부"],
+    summary:
+      "중등부와 고등부 학생이 AI 지식과 문제해결 역량을 겨루는 인공지능 올림피아드입니다.",
+    url: "https://koai.kitpa.org/",
+    posterUrl: "/contests/koai-2026.png",
+    verifiedBy: "KOAI 2026 포스터의 중등부·고등부 접수 기간과 제출 서류 기준",
+  },
+  {
+    id: "embedded-sw-24-2026",
+    title: "제24회 임베디드SW경진대회",
+    organizer: "산업통상자원부 / 임베디드SW·System산업협회",
+    source: "Contest Korea",
+    deadline: "2026-09-03",
+    category: "임베디드SW",
+    audience: "청소년·학생·일반 부문 중 참가 가능한 세부 부문 확인 후 지원",
+    tags: ["SW", "임베디드", "학생 가능", "장기 프로젝트"],
+    summary:
+      "임베디드 소프트웨어 아이디어와 구현 결과물을 제출하는 장기형 경진대회입니다. 하드웨어·AI 융합 프로젝트 팀에 적합합니다.",
+    url: "https://www.contestkorea.com/sub/view.php?Txt_aarea=&Txt_area=&Txt_code1=&Txt_key=all&Txt_sGn=21&Txt_sortkey=a.int_sort&Txt_sortword=desc&Txt_word=&Txt_year=2026&displayrow=20&int_gbn=1&str_no=202605060112",
+    posterUrl: "/contests/embedded-sw-24-2026.jpg",
+    verifiedBy: "Contest Korea 상세 공고와 임베디드SW경진대회 공식 안내 기준. 세부 부문별 참가자격은 지원 전 확인 필요",
+  },
+];
+
+const activeContestCandidates =
+  curatedContestCandidates.length > 0 ? curatedContestCandidates : fallbackCandidates;
+
 declare global {
   var __ntranetContestCache:
     | {
@@ -562,12 +748,12 @@ function normalize(candidate: ContestCandidate, collectedAt: string): ContestOpp
 
 export function fallbackContestOpportunities(now = new Date()) {
   const collectedAt = now.toISOString();
-  return fallbackCandidates.map((item) => normalize(item, collectedAt));
+  return activeContestCandidates.map((item) => normalize(item, collectedAt));
 }
 
 export async function refreshContestOpportunities() {
   const collectedAt = new Date().toISOString();
-  const items = fallbackCandidates.map((item) => normalize(item, collectedAt));
+  const items = activeContestCandidates.map((item) => normalize(item, collectedAt));
 
   globalThis.__ntranetContestCache = {
     items,

@@ -2702,7 +2702,11 @@ export function IntranetDashboard({
         {false ? (
           <section className="mx-auto grid max-w-[1920px] gap-4 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_220px] 2xl:p-8">
             <div>
-              <ViewHeader tone="contests" title="대회·공모전" description="2026 창업·AI·공공데이터 대회 리스트만 선별해 관리합니다." />
+              <ViewHeader
+                tone="contests"
+                title="대회·공모전"
+                description="중·고등학생이 참가 가능한 창업·AI·공공데이터 대회만 선별해 관리합니다."
+              />
               <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {contests.map((contest) => (
                   <ContestCard key={contest.id} contest={contest} />
@@ -3686,11 +3690,11 @@ function ContestCard({ contest }: { contest: Contest }) {
 function ContestGallery({ contests }: { contests: Contest[] }) {
   return (
     <section className="mx-auto max-w-[1720px] p-4 md:p-6 2xl:p-8">
-      <ViewHeader
-        tone="contests"
-        title="대회·공모전"
-        description="2026 창업·AI·공공데이터 대회 리스트만 선별해 마감일, 대상, 확인 근거를 함께 관리합니다."
-      />
+        <ViewHeader
+          tone="contests"
+          title="대회·공모전"
+          description="대학생 전용 항목은 제외하고, 중·고등학생이 참가 가능한 창업·AI·공공데이터 대회만 관리합니다."
+        />
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {contests.map((contest) => (
           <ContestCard key={contest.id} contest={contest} />

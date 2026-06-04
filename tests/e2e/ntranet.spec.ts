@@ -888,6 +888,9 @@ test.describe("student intranet workspace", () => {
 
     await openIntranetView(page, "대회·공모전");
     await expect(page.getByText("Vercel Cron")).toHaveCount(0);
+    await expect(page.getByText("대학생 전용 항목은 제외")).toBeVisible();
+    await expect(page.getByText("2026 전국 대학생 공공데이터 활용 창업 경진대회")).toHaveCount(0);
+    await expect(page.getByText("제10회 전국 대학생 가치투자대회")).toHaveCount(0);
     await expect(page.getByAltText(/포스터/)).not.toHaveCount(0);
 
     await openIntranetView(page, "구성원");
