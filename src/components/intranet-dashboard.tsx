@@ -2174,7 +2174,7 @@ export function IntranetDashboard({
                 {wolfAssistantOpen ? (
                   <div
                     data-testid="wolf-assistant-panel"
-                    className="absolute left-4 right-4 -top-[168px] z-40 overflow-hidden rounded-[28px] border border-white/70 bg-white/62 shadow-[0_24px_70px_rgba(15,23,42,0.2)] ring-1 ring-cyan-100/70 backdrop-blur-2xl 2xl:-top-[196px]"
+                    className="absolute bottom-[calc(100%-18px)] left-3 right-3 z-40 overflow-hidden rounded-[30px] border border-white/70 bg-white/66 shadow-[0_30px_86px_rgba(15,23,42,0.24)] ring-1 ring-cyan-100/80 backdrop-blur-2xl"
                   >
                     <div className="h-1 bg-[linear-gradient(90deg,#85E4FF,#D6589F)]" />
                     <div className="flex items-center justify-between border-b border-white/60 bg-[linear-gradient(135deg,rgba(255,255,255,0.78),rgba(255,255,255,0.44))] px-3 py-2">
@@ -2203,11 +2203,11 @@ export function IntranetDashboard({
                         <X size={15} />
                       </button>
                     </div>
-                    <div className="max-h-[108px] space-y-1.5 overflow-auto bg-white/34 p-2.5 thin-scrollbar 2xl:max-h-[128px]">
-                      {wolfAssistantMessages.slice(-5).map((message) => (
+                    <div className="max-h-[226px] min-h-[170px] space-y-2 overflow-auto bg-white/34 p-3 thin-scrollbar 2xl:max-h-[296px] 2xl:min-h-[230px]">
+                      {wolfAssistantMessages.slice(-8).map((message) => (
                         <div
                           key={message.id}
-                          className={`max-w-[92%] rounded-2xl border px-2.5 py-1.5 text-xs leading-5 shadow-[0_8px_20px_rgba(15,23,42,0.06)] ${
+                          className={`max-w-[94%] rounded-2xl border px-3 py-2 text-[13px] leading-6 shadow-[0_8px_20px_rgba(15,23,42,0.06)] ${
                             message.role === "user"
                               ? "ml-auto border-zinc-950 bg-zinc-950/95 text-white"
                               : "border-white/80 bg-white/78 text-zinc-700 backdrop-blur"
