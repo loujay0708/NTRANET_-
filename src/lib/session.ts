@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 import type { SessionUser } from "./access-policy";
 import { withRepresentativeOverride } from "./admin-policy";
+import { refreshSessionUserFromAccessStore } from "./auth-store";
 
 export const sessionCookieName = "ntranet_session";
 export const sessionTtlSeconds = 60 * 60 * 4;
@@ -84,7 +85,19 @@ export async function getSession() {
     return null;
   }
 
-  return withRepresentativeOverride(verifyToken(token));
+  const verified = verifyToken(token);
+
+  if (!verified) {
+    return null;
+  }
+
+  const refreshed = await refreshSessionUserFromAccessStore(verified);
+
+  if (!refreshed) {
+    return null;
+  }
+
+  return withRepresentativeOverride(refreshed);
 }
 
 export async function setSession(user: SessionUser) {

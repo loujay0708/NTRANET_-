@@ -9,6 +9,7 @@ import {
 } from "./access-policy";
 import {
   authenticateStoredAccount,
+  findStudentAccessUserByEmail,
   findStoredAccountUserByEmail,
   findTeacherAccessUserByEmail,
 } from "./auth-store";
@@ -182,6 +183,7 @@ export async function findUserByEmail(email: string) {
 
   return (
     (await findTeacherAccessUserByEmail(email)) ??
+    (await findStudentAccessUserByEmail(email)) ??
     findStoredAccountUserByEmail(email)
   );
 }

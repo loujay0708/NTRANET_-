@@ -592,6 +592,39 @@ export async function findTeacherAccessUserByEmail(email: string) {
     : null;
 }
 
+export async function findStudentAccessUserByEmail(email: string) {
+  const normalized = normalizeEmail(email);
+  const sql = await ensureSqlSchema();
+
+  if (sql) {
+    const rows = await sql`
+      SELECT * FROM student_access
+      WHERE assigned_email = ${normalized}
+      LIMIT 1
+    `;
+    const student = rows[0]
+      ? rowToStudent(rows[0] as Record<string, unknown>)
+      : null;
+
+    return student && student.status === "active"
+      ? userFromStudent(student, normalized)
+      : null;
+  }
+
+  if (!canUseLocalStore()) {
+    return null;
+  }
+
+  const data = await readLocalData();
+  const student = data.students.find(
+    (item) => item.assignedEmail && normalizeEmail(item.assignedEmail) === normalized,
+  );
+
+  return student && student.status === "active"
+    ? userFromStudent(student, normalized)
+    : null;
+}
+
 async function getAccountByEmail(email: string) {
   const normalized = normalizeEmail(email);
   const sql = await ensureSqlSchema();
@@ -626,6 +659,48 @@ export async function findStoredAccountUserByEmail(email: string) {
   const student = students.find((item) => item.subjectId === account.subjectId);
 
   return student ? userFromStudent(student, account.email) : null;
+}
+
+export async function refreshSessionUserFromAccessStore(user: SessionUser) {
+  const normalizedEmail = normalizeEmail(user.email);
+
+  if (user.role === "Representative root admin") {
+    return user;
+  }
+
+  if (user.id.startsWith("teacher-")) {
+    const teachers = await listTeacherAccess();
+    const teacher = teachers.find((item) => item.teacherId === user.id);
+
+    if (
+      !teacher ||
+      teacher.status !== "active" ||
+      !teacher.assignedEmail ||
+      normalizeEmail(teacher.assignedEmail) !== normalizedEmail
+    ) {
+      return null;
+    }
+
+    return userFromTeacher(teacher, normalizedEmail);
+  }
+
+  if (user.id.startsWith("subject-")) {
+    const students = await listStudentAccess();
+    const student = students.find((item) => item.subjectId === user.id);
+
+    if (
+      !student ||
+      student.status !== "active" ||
+      !student.assignedEmail ||
+      normalizeEmail(student.assignedEmail) !== normalizedEmail
+    ) {
+      return null;
+    }
+
+    return userFromStudent(student, normalizedEmail);
+  }
+
+  return user;
 }
 
 export async function authenticateStoredAccount(email: string, password: string) {
@@ -827,20 +902,36 @@ export async function updateStudentAccess(
   const sql = await ensureSqlSchema();
 
   if (sql) {
+    const existingRows = await sql`
+      SELECT assigned_email
+      FROM student_access
+      WHERE subject_id = ${subjectId}
+      LIMIT 1
+    `;
+    const previousAssignedEmail = existingRows[0]?.assigned_email
+      ? normalizeEmail(String(existingRows[0].assigned_email))
+      : null;
+    const emailChanged = previousAssignedEmail !== assignedEmail;
+
     await sql`
       UPDATE student_access
       SET assigned_email = ${assignedEmail},
-          email_verified_at = NULL,
+          email_verified_at = CASE
+            WHEN assigned_email IS DISTINCT FROM ${assignedEmail} THEN NULL
+            ELSE email_verified_at
+          END,
           level = ${patch.level},
           scopes = ${JSON.stringify(scopes)},
           status = ${patch.status},
           updated_at = ${now}
       WHERE subject_id = ${subjectId}
     `;
-    await sql`
-      DELETE FROM auth_accounts
-      WHERE subject_id = ${subjectId}
-    `;
+    if (emailChanged) {
+      await sql`
+        DELETE FROM auth_accounts
+        WHERE subject_id = ${subjectId}
+      `;
+    }
     return;
   }
 
@@ -849,12 +940,24 @@ export async function updateStudentAccess(
   }
 
   const data = await readLocalData();
+  const previousStudent = data.students.find(
+    (student) => student.subjectId === subjectId,
+  );
+  const previousAssignedEmail = previousStudent?.assignedEmail
+    ? normalizeEmail(previousStudent.assignedEmail)
+    : null;
+
   data.students = data.students.map((student) =>
     student.subjectId === subjectId
       ? {
           ...student,
           assignedEmail,
-          emailVerifiedAt: null,
+          emailVerifiedAt:
+            (student.assignedEmail
+              ? normalizeEmail(student.assignedEmail)
+              : null) === assignedEmail
+              ? student.emailVerifiedAt
+              : null,
           level: patch.level,
           scopes,
           status: patch.status,
@@ -862,9 +965,12 @@ export async function updateStudentAccess(
         }
       : student,
   );
-  data.accounts = data.accounts.filter(
-    (account) => account.subjectId !== subjectId,
-  );
+
+  if (previousAssignedEmail !== assignedEmail) {
+    data.accounts = data.accounts.filter(
+      (account) => account.subjectId !== subjectId,
+    );
+  }
   await writeLocalData(data);
 }
 
