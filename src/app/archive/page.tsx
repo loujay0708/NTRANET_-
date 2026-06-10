@@ -79,8 +79,11 @@ export default async function ArchivePage() {
 
   const sourcePolicy = archivePolicy.find((item) => item.id === "source-document");
   const baseCanReadSource = sourcePolicy ? canAccess(user, sourcePolicy) : false;
+  const levelFiveSourceClearance = user.level >= 5 && baseCanReadSource;
   const hasSourceApproval =
-    isRoot || (await hasApprovedArchiveAccess(user, "source-full"));
+    isRoot ||
+    levelFiveSourceClearance ||
+    (await hasApprovedArchiveAccess(user, "source-full"));
   const canReadSource = baseCanReadSource && hasSourceApproval;
   const sourceApprovalPending = baseCanReadSource && !hasSourceApproval;
 

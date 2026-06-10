@@ -389,7 +389,6 @@ export function ArchiveWorkspace({
   ]);
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(true);
-  const [sourceFrameOpen, setSourceFrameOpen] = useState(false);
   const activeDoc = docs.find((doc) => doc.id === activeDocId) ?? docs[0];
   const activeDocRevisions = revisionsForDocument(revisionItems, activeDoc?.id);
   const hasVisibleArchiveMaterial = policies.length > 0 || initialDocs.length > 0;
@@ -418,6 +417,10 @@ export function ArchiveWorkspace({
 
     return url.toString();
   }, [canEdit, sourceDocumentId]);
+  const shouldAutoOpenSourceFrame = Boolean(sourceFrameUrl && user.level >= 5);
+  const [sourceFrameOpen, setSourceFrameOpen] = useState(
+    () => shouldAutoOpenSourceFrame,
+  );
   const activeDocIdRef = useRef(activeDoc?.id ?? "");
   const canEditRef = useRef(canEdit);
   const activeDocIsDraft = Boolean(activeDoc?.id.startsWith("draft-"));
@@ -533,8 +536,13 @@ export function ArchiveWorkspace({
   useEffect(() => {
     if (!sourceFrameUrl) {
       setSourceFrameOpen(false);
+      return;
     }
-  }, [sourceFrameUrl]);
+
+    if (shouldAutoOpenSourceFrame) {
+      setSourceFrameOpen(true);
+    }
+  }, [shouldAutoOpenSourceFrame, sourceFrameUrl]);
 
   useEffect(() => {
     if (!editor || !activeDoc) {
