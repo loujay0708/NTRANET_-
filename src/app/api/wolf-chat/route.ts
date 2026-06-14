@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { buildWolfAssistantContext } from "@/lib/wolf-assistant-knowledge";
 import { getSession } from "@/lib/session";
 import {
+  isStudentPrivateQuestion,
+  searchStudentPrivateForViewer,
+  type StudentPrivateRecord,
+  type StudentPrivateSearchResult,
+} from "@/lib/student-private-store";
+import {
   createOpenEndedWolfResponse,
   createWolfAssistantResponse,
 } from "@/lib/wolf-assistant";
@@ -61,7 +67,43 @@ function cleanMessages(value: unknown): ChatMessage[] {
     .slice(-8);
 }
 
-async function callLocalLlm(question: string, messages: ChatMessage[]) {
+function studentPrivateAnswer(records: StudentPrivateRecord[]) {
+  if (!records.length) {
+    return [
+      "요청한 민감 학생기록 중 현재 계정으로 접근 가능한 항목이 없습니다.",
+      "학생 계정은 본인 카드·성적·지각·계획·메모만 볼 수 있고, 타 학생 기록은 제공하지 않습니다.",
+    ].join("\n");
+  }
+
+  return [
+    `현재 계정으로 접근 가능한 민감기록 ${records.length}건입니다.`,
+    ...records.map(
+      (record, index) =>
+        `${index + 1}. ${record.studentName} / ${record.kind} / ${record.title}: ${record.summary}`,
+    ),
+  ].join("\n");
+}
+
+function debugPrivateSearch(search: StudentPrivateSearchResult, enabled: boolean) {
+  if (process.env.NODE_ENV === "production" || !enabled) {
+    return undefined;
+  }
+
+  return {
+    allowed: search.allowed.map((record) => ({
+      id: record.id,
+      studentId: record.studentId,
+      kind: record.kind,
+    })),
+    filtered: search.filtered,
+  };
+}
+
+async function callLocalLlm(
+  question: string,
+  messages: ChatMessage[],
+  privateRecords: StudentPrivateRecord[],
+) {
   const provider = process.env.LOCAL_LLM_PROVIDER ?? "ollama";
   const model = process.env.LOCAL_LLM_MODEL ?? "qwen2.5:7b-instruct";
   const baseUrl =
@@ -73,7 +115,7 @@ async function callLocalLlm(question: string, messages: ChatMessage[]) {
     WOLF_ASSISTANT_SYSTEM_PROMPT,
     WOLF_ASSIGNMENT_PROMPT_TEMPLATE,
     siteKnowledge,
-    buildWolfAssistantContext(),
+    buildWolfAssistantContext(privateRecords),
   ].join("\n\n");
 
   if (provider === "openai-compatible" || baseUrl.includes("/v1")) {
@@ -140,11 +182,23 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     question?: unknown;
     messages?: unknown;
+    debug?: unknown;
   } | null;
   const question = String(body?.question ?? "").trim().slice(0, 900);
 
   if (!question) {
     return NextResponse.json({ error: "Question is required." }, { status: 400 });
+  }
+
+  const privateSearch = await searchStudentPrivateForViewer(user, question);
+  const privateDebug = debugPrivateSearch(privateSearch, body?.debug === true);
+
+  if (isStudentPrivateQuestion(question)) {
+    return NextResponse.json({
+      answer: studentPrivateAnswer(privateSearch.allowed),
+      provider: "student-private-prefilter",
+      debug: privateDebug,
+    });
   }
 
   const structuredAnswer = createWolfAssistantResponse(question);
@@ -153,18 +207,20 @@ export async function POST(request: Request) {
     return NextResponse.json({
       answer: structuredAnswer.answer,
       provider: structuredAnswer.provider,
+      debug: privateDebug,
     });
   }
 
   const messages = cleanMessages(body?.messages);
 
   try {
-    const answer = await callLocalLlm(question, messages);
+    const answer = await callLocalLlm(question, messages, privateSearch.allowed);
 
     if (answer) {
       return NextResponse.json({
         answer,
         provider: process.env.LOCAL_LLM_PROVIDER ?? "local-llm",
+        debug: privateDebug,
       });
     }
   } catch {
@@ -173,5 +229,6 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     answer: createOpenEndedWolfResponse(question).answer,
+    debug: privateDebug,
   });
 }

@@ -18,6 +18,14 @@ export type AssistantAssignment = {
   submitted?: boolean;
 };
 
+export type WolfAssistantPrivateContextRecord = {
+  studentName: string;
+  kind: "card" | "grade" | "lateness" | "plan" | "memo";
+  title: string;
+  summary: string;
+  updatedAt: string;
+};
+
 export const teacherContacts: TeacherContact[] = [
   { name: "김영록", role: "이사장", email: "youngrok.kim@ntranet.local", location: "구성원 > 교사 연락처" },
   { name: "최진교", role: "교장", email: "jingyo.choi@ntranet.local", location: "구성원 > 교사 연락처" },
@@ -185,9 +193,30 @@ export function answerFromIntranetKnowledge(question: string) {
   return answerContact(question) ?? answerAssignments(question);
 }
 
-export function buildWolfAssistantContext() {
+function formatPrivateKind(kind: WolfAssistantPrivateContextRecord["kind"]) {
+  switch (kind) {
+    case "card":
+      return "카드";
+    case "grade":
+      return "성적";
+    case "lateness":
+      return "지각";
+    case "plan":
+      return "계획";
+    case "memo":
+      return "메모";
+  }
+}
+
+export function buildWolfAssistantContext(
+  privateRecords: WolfAssistantPrivateContextRecord[] = [],
+) {
   const assignmentLines = assistantAssignments.slice(0, 14).map((item) => `- ${compactAssignment(item)}`);
   const contactLines = teacherContacts.map((item) => `- ${item.name} ${item.role}: ${item.email}${item.phone ? ` / ${item.phone}` : " / 전화번호 미등록"}`);
+  const privateLines = privateRecords.map(
+    (record) =>
+      `- ${record.studentName} / ${formatPrivateKind(record.kind)} / ${record.title}: ${record.summary} (${record.updatedAt})`,
+  );
 
   return [
     "Live NTRANET data snapshot:",
@@ -195,7 +224,10 @@ export function buildWolfAssistantContext() {
     ...contactLines,
     "Open assignments, nearest first:",
     ...assignmentLines,
+    "Viewer-scoped STUDENT-PRIVATE records:",
+    ...(privateLines.length ? privateLines : ["- No STUDENT-PRIVATE records are accessible for this request."]),
     "If the user asks for a phone number that is not registered, say it is not registered and provide the registered email plus UI location.",
     "If the user asks for remaining assignments, summarize the actual assignment list with due dates and D-day.",
+    "Never mention or infer STUDENT-PRIVATE records that are not present in the viewer-scoped records above.",
   ].join("\n");
 }

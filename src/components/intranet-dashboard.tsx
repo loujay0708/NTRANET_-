@@ -331,18 +331,6 @@ const initialProjects: StudentProject[] = [
     updatedAt: "2026-06-03",
   },
   {
-    id: "personal-bio-market",
-    kind: "startup-personal",
-    title: "바이오 시장 리서치 노트",
-    owner: "김민재",
-    summary: "TECH BIO 수업 기반으로 바이오 스타트업 시장과 규제 구조를 정리합니다.",
-    progress: 28,
-    visibility: "private",
-    members: ["김민재"],
-    links: [],
-    updatedAt: "2026-06-02",
-  },
-  {
     id: "research-ai-ethics",
     kind: "academic-research",
     title: "생성형 AI 윤리 쟁점 분석",
@@ -366,30 +354,6 @@ const initialProjects: StudentProject[] = [
     links: [],
     updatedAt: "2026-06-03",
     relatedMasterclassId: "song-yuri-intel",
-  },
-  {
-    id: "field-campus-portfolio",
-    kind: "field-trip-portfolio",
-    title: "현장체험학습 포트폴리오 초안",
-    owner: "김안석",
-    summary: "방문 목적, 사전 질문, 현장 관찰, 사후 회고를 한 문서로 구성합니다.",
-    progress: 10,
-    visibility: "private",
-    members: [],
-    links: [],
-    updatedAt: "2026-06-03",
-  },
-  {
-    id: "growth-go-getter",
-    kind: "growth-record",
-    title: "혁신가 스토리 성장 기록",
-    owner: "김안석",
-    summary: "Go Getter 기록을 개인 성장 포트폴리오로 축적합니다.",
-    progress: 16,
-    visibility: "private",
-    members: [],
-    links: [],
-    updatedAt: "2026-06-03",
   },
 ];
 
@@ -3942,9 +3906,7 @@ function ProjectBoard({
   masterclasses: MasterclassItem[];
   onNotice: (message: string) => void;
 }) {
-  const visibleProjects = teacher
-    ? projects.filter((project) => project.visibility === "public")
-    : projects;
+  const visibleProjects = projects.filter((project) => project.visibility === "public");
   const activeKindMeta =
     projectKinds.find((kind) => kind.id === activeKind) ?? projectKinds[0];
   const filteredProjects = visibleProjects.filter(
